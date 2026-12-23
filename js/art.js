@@ -309,7 +309,7 @@
       c.restore();
     }
     // 5) 弹簧手臂
-    if (arms > .02) for (const d of [-1, 1]) {
+    if (arms > .02) for (const d of (o && o.noArm) ? [-1] : [-1, 1]) { // noArm：右臂正由 armTo 画
       const up = happy ? 1 : d > 0 ? .8 : 0;                     // 平时也抬着一只手打招呼
       const wv = Math.sin(t * (happy ? 9 : 3) + d) * (happy ? 7 : 3);
       const sx = d * (B.rx - 8), sy = B.y + 16;
