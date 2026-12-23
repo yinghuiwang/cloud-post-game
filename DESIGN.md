@@ -59,3 +59,30 @@
 
 ### scenes.js（主程）
 title、map、fly、arrive、game、party、book、paint、parent 场景。
+
+---
+# v2 改进约定（在原接口上追加，旧调用保持可用；全部原创）
+
+## 台词与配音
+- 所有台词必须是**固定文本**（不拼接名字、数量），孩子统一称“小队长”。
+- 台词登记：`CP.lines = CP.lines || []`，每个文件在加载时 `CP.lines.push({ who, text })`；配音工具据此批量生成。
+- `js/voices.js`（生成物）：`CP.voiceData = { 'who|text': 'base64 音频' }`，加载在 audio.js 之后。`say(text,{who})` 先找配音，没有才用系统语音。
+- 台词短、有情绪、有语气词，一句只讲一个动作。
+
+## 存档追加（core.js）
+`stars`（累计星星，只增）、`skill:{id:0|1|2}`、`trail`（0..4，当前拖尾）、`hat`（''|岛 id）、`toys:[{kind,id,x,y,s}]`（乐园，最多 24 个）、`rest`（每次玩几件包裹后休息，默认 3）
+
+## art.js 追加
+- `tuantuan` 的 `o.hat`：岛 id，对应萝卜帽、雪糕帽、星星帽、贝壳帽、积木帽（两种形态都要戴得好看）；`o.sleepy`：打哈欠
+- `island` 的 `o.level`：0..3，越送越热闹（每岛自己的新增物件，一眼看得出变化）
+- `resident` 的 `o.trick`：`''|'spin'|'jump'|'hide'`，配 `o.tt`（0..1 动作进度）
+- `cloud` 的 `o.mood`：`grumpy`（深灰乌云，气鼓鼓但不吓人）
+- `bird(ctx,x,y,s,o)`：原创圆胖小鸟，`o={flap,happy,color}`；`balloon(ctx,x,y,s,o)`：`o={color,parcel:id}`；`pad(ctx,x,y,s,o)`：花形停机坪，`o={wind:0..1,glow}`；`jar(ctx,x,y,s,o)`：星星罐，`o={fill:0..1}`；`rainbow(ctx,x,y,s,alpha)`；`armTo(ctx,x1,y1,x2,y2,o)`：团团的弹簧长手臂，`o={grab}`
+- `icon` 追加：`two`（两人玩）`hat` `moon` `album`
+
+## minigames.js 追加
+- `create(api)` 的 api 多出：`level`（0 易、1 中、2 稍难）、`times`（以前完成过几次）、`two`（两人轮流）；`api.say(text, who?)`；`api.done({ smooth })`，smooth=几乎没有出错且没有长时间停顿
+- 每次重玩内容有变化；level 0 比 v1 更宽容；level 2 减少提前给出的答案，出错或停 5 秒再提示
+
+## scenes.js 追加
+飞行约 20 秒加互动事件（吹乌云、悬停陪小鸟、气球吊运）、亲手降落、星星罐与桨叶拖尾、地图彩蛋、小岛等级、贴贴乐园（toys）、串门、两人模式、睡前式休息。
