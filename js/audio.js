@@ -557,12 +557,33 @@
     const str = String(text == null ? '' : text).trim();
     if (!str || recording || document.hidden) { stopSay(); return Promise.resolve(false); }
     const job = claimVoice();
-    speak(job, str, o).catch(() => job.finish(false));
+    voiceOver(job, str, o).catch(() => false)
+      .then(ok => { if (!ok && !job.done) return speak(job, str, o); })
+      .catch(() => job.finish(false));
     return job.promise;
   }
 
+  const roleOf = who => Object.prototype.hasOwnProperty.call(VOICES, who) ? who : 'tuantuan';
+
+  // 预生成配音（voices.js）：放出来了返回 true，没有或解码失败返回 false，由系统语音接手
+  const clips = new Map();
+  async function voiceOver(job, str, o) {
+    const key = roleOf(o.who) + '|' + str, data = CP.voiceData;
+    if (!data || !Object.prototype.hasOwnProperty.call(data, key) || !ctx || vol.voice <= 0) return false;
+    let buf = clips.get(key);
+    if (!buf) {
+      const bin = atob(data[key]), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      buf = await decode(bytes.buffer);
+    }
+    clips.delete(key);
+    clips.set(key, buf); // 只留最近 20 句，省内存
+    if (clips.size > 20) clips.delete(clips.keys().next().value);
+    return job.done || playDecoded(job, buf, 1);
+  }
+
   async function speak(job, str, o) {
-    const role = Object.prototype.hasOwnProperty.call(VOICES, o.who) ? o.who : 'tuantuan';
+    const role = roleOf(o.who);
     // 没有可用语音时停留片刻，让画面上的手势指引有时间展示
     const silent = () => {
       const id = setTimeout(() => job.finish(false), Math.min(2500, 500 + str.length * 120));
@@ -742,23 +763,20 @@
     return true;
   }
 
-  async function playBuffer(job, data) {
-    if (!ctx) return false;
-    const buf = await new Promise((ok, no) => { // 旧版 Safari 只支持回调形式
-      const p = ctx.decodeAudioData(data.buf.slice(0), ok, no);
+  function decode(ab) {
+    return new Promise((ok, no) => { // 旧版 Safari 只支持回调形式
+      const p = ctx.decodeAudioData(ab, ok, no);
       if (p && p.catch) p.catch(no);
       setTimeout(() => no(new Error('timeout')), 4000);
     });
-    if (job.done) return true;
+  }
+
+  function playDecoded(job, buf, level) {
     if (!buf.length) return false;
-    // 手机录音常偏小声，适度放大
-    const d = buf.getChannelData(0);
-    let peak = 0;
-    for (let i = 0; i < d.length; i += 4) peak = Math.max(peak, Math.abs(d[i]));
     const g = ctx.createGain(), s = ctx.createBufferSource();
-    g.gain.value = Math.min(4, 0.8 / Math.max(peak, 0.01));
+    g.gain.value = level;
     s.buffer = buf; s.connect(g); g.connect(voiceBus);
-    const id = setTimeout(() => job.finish(true), buf.duration * 1000 + 1200);
+    const id = setTimeout(() => job.finish(true), buf.duration * 1000 + 1200); // onended 不触发时兜底
     s.onended = () => job.finish(true);
     job.onStop = () => {
       clearTimeout(id); s.onended = null;
@@ -767,6 +785,17 @@
     };
     s.start();
     return true;
+  }
+
+  async function playBuffer(job, data) {
+    if (!ctx) return false;
+    const buf = await decode(data.buf.slice(0));
+    if (job.done) return true;
+    // 手机录音常偏小声，适度放大
+    const d = buf.getChannelData(0);
+    let peak = 0;
+    for (let i = 0; i < d.length; i += 4) peak = Math.max(peak, Math.abs(d[i]));
+    return playDecoded(job, buf, Math.min(4, 0.8 / Math.max(peak, 0.01)));
   }
 
   async function playElement(job, data) {
