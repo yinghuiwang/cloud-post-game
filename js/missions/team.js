@@ -327,7 +327,9 @@
         const p = spot(s); h.tx = p.x; h.ty = p.y; h.sp = s.k === 'grey' ? 5 : 4.4;
         sfx('good'); sfx('whoosh'); g.say('team.' + s.k + '.go'); goal = prog = 0; rest = 0; hits = 0; set('go');
       } else {
-        h.tx = 330; h.ty = 220; trial = { id, t: 0, said: false }; tried[id] = true; g.miss(); sfx('whoosh');
+        h.tx = 330; h.ty = 220; trial = { id, t: 0, said: false }; tried[id] = true; sfx('whoosh');
+        if (s.wrong) g.miss(); // 头一次选错多半是想看看会怎样，不算不顺
+        s.wrong = true;
       }
     }
     function leave(h, up) { h.out = true; h.tx = 1560; h.ty = up ? 40 : 120; h.sp = 2.6; h.shake = 0; }
@@ -368,7 +370,7 @@
         askT += dt;
         if (trial) {
           const h = crew[trial.id]; trial.t += dt;
-          if (trial.t > 1.9 && !trial.said) { trial.said = true; h.happy = false; h.shake = 1; sfx('oops'); g.say('team.' + trial.id + '.no'); }
+          if (trial.t > 1.9 && !trial.said) { trial.said = true; h.shake = 1; sfx('pop'); g.say('team.' + trial.id + '.no'); }
           if (trial.t > 4.1) { leave(h); trial = null; askT = Math.max(askT, glowAt - .5); }
         }
       } else if (st === 'go') {

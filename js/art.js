@@ -530,7 +530,7 @@
   }
 
   // ───────── 按钮图标 ─────────
-  const BTN = { play: '#ff9447', home: '#5fc7a8', book: '#8a86e0', gear: '#8fa3b8', mic: '#ff7f73', stop: '#ff7f73', trash: '#a3adbd', back: '#4fb4e8', paint: '#ffb63b', speaker: '#5aa9ee', two: '#ff9f6e', hat: '#5fc7a8', moon: '#6b6fcf', album: '#f08fa0' };
+  const BTN = { play: '#ff9447', again: '#4fb0e8', home: '#5fc7a8', book: '#8a86e0', gear: '#8fa3b8', mic: '#ff7f73', stop: '#ff7f73', trash: '#a3adbd', back: '#4fb4e8', paint: '#ffb63b', speaker: '#5aa9ee', two: '#ff9f6e', hat: '#5fc7a8', moon: '#6b6fcf', album: '#f08fa0' };
   function icon(ctx, name, x, y, r) {
     const c = ctx, col = BTN[name] || '#5fc7a8', w = '#fff';
     c.save(); c.translate(x, y); c.scale(r / 50, r / 50); c.lineJoin = c.lineCap = 'round';
@@ -538,6 +538,8 @@
     ell(c, -15, -28, 13, 5.5, 'rgba(255,255,255,.5)', null, 0, -.45);
     switch (name) {
       case 'play': c.beginPath(); c.moveTo(-10, -17); c.lineTo(19, 0); c.lineTo(-10, 17); c.closePath(); paint(c, w, w, 9); break;
+      case 'again': c.beginPath(); c.arc(0, 0, 19, -.4, 4.4); paint(c, null, w, 9); // 转一圈的箭头
+        c.save(); c.translate(17.5, -7.5); c.rotate(-.35); c.beginPath(); c.moveTo(-13, 1); c.lineTo(12, 1); c.lineTo(-1, -16); c.closePath(); paint(c, w, w, 4); c.restore(); break;
       case 'home': c.beginPath(); c.moveTo(-23, -1); c.lineTo(0, -22); c.lineTo(23, -1); paint(c, null, w, 8); c.beginPath(); rr(c, -16, -3, 32, 25, 5); c.fillStyle = w; c.fill(); box(c, -5.5, 6, 11, 16, 4, col); break;
       case 'book': for (const d of [-1, 1]) { c.save(); c.scale(d, 1); c.beginPath(); c.moveTo(2, -13); c.quadraticCurveTo(13, -22, 26, -16); c.lineTo(26, 14); c.quadraticCurveTo(13, 9, 2, 18); c.closePath(); paint(c, w, w, 3); c.restore(); } starShape(c, 14, -3, 7, '#ffd84f'); starShape(c, -14, -3, 7, '#ff9fae'); break;
       case 'gear': for (let i = 0; i < 8; i++) { c.save(); c.rotate(i * TAU / 8); box(c, -5.5, -26, 11, 14, 4, w); c.restore(); } circ(c, 0, 0, 19, w); circ(c, 0, 0, 8, col); break;

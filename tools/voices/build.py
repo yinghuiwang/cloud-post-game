@@ -171,8 +171,15 @@ def norm(line):
     return who, emo, line["text"]
 
 
+def spoken(text):
+    """多音字换成读音唯一的同音字再合成（回听转写会自动纠成原字，查不出读错），只影响声音"""
+    for a, b in CFG.get("say", {}).items():
+        text = text.replace(a, b)
+    return text
+
+
 def line_path(who, emo, text):
-    return LINES / f"{who}-{digest(CFG['clone_model'], ref_path(who, emo).name, text)}.wav"
+    return LINES / f"{who}-{digest(CFG['clone_model'], ref_path(who, emo).name, spoken(text))}.wav"
 
 
 def synth_chunk(model, todo):
@@ -187,7 +194,7 @@ def synth_chunk(model, todo):
             who, emo, text = it
             chars = max(3, len(hanzi(text)))
             mx.random.seed(int(digest(*it, n), 16) % 2**31)
-            r = list(model.generate(text=text, lang_code="chinese", ref_audio=str(ref_path(who, emo)),
+            r = list(model.generate(text=spoken(text), lang_code="chinese", ref_audio=str(ref_path(who, emo)),
                                     ref_text=CFG["refs"][emo], max_tokens=int(chars * 7 + 40)))
             x = polish(np.concatenate([np.array(y.audio) for y in r]))
             p = line_path(*it).with_suffix(f".{n}.tmp.wav")

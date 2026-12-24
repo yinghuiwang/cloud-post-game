@@ -101,6 +101,8 @@ CP.hero.add('xiaohong', {
 1. 在 `tools/voices/voices.json` 的 `roles` 里写一段声线描述，不要模仿真人或现有角色。
 2. 按 `tools/voices/build.py` 开头的说明，依次运行 `refs <id>` 和 `build <id>`。新任务只要运行 `build`，会自动补齐缺的台词。
 
+多音字读错时，在 `voices.json` 的 `say` 里写一条，把词换成读音唯一的同音字，例如 `"队长": "队掌"`。只影响合成的声音，台词文字不变；重新运行 `build` 只会重录受影响的句子。回听校对查不出多音字读错，要亲自听。
+
 ## 检查一遍
 
 `npm run check` 会用电脑上的 Chrome 快进模拟：三种难度乱点能否完成、两人模式、奖章流程、起落架高度、缺哪些配音。Chrome 不在默认位置时，用环境变量 `CHROME` 指定。再亲自看看：

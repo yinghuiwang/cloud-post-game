@@ -57,11 +57,12 @@
     cheer: L('hero', '小队长，你真棒！这张贴纸送给你！', '哇，我们做到啦！来，抱一个！', '有你帮忙，真是太好啦！'),
     medal: L('hero', '小队长，你真棒！这枚奖章送给你！', '哇，我们做到啦！来，抱一个！', '有你帮忙，真是太好啦！'),
     praise: each('praise'),
+    hatNew: L('hero', '看，这是送给我们的新帽子！', '哇，新帽子！戴上试一试！'),
     unlock: L('hero', '星星罐装满啦！我的桨叶会画画咯！'),
     all: L('boss', '嗬嗬嗬，五座小岛都有好天气啦！小队长，我给你敬个礼！'),
     rest: L('hero', '哈——啊，我的桨叶有点累了。我们喝口水，看看远远的地方吧。', '飞了好久呀，我想眯一会儿。你也去伸个大懒腰吧！'),
     wake: L('hero', '睡饱啦！小队长，我又有力气咯！'),
-    pick: L('hero', '下一个包裹，送给谁呢？', '还有小岛在等我们哦，点一点吧！', '嗯……这次飞去哪儿好呢？'),
+    pick: L('hero', '下一个包裹，送给谁呢？', '想去哪座小岛，点一点吧！', '嗯……这次飞去哪儿好呢？'),
     hangar: L('hero', '欢迎来到机库！点一点，今天谁来当主角呀？', '想带上谁一起飞？点一点小加号吧！'),
     book: L('hero', '这是我们的贴纸，点一点，听听是谁送的！'),
     bookEmpty: L('hero', '送完包裹，就能得到亮晶晶的贴纸哦！'),
@@ -246,22 +247,43 @@
     HEROES.filter(k => k !== save.hero).forEach((k, i) => setTimeout(() => CP.hero.warm(k), 500 + i * 450));
     [save.hero, ...mates()].forEach(loadVoice);
   }
+  // 换主角：立即存档，主角不会同时是伙伴
+  function setHero(id) {
+    if (id === save.hero) return;
+    save.mates = save.mates.filter(k => k !== id);
+    save.hero = id; CP.persist(); CP.hero.warm(id);
+  }
   const WING = [[215, 330, 0.62], [1085, 300, 0.62], [1010, 545, 0.52]];
+  let wing = [], picked = 0; // 标题页的三位伙伴，点谁谁当主角；picked 是点中后过了多久
   scenes.title = {
-    enter() { titleT = 0; warmUp(); CP.audio.music('title'); },
-    update(dt) { titleT += dt; },
+    enter() {
+      titleT = 0; picked = 0; warmUp(); CP.audio.music('title');
+      const rest = HEROES.filter(k => k !== save.hero), at = Math.floor(Math.random() * rest.length); // 每次来的伙伴不一样
+      wing = rest.slice(at).concat(rest.slice(0, at)).slice(0, 3);
+    },
+    update(dt) { titleT += dt; if (picked && (picked += dt) > 1.9) this.leave(); },
+    leave() { picked = 0; click('map', { hello: true }); },
     draw(ctx) {
       CP.art.sky(ctx, 'title', CP.time * 40);
-      HEROES.filter(k => k !== save.hero).slice(-3).forEach((id, i) => { // 伙伴们一架架飞进来
+      wing.forEach((id, i) => { // 伙伴们一架架飞进来
         const [x, y, s] = WING[i], k = 1 - U.ease((titleT - 0.9 - i * 0.35) / 1.1);
         buddy(ctx, id, x + (i ? 1 : -1) * k * 480 + Math.sin(CP.time * 0.9 + i * 2) * 16, y + Math.sin(CP.time * 1.7 + i * 2) * 12, s, { mode: 'heli', happy: true });
       });
-      hero(ctx, 640 + Math.sin(CP.time * 0.8) * 24, 375 + Math.sin(CP.time * 2) * 12, 1.35, { mode: 'heli', happy: true, tilt: Math.sin(CP.time * 0.8) * 0.05 });
+      hero(ctx, 640 + Math.sin(CP.time * 0.8) * 24, 375 + Math.sin(CP.time * 2) * 12, 1.35, { morph: picked ? U.clamp((picked - 0.1) / 1, 0, 1) : 0, happy: true, tilt: picked ? 0 : Math.sin(CP.time * 0.8) * 0.05 });
       text(ctx, '云朵快递队', 640, 110, 104);
       CP.art.icon(ctx, 'play', 640, 612, 76 + Math.sin(CP.time * 4) * 5);
-      if (titleT > 5) tapHand(ctx, 670, 637);
+      if (titleT > 5 && !picked) { // 小手轮流指：出发、换一位主角
+        const i = Math.floor((titleT - 5) / 3) % 4;
+        if (i % 2 && wing[i >> 1]) tapHand(ctx, WING[i >> 1][0] + 30, WING[i >> 1][1] + 25); else tapHand(ctx, 670, 637);
+      }
     },
-    down() { click('map', { hello: true }); },
+    down(x, y) {
+      const i = picked || titleT < 1 ? -1 : WING.findIndex(([a, b, s], k) => wing[k] && hit(x, y, a, b, 190 * s));
+      if (i < 0) return this.leave();
+      const old = save.hero;
+      setHero(wing[i]); loadVoice(save.hero); wing[i] = old; picked = 0.01;
+      CP.audio.sfx('transform'); CP.fx.burst(WING[i][0], WING[i][1], tint(), 18); CP.fx.burst(640, 375, tint(), 26);
+    },
   };
 
   // ---------- 地图 ----------
@@ -355,7 +377,7 @@
     });
   }
   const flipHit = (x, y, page, n, at = FLIP) => {
-    const i = at.findIndex(([a, b], k) => (k ? page < n - 1 : page > 0) && hit(x, y, a, b, 56));
+    const i = at.findIndex(([a, b], k) => (k ? page < n - 1 : page > 0) && (hit(x, y, a, b, 56) || (at === FLIP && hit(x, y, a, 332, 42))));
     return i < 0 ? 0 : i ? 1 : -1;
   };
   function drawHangar(ctx) {
@@ -400,13 +422,8 @@
     if (all.length < 3) return all.map((id, i) => ({ id, x: 640 + (i - (all.length - 1) / 2) * 340, y: 650, k: 1 }));
     return pageOf(all, hg.jobs % n, 3).map((id, i) => ({ id, x: 330 + i * 290, y: 650, k: 0.86 }));
   }
-  // 主角切换：立即存档，主角不会同时是伙伴
   function choose(id) {
-    const old = save.hero;
-    if (id !== old) {
-      save.mates = save.mates.filter(k => k !== id);
-      save.hero = id; CP.persist(); CP.hero.warm(id);
-    }
+    setHero(id);
     hg.show = 0; hg.say = false; hg.jobs = 0;
     CP.audio.sfx('transform');
     const n = ++hg.pick, go = () => { if (hg.pick === n && !hg.say && CP.sceneName === 'hangar') { hg.say = true; talk(T.me, id); } };
@@ -463,8 +480,13 @@
       });
       CP.art.icon(ctx, 'back', 85, 648, 54);
       flips(ctx, hg.page, pages(HEROES, 4));
+      [-1, 1].forEach((d, i) => { // 箭头下面露个脸：那边还有伙伴
+        const id = HEROES[d < 0 ? hg.page * 4 - 1 : hg.page * 4 + 4 + Math.floor(CP.time / 2.5) % Math.max(1, Math.min(4, HEROES.length - hg.page * 4 - 4))];
+        if (id) CP.hero.portrait(ctx, id, FLIP[i][0], 332, 34, { happy: true });
+      });
       if (jobs().length > 3) { ctx.save(); ctx.translate(1195, 648); ctx.scale(-1, 1); CP.art.icon(ctx, 'back', 0, 0, 42); ctx.restore(); }
-      if (hg.idle > 5) tapHand(ctx, BAY((list.indexOf(save.hero) + 1) % list.length) + 30, 330);
+      if (hg.idle > 5 && Math.floor(hg.idle / 4) % 2 === 0 && pages(HEROES, 4) > 1) { const [a, b] = FLIP[hg.page < pages(HEROES, 4) - 1 ? 1 : 0]; tapHand(ctx, a - 10, b + 20); }
+      else if (hg.idle > 5) tapHand(ctx, BAY((list.indexOf(save.hero) + 1) % list.length) + 30, 330);
     },
     down(x, y) {
       hg.idle = 0;
@@ -933,7 +955,7 @@
   };
 
   // ---------- 庆祝 ----------
-  let p, deliveries = 0;
+  let p, sinceRest = 0; // sinceRest：上次休息后玩了几局，重玩也算
   scenes.party = {
     enter({ id }) {
       const job = MISSIONS[id], before = trailMax(), from = save.stars, fresh = !job && !save.stickers[id];
@@ -942,11 +964,12 @@
       if (job) haul = 0; // 任务没有飞行路上的星星
       save.stars += haul;
       const unlock = trailMax() > before;
-      if (unlock) save.trail = trailMax();
+      if (unlock && !before) save.trail = 1; // 第一次自动用上，以后只展示，不改孩子选的
       CP.persist();
-      deliveries++;
+      sinceRest++;
       const fr = job ? [] : friends(id), team = !!(job && job.crew);
-      p = { id, job, team, t: 0, next: 0, all: fresh && total() === IDS.length, from, got: haul, fed: 0, unlock, rest: save.rest > 0 && deliveries % save.rest === 0,
+      p = { id, job, team, t: 0, next: 0, all: fresh && total() === IDS.length, from, got: haul, fed: 0, unlock, kinds: Array.from({ length: trailMax() - before }, (_, i) => before + 1 + i), rest: save.rest > 0 && sinceRest >= save.rest,
+        hat: fresh ? id : '', worn: save.hat, // 第一次送完这座岛：当场收到新帽子
         host: actor(), guest: actor(), mates: team ? job.crew.filter(k => k !== save.hero).slice(0, 3) : mates(),
         who: job ? '' : a && a.id === id ? a.who : fr.length ? U.pick(fr) : '' };
       haul = 0;
@@ -954,8 +977,9 @@
       const mine = p, alive = () => CP.sceneName === 'party' && p === mine;
       (async () => {
         await talk((job || ISLANDS[id]).thanks);
-        if (alive()) await voice('cheer', Math.random() < 0.6 ? T.praise : job ? T.medal : T.cheer);
+        if (alive() && mine.hat) await talk(T.hatNew);
         if (alive() && mine.unlock) await talk(T.unlock);
+        if (alive()) await voice('cheer', Math.random() < 0.6 ? T.praise : job ? T.medal : T.cheer);
         if (alive() && mine.all) await talk(T.all);
         if (alive() && mine.mates.length) await talk(T.praise, U.pick(mine.mates));
       })();
@@ -964,11 +988,25 @@
       p.t += dt; p.next -= dt;
       stepActor(p.host, dt); stepActor(p.guest, dt);
       if (p.next <= 0) { p.next = 2.4; CP.fx.confetti(); }
+      if (p.hat && !p.landed && p.t > 2.6) this.land();
       const n = Math.min(p.got, Math.floor(Math.max(0, p.t - 1.6) * 9));
       if (n > p.fed) { p.fed = n; if (n % 2) CP.audio.sfx('star'); }
     },
+    // 帽子落下：头上空着就直接戴，已经戴着别的就停在旁边，点一下才换
+    land() {
+      p.landed = true;
+      if (p.worn) { CP.audio.sfx('drop'); return; }
+      save.hat = p.hat; CP.persist(); CP.audio.sfx('good');
+      const [x, y] = this.head(); CP.fx.burst(x, y, '#ffd84d', 20);
+    },
+    exit() { if (p.hat && !p.landed) this.land(); }, // 走得急也不会丢
+    head() { const n = p.mates.length, s = n ? 1.05 : 1.15; return [n ? 310 : 330, 610 - 135 * s + INFO[save.hero].top * 0.56 * s]; },
     draw(ctx) {
       CP.art.ground(ctx, p.job ? p.job.ground : p.id);
+      if (p.kinds.length && p.t > 2.2) { // 新拖尾画给孩子看，有几种就轮流
+        const k = p.kinds[Math.floor((p.t - 2.2) / 2.2) % p.kinds.length], q = U.clamp((p.t - 2.2) / 0.8, 0, 1);
+        drawTrail(ctx, k, Array.from({ length: Math.round(46 * q) }, (_, i) => ({ x: 60 + i * 11, y: 345 + Math.sin(i / 7 + CP.time * 2) * 34, n: i * 0.5 + CP.time * 2 })));
+      }
       const hop = o => -Math.abs(Math.sin(CP.time * 4 + o)) * 34, bot = { morph: 1, happy: true };
       const guest = p.all ? 'boss' : p.who, n = p.mates.length;
       if (guest) CP.art.resident(ctx, guest, 820, 640 + hop(2), 0.85, acted(p.guest, { happy: true, wave: true }));
@@ -981,16 +1019,29 @@
       if (r > 1) { if (p.job) medal(ctx, p.id, 640, 165, r); else CP.art.sticker(ctx, p.id, 640, 235, r, {}); }
       // 星星一颗颗飞进罐子
       const sum = p.from + p.fed, full = sum >= TRAIL_STEP * 4;
-      if (!p.job) CP.art.jar(ctx, 105, 130, 0.9, { fill: full ? 1 : (sum % TRAIL_STEP) / TRAIL_STEP });
+      if (!p.job) CP.art.jar(ctx, 105, 130, 0.9, { fill: full || Math.floor(sum / TRAIL_STEP) > Math.floor(p.from / TRAIL_STEP) ? 1 : (sum % TRAIL_STEP) / TRAIL_STEP });
       for (let i = 0; i < p.got; i++) {
         const k = (p.t - 1 - i / 9) / 0.6;
         if (k > 0 && k < 1) CP.art.star(ctx, U.lerp(330, 105, k), U.lerp(380, 80, k) - Math.sin(k * Math.PI) * 90, 24, { glow: true });
       }
-      if (p.t > 2.5) CP.art.icon(ctx, 'play', 600, 630, 64 + Math.sin(CP.time * 4) * 4);
+      if (p.hat && p.t > 1.5 && (p.worn ? save.hat !== p.hat : !p.landed)) { // 新帽子从贴纸里蹦出来
+        const k = U.ease((p.t - 1.5) / 1.1), [hx, hy] = p.worn ? [500, 395] : this.head();
+        const x = U.lerp(640, hx, k), y = U.lerp(235, hy, k) - Math.sin(k * Math.PI) * 110 + (p.landed ? Math.sin(CP.time * 3) * 6 : 0);
+        if (p.landed) { ctx.save(); ctx.fillStyle = '#fffaf0d9'; ctx.strokeStyle = '#ffb52e'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(x, y - 18, 56, 0, TAU); ctx.fill(); ctx.stroke(); ctx.restore(); }
+        ctx.save(); ctx.translate(x, y); ctx.rotate((1 - k) * 5); ctx.scale(1.1, 1.1); CP.art.hat(ctx, p.hat); ctx.restore();
+      }
+      if (p.t > 2.5) { // 该休息时只有月亮，不放“再玩一次”
+        CP.art.icon(ctx, p.rest ? 'moon' : 'play', 600, 630, 64 + Math.sin(CP.time * 4) * 4);
+        if (!p.rest) CP.art.icon(ctx, 'again', 745, 640, 50);
+      }
       if (p.t > 10) tapHand(ctx, 625, 650);
     },
     down(x, y) {
       if (p.t > 2.5 && hit(x, y, 600, 630, 95)) return click(p.rest ? 'rest' : 'map');
+      if (p.t > 2.5 && !p.rest && hit(x, y, 745, 640, 62)) return click('game', { id: p.id });
+      if (p.hat && p.worn && p.landed && save.hat !== p.hat && hit(x, y, 500, 377, 75)) {
+        save.hat = p.hat; CP.persist(); CP.audio.sfx('good'); CP.fx.burst(...this.head(), '#ffd84d', 20); return;
+      }
       if (hit(x, y, 1060, 500, 140)) { poke(p.host); return; }
       if ((p.who || p.all) && hit(x, y, 820, 560, 90)) { poke(p.guest); return; }
       CP.audio.sfx('pop'); CP.fx.burst(x, y);
@@ -1000,7 +1051,7 @@
   // ---------- 休息：天黑了，大家打哈欠；不强制退出 ----------
   let restT = 0;
   scenes.rest = {
-    enter() { restT = 0; CP.audio.music('night'); talk(T.rest); },
+    enter() { restT = 0; sinceRest = 0; CP.audio.music('night'); talk(T.rest); },
     update(dt) { restT += dt; },
     draw(ctx) {
       CP.art.sky(ctx, 'stars', CP.time * 5);
@@ -1123,7 +1174,7 @@
   const PAGES = Array.from({ length: pages(KINDS, 10) }, (_, i) => pageOf(KINDS, i, 10)); // 托盘一页十个，最右边是翻页箭头
   const TRAY = 596, trayX = i => 62 + i * 115.5;
   const isOpen = k => !ISLANDS[k] || !!save.stickers[k];
-  const toy = { list: [], drag: null, from: null, brush: '', moved: false, idle: 0, page: 0 };
+  const toy = { list: [], lost: [], drag: null, from: null, brush: '', moved: false, idle: 0, page: 0 };
   // cy：角色脚底定位，抓取点取身体中央
   const midY = o => o.y - (ISLANDS[o.kind] || o.kind === 'boss' ? 75 : 0);
   function drawToy(ctx, o, s) {
@@ -1138,7 +1189,7 @@
     else if (o.kind === 'balloon') CP.art.balloon(ctx, o.x, o.y - k * 70, s, { color: '#ffcf4a' });
     else CP.art.resident(ctx, o.kind, o.x, o.y, 0.85 * s, acted(act, { happy: true }));
   }
-  const keepToys = () => { save.toys = toy.list.map(o => ({ kind: o.kind, x: Math.round(o.x), y: Math.round(o.y) })); CP.persist(); };
+  const keepToys = () => { save.toys = [...toy.list.map(o => ({ kind: o.kind, x: Math.round(o.x), y: Math.round(o.y) })), ...toy.lost].slice(0, 24); CP.persist(); };
   function addToy(kind, x, y) {
     if (toy.list.length >= 24) toy.list.shift();
     const o = { kind, x, y, act: actor() };
@@ -1149,6 +1200,7 @@
     enter() {
       // 旧存档里的老朋友换成安安
       toy.list = save.toys.map(o => ({ ...o, kind: o.kind === 'tuantuan' ? HEROES[0] : o.kind, act: actor() })).filter(o => KINDS.includes(o.kind));
+      toy.lost = save.toys.filter(o => o.kind !== 'tuantuan' && !KINDS.includes(o.kind)); // 现在不认识的先收着，不删
       if (!ISLANDS[save.ground]) save.ground = 'rain';
       Object.assign(toy, { drag: null, brush: '', idle: 0, page: 0 });
       CP.audio.music('title'); talk(T.toys);
