@@ -163,7 +163,9 @@ def mood_of(text):
 
 def norm(line):
     who = line["who"] if line["who"] in CFG["roles"] else "tuantuan"
-    emo = line.get("emo") if line.get("emo") in CFG["emotions"] else mood_of(line["text"])
+    emo = line.get("emo") or CFG.get("line_emotions", {}).get(line["text"])
+    if emo not in CFG["emotions"]:
+        emo = mood_of(line["text"])
     return who, emo, line["text"]
 
 
