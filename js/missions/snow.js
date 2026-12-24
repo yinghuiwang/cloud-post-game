@@ -263,13 +263,13 @@
     const DUR = 1.15; // 玩具飞回去的时间
 
     const cheerLen = () => k === 0 ? 3.4 : k === 1 ? 3.2 : 1.3;
-    function drawStage(ctx, q, t, live) {
-      ctx.drawImage(bgs[q], 0, 0, W, H);
+    function drawStage(ctx, q, t, live, sides = 3) {
+      CP.wide(ctx, bgs[q], 0, H, sides);
       if (q === 2) { // 极光
         ctx.save(); ctx.globalAlpha = 0.5;
         for (let i = 0; i < 3; i++) {
           const gr = ctx.createLinearGradient(0, 20 + i * 24, 0, 170 + i * 16); gr.addColorStop(0, 'rgba(120,200,255,0)'); gr.addColorStop(0.7, ['#5df0c4', '#6fd8ff', '#8ff5d4'][i]); gr.addColorStop(1, 'rgba(90,240,200,0)'); ctx.fillStyle = gr;
-          const y = x => 70 + i * 26 + Math.sin(x / 170 + t * 0.5 + i * 2) * 26; ctx.beginPath(); for (let x = -20; x <= W + 20; x += 50) ctx.lineTo(x, y(x) - 50); for (let x = W + 20; x >= -20; x -= 50) ctx.lineTo(x, y(x) + 70); ctx.fill();
+          const y = x => 70 + i * 26 + Math.sin(x / 170 + t * 0.5 + i * 2) * 26; ctx.beginPath(); const o = sides === 3 ? 500 : 20; for (let x = -o; x <= W + o; x += 50) ctx.lineTo(x, y(x) - 50); for (let x = W + o; x >= -o; x -= 50) ctx.lineTo(x, y(x) + 70); ctx.fill();
         }
         ctx.restore();
       }
@@ -287,7 +287,7 @@
       if (!live) return;
       // 雪
       if (melted < 1) {
-        ctx.globalAlpha = 1 - melted; ctx.drawImage(thick.canvas, 0, 9, W, H); ctx.drawImage(snow.canvas, 0, 0, W, H); ctx.globalAlpha = 1;
+        ctx.globalAlpha = 1 - melted; CP.wide(ctx, thick.canvas, 9, H, sides); CP.wide(ctx, snow.canvas, 0, H, sides); ctx.globalAlpha = 1;
         if (melted === 0) for (const [i, s] of list.entries()) if (!s.found) { // 雪下面透出的光
           const a = Math.max(0, Math.sin(t * 2.3 + i * 2.1)); halo(ctx, s.x, s.y, 84, q === 1 ? RGB[s.lamp] : '255,216,90', (0.2 + a * 0.35) * CUE);
           for (let j = 0; j < 2; j++) { const b = Math.max(0, Math.sin(t * 3 + i * 2 + j * 2.4)) * CUE; if (b > 0.1) CP.art.star(ctx, s.x + (j ? 34 : -30), s.y + (j ? -26 : 12), 15 * b, { color: '#fff3b0' }); }
@@ -366,7 +366,7 @@
       draw(ctx) {
         const t = g.t;
         if (st === 'pan') {
-          const e = U.ease(clamp(tm / 1.1, 0, 1)); ctx.save(); ctx.translate(-W * e, 0); drawStage(ctx, k - 1, t, false); drawFolk(ctx, k - 1, t); ctx.translate(W, 0); drawStage(ctx, k, t, true); drawFolk(ctx, k, t); ctx.restore();
+          const e = U.ease(clamp(tm / 1.1, 0, 1)); ctx.save(); ctx.translate(-W * e, 0); drawStage(ctx, k - 1, t, false, 1); drawFolk(ctx, k - 1, t); ctx.translate(W, 0); drawStage(ctx, k, t, true, 2); drawFolk(ctx, k, t); ctx.restore();
         } else { drawStage(ctx, k, t, true); drawFolk(ctx, k, t); }
         // 找到的玩具：先蹦起来，再飞回失主手里
         if (k === 0) for (const s of stages[0]) if (s.found && !s.home) {

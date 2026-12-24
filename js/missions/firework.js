@@ -168,7 +168,7 @@
       draw(c) {
         CP.art.sky(c, 'stars', 0);
         const glow = blooms.reduce((n, b) => n + Math.max(0, 1 - b.t / b.life), 0);
-        if (glow > 0) { c.save(); c.globalAlpha = Math.min(0.22, glow * 0.05); c.fillStyle = PAL[cur().id][0]; c.fillRect(0, 0, W, H); c.restore(); }
+        if (glow > 0) { c.save(); c.globalAlpha = Math.min(0.22, glow * 0.05); c.fillStyle = PAL[cur().id][0]; CP.flood(c); c.restore(); }
         c.save();
         for (const b of blooms) { const k = b.t / b.life; c.globalAlpha = k < 0.6 ? 1 : (1 - k) / 0.4; BLOOM[b.id](c, b, U.clamp(k * 1.15, 0, 1), b.R); }
         for (const p of trail) { c.globalAlpha = 1 - p.t / 0.6; dot(c, p.col, p.x, p.y, 13 * (1 - p.t)); }
@@ -182,9 +182,9 @@
         }
         c.restore();
         // 云台、观众
-        c.save(); c.beginPath(); c.moveTo(0, H); c.lineTo(0, 660);
-        for (let i = 0; i < 9; i++) c.arc(80 + i * 140, 668, 78, Math.PI, 0);
-        c.lineTo(W, H); c.closePath(); c.fillStyle = '#8791cf'; c.fill(); c.restore();
+        c.save(); c.beginPath(); const n = Math.ceil(CP.view.mx / 140); c.moveTo(-n * 140, H); c.lineTo(-n * 140, 660);
+        for (let i = -n; i < 9 + n; i++) c.arc(80 + i * 140, 668, 78, Math.PI, 0);
+        c.lineTo(W + n * 140, H); c.closePath(); c.fillStyle = '#8791cf'; c.fill(); c.restore();
         crew.forEach((h, i) => {
           const act = st === 'show' && i === round;
           CP.hero.draw(c, h.id, h.x, h.y + Math.sin(CP.time * 2 + i * 1.7) * 6 - hop(h.joy) * 0.6, h.up ? 0.72 : act ? 0.8 : 0.5, { morph: h.m, sup: h.sup, power: 0.8, happy: h.joy > 0 || h.on || h.up });

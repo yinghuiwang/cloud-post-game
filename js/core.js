@@ -127,7 +127,7 @@
   probe.style.cssText = 'position:fixed;inset:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
   document.body.appendChild(probe);
   const touch = window.matchMedia ? matchMedia('(pointer: coarse)') : { matches: false };
-  let ratio = 1, quality = 1;
+  let ratio = 1, quality = 1, full = 1;
   // k：舞台放大倍数；ox/oy：舞台左上角（画布内，CSS 像素）；mx/my：舞台外最多还有多宽（舞台单位）
   const view = CP.view = { k: 1, ox: 0, oy: 0, mx: 0, my: 0, turned: false, w: W };
   function resize() {
@@ -137,7 +137,9 @@
     const [SW, SH, L, R, T, B] = turned ? [h, w, t, b, r, l] : [w, h, l, r, t, b];
     const k = Math.max(0.05, Math.min((SW - L - R) / W, (SH - T - B) / H));
     // 按屏幕真实像素画，最多约 800 万像素；掉帧时 quality 会自动降一档
-    ratio = Math.min(k * (window.devicePixelRatio || 1), 3, k * Math.sqrt(8e6 / (SW * SH))) * quality;
+    const dpr = window.devicePixelRatio || 1;
+    full = Math.min(dpr, 3 / k, Math.sqrt(8e6 / (SW * SH))); // 每个 CSS 像素最多画几个点
+    ratio = k * Math.max(full * quality, Math.min(full, 2)); // 手机上再慢也不低于 2 倍
     const px = ratio / k; // 每个 CSS 像素画几个点
     const snap = v => Math.round(v * px) / px;
     Object.assign(view, { k, turned, w, ox: snap(L + (SW - L - R - W * k) / 2), oy: snap(T + (SH - T - B - H * k) / 2) });
@@ -147,6 +149,19 @@
     canvas.style.transform = turned ? `translate(${w}px,0) rotate(90deg)` : '';
     edgeT = 9;
   }
+
+  // 屏幕比舞台宽时，背景要画到屏幕边上。bleed：两侧各多画多少；flood：用当前填充色铺满整宽；
+  // wide：画一张静态背景，两侧把靠边 fold 宽的一条来回折叠接上，不会多出一个月亮。sides：1 左 2 右 3 都要
+  CP.bleed = () => U.clamp(Math.ceil(view.mx / 20) * 20, 0, 480);
+  CP.flood = (c, y = 0, h = H) => c.fillRect(-view.mx - 2, y, W + view.mx * 2 + 4, h);
+  CP.wide = (c, img, y = 0, h = H, sides = 3, fold = 110) => {
+    const a = c.getTransform().a || 1, snap = v => Math.round(v * a) / a, R = snap(W), F = snap(Math.max(20, fold)), k = img.width / W; // 接缝对齐屏幕像素
+    c.drawImage(img, 0, y, R, h);
+    if (view.mx > 0.5) for (const s of [1, 2]) if (sides & s) for (let at = 0, flip = true; at < view.mx + 2; at += F, flip = !flip) {
+      c.save(); c.translate(s === 1 ? -at : R + at, 0); if (flip) c.scale(-1, 1);
+      c.drawImage(img, (s === 1 ? 0 : W - fold) * k, 0, fold * k, img.height, (s === 2) === flip ? -F : 0, y, F, h); c.restore();
+    }
+  };
 
   // 舞台外的边：取舞台边缘的颜色，抹匀后延伸出去。每秒取一次色，慢慢过渡，不费电
   const strip = (w, h) => Array.from({ length: 2 }, () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c.getContext('2d', { willReadFrequently: true }); });
@@ -171,7 +186,6 @@
   function drawEdges() {
     const { mx, my } = view;
     if (mx < 0.5 && my < 0.5) return;
-    if (edgeT >= 1) sampleEdges();
     const k = Math.min(1, edgeT / 0.8);
     ctx.imageSmoothingEnabled = true;
     for (const [dir, far, s] of EDGES) {
@@ -214,14 +228,18 @@
   canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('contextmenu', e => e.preventDefault());
 
-  // 连续两秒平均低于 45 帧就降一档清晰度，最多降两次；切换场景、刚打开时不算
-  let slowT = 0, slowN = 0, calm = 0;
+  // 连续两秒平均低于 45 帧就降一档清晰度，最多降两次；切换场景、刚打开时不算。
+  // 降了也没变快，说明不是画得太多（比如低电量模式固定 30 帧），退回上一档，不再试
+  let slowT = 0, slowN = 0, calm = 0, before = 0, fixed = false;
   function watch(gap) {
-    if (wipe || gap > 0.25) { slowT = slowN = calm = 0; return; }
+    if (wipe || gap > 0.25 || gap <= 0) { slowT = slowN = calm = 0; return; }
     if ((calm += gap) < 1.5) return;
     slowT += gap; slowN++;
     if (slowT < 2) return;
-    if (slowT / slowN > 1 / 45 && quality > 0.6) { quality *= 0.8; resize(); calm = 0; }
+    const avg = slowT / slowN;
+    if (before && avg > before * 0.85) { quality /= 0.8; fixed = true; before = 0; resize(); calm = 0; }
+    else if (!fixed && avg > 1 / 45 && quality > 0.6 && full * quality > 2) { before = avg; quality *= 0.8; resize(); calm = 0; }
+    else before = 0;
     slowT = slowN = 0;
   }
   let last = 0;
@@ -237,9 +255,9 @@
     stepFx(dt);
     ctx.setTransform(ratio, 0, 0, ratio, Math.round(view.ox * ratio / view.k), Math.round(view.oy * ratio / view.k));
     ctx.fillStyle = '#8fd6ee'; ctx.fillRect(0, 0, W, H);
+    if (CP.debugEdge) { ctx.fillStyle = '#f0f'; ctx.fillRect(-view.mx - 2, -view.my - 2, W + view.mx * 2 + 4, H + view.my * 2 + 4); } else drawEdges();
     cur.draw(ctx);
-    edgeT += dt;
-    drawEdges();
+    if ((edgeT += dt) >= 1 && (view.mx >= 0.5 || view.my >= 0.5)) sampleEdges(); // 场景画完再取色，下一帧垫在它下面
     drawFx(ctx);
     drawWipe(ctx);
   }

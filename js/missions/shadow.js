@@ -376,7 +376,7 @@
       },
       draw(ctx) {
         const t = g.t, fin = st === 'final', glad = cheer > 0.3;
-        ctx.drawImage(backdrop(), 0, 0, 1280, 720);
+        CP.wide(ctx, backdrop());
         // 默默的灯照着幕布，画在影子下面
         if (!fin) {
           const b = ctx.createLinearGradient(150, 0, 640, 0); b.addColorStop(0, 'rgba(255,246,190,.75)'); b.addColorStop(1, 'rgba(255,250,220,0)');

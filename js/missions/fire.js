@@ -408,18 +408,18 @@
       },
       draw(ctx) {
         const t = g.t, e = U.ease(pan), sky = morph > 0 || g.over;
-        const scene = (S, dx) => {
+        const scene = (S, dx, sides) => {
           ctx.save(); ctx.translate(dx, 0);
           if (S.back) {
-            ctx.drawImage(S.back, 0, 0, W, HT); // 天亮起来，彩虹从左画到右
-            if (light > 0) { ctx.globalAlpha = light * 0.72; ctx.fillStyle = vg(ctx, 0, 466, '#7cc4f2', '#fff1c8'); ctx.fillRect(0, 0, W, 470); ctx.globalAlpha = 1; }
+            CP.wide(ctx, S.back, 0, HT, sides); // 天亮起来，彩虹从左画到右
+            if (light > 0) { ctx.globalAlpha = light * 0.72; ctx.fillStyle = vg(ctx, 0, 466, '#7cc4f2', '#fff1c8'); CP.flood(ctx, 0, 470); ctx.globalAlpha = 1; }
             if (bow > 0) {
-              ctx.save(); ctx.lineCap = 'butt'; ctx.beginPath(); ctx.rect(0, 0, W, 470); ctx.clip(); ctx.globalAlpha = 0.9;
+              ctx.save(); ctx.lineCap = 'butt'; ctx.beginPath(); ctx.rect(-500, 0, W + 1000, 470); ctx.clip(); ctx.globalAlpha = 0.9;
               BOW.forEach((c, i) => { ctx.strokeStyle = c; ctx.lineWidth = 23; ctx.beginPath(); ctx.arc(640, 640, 520 - i * 22, Math.PI, Math.PI * (1 + bow)); ctx.stroke(); });
               ctx.restore();
             }
           }
-          ctx.drawImage(S.img, 0, 0, W, HT);
+          CP.wide(ctx, S.img, 0, HT, sides);
           for (const p of S.wet) { ctx.globalAlpha = clamp(p.t / 2, 0, 0.42); ctx.fillStyle = '#a8def2'; oval(ctx, p.x, p.y + 10, 44, 14); ctx.fill(); } ctx.globalAlpha = 1;
           const items = [...S.folk.map(o => ({ y: o.y, o })), ...S.pots.map(p => ({ y: p.y, p })), ...S.flames.filter(f => f.k < 1).map(f => ({ y: f.y, f }))].sort((p, q) => p.y - q.y);
           for (const i of items) {
@@ -428,7 +428,7 @@
           }
           ctx.restore();
         };
-        if (st === 'pan') { scene(stages[si], -W * e); scene(stages[si + 1], W * (1 - e)); } else scene(cur(), 0);
+        if (st === 'pan') { scene(stages[si], -W * e, 1); scene(stages[si + 1], W * (1 - e), 2); } else scene(cur(), 0, 3);
         for (const m of mists) mistArt(ctx, m, t);
 
         const ex = aim.x + (tip.x - aim.x) * tip.k, ey = aim.y + (tip.y - aim.y) * tip.k; // 浇中时水落在火苗头顶，看得见它喝水的样子

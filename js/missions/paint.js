@@ -244,8 +244,8 @@
         ship.dir += ((ship.to || 1) - ship.dir) * Math.min(1, dt * 18); ship.tilt += (clamp(Math.abs(vx) / 1800, 0, 0.2) - ship.tilt) * Math.min(1, dt * 6);
       },
       draw(ctx) {
-        const t = g.t; ctx.drawImage(greyBg, 0, 0, 1280, 720);
-        if (sky > 0.01) { ctx.globalAlpha = clamp(sky, 0, 1); ctx.drawImage(colorBg, 0, 0, 1280, 720); ctx.globalAlpha = 1; }
+        const t = g.t; CP.wide(ctx, greyBg);
+        if (sky > 0.01) { ctx.globalAlpha = clamp(sky, 0, 1); CP.wide(ctx, colorBg); ctx.globalAlpha = 1; }
         const glad = st === 'alive' || st === 'show';
         folk.forEach((id, i) => CP.art.resident(ctx, id, seats[i], 706, 0.62, { happy: glad, wave: glad && i % 2 === 0, talk: CP.speaking === id }));
         // 小画框

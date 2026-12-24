@@ -157,13 +157,13 @@
 
     // ---------- 画 ----------
     function backdrop(ctx) {
-      const up = gy - 610, G = ctx.createLinearGradient(0, 0, 0, 720);
+      const up = gy - 610, ex = CP.bleed(), G = ctx.createLinearGradient(0, 0, 0, 720);
       G.addColorStop(0, rgb(DAY[0], DUSK[0], dusk)); G.addColorStop(0.55, rgb(DAY[1], DUSK[1], dusk)); G.addColorStop(1, rgb(DAY[2], DUSK[2], dusk));
-      ctx.fillStyle = G; ctx.fillRect(0, 0, 1280, 720);
+      ctx.fillStyle = G; CP.flood(ctx);
       ctx.save();
       if (dusk > 0) {
         ctx.fillStyle = '#fff6c8';
-        for (let i = 0; i < 46; i++) { ctx.globalAlpha = dusk * (0.5 + 0.4 * Math.sin(g.t * 2 + i * 2.3)); ctx.beginPath(); ctx.arc((i * 379 + 40) % 1280, (i * 151 + 20) % 430, 1.6 + i % 3, 0, TAU); ctx.fill(); }
+        for (let i = 0; i < 46; i++) { ctx.globalAlpha = dusk * (0.5 + 0.4 * Math.sin(g.t * 2 + i * 2.3)); ctx.beginPath(); ctx.arc((i * 379 + 40) % (1280 + ex * 2) - ex, (i * 151 + 20) % 430, 1.6 + i % 3, 0, TAU); ctx.fill(); }
         ctx.globalAlpha = 1;
       }
       // 太阳落下，月亮升起
@@ -175,15 +175,15 @@
       for (const [col, y, k] of [[rgb([158, 214, 226], [84, 74, 142], dusk), city - 46, 1], [rgb([134, 202, 206], [66, 60, 124], dusk), city, 2]]) {
         if (y > 960) continue;
         ctx.fillStyle = col; ctx.beginPath();
-        for (let i = 0; i < 13; i++) {
-          const w = 74 + (i * k * 37) % 46, h = 70 + (i * k * 53) % 130, x = i * 104 - 30 + k * 20;
+        for (let i = -Math.ceil(ex / 104); i < 13 + ex / 104; i++) {
+          const n = i + 13, w = 74 + (n * k * 37) % 46, h = 70 + (n * k * 53) % 130, x = i * 104 - 30 + k * 20;
           ctx.moveTo(x + w, y - h); ctx.arc(x + w / 2, y - h, w / 2, 0, Math.PI, true); ctx.lineTo(x, 1000); ctx.lineTo(x + w, 1000); ctx.closePath();
         }
         ctx.fill();
         if (dusk > 0.3) { ctx.fillStyle = 'rgba(255,226,130,' + (dusk - 0.3) + ')'; for (let i = 0; i < 26; i++) ctx.fillRect((i * 83 * k + 34) % 1270, y - 60 + (i * 41) % 90, 9, 12); }
       }
       for (let i = 0; i < 9; i++) {
-        const y = 330 - i * 150 + up * 0.6, x = (i * 467 + 120 + g.t * 9 * (1 + i % 3 * 0.4)) % 1560 - 140 + (i % 2 ? 1 : -1) * dusk * dusk * 1500; // 入夜时云朵向两边散开
+        const y = 330 - i * 150 + up * 0.6, x = (i * 467 + 120 + g.t * 9 * (1 + i % 3 * 0.4)) % (1560 + ex * 2) - 140 - ex + (i % 2 ? 1 : -1) * dusk * dusk * 1500; // 入夜时云朵向两边散开
         if (y > -90 && y < 810) CP.art.cloud(ctx, x, y, 0.8 + (i % 3) * 0.28, {});
       }
       ctx.restore();

@@ -139,6 +139,7 @@ title、map、fly、arrive、game、party、book、paint、parent 场景。
 - `CP.hero.draw(ctx,id,x,y,s,o)`：中心点，s=1 时直升机约 300 宽、220 高，机器人约 280 高。`o={mode:'heli'|'robot', morph:0..1, sup:0..1（需 morph:1）, power:0..1 喷焰, tilt, happy, sleepy, talk, hat, paint, noArm}`。直升机机头朝右；超级形态正面朝前，向右飞时 tilt 约 0.45。正在说话的角色会自动动嘴（`CP.speaking`）。
 - `CP.hero.portrait(ctx,id,x,y,r,{on,happy})` 圆头像；`reach(ctx,id,x1,y1,x2,y2,grab)` 机械臂；`energy(ctx,x,y,s)` 能量核；`hoop(ctx,x,y,s,front,lit)` 灯环；`pad(ctx,x,y,s,{wind,glow})` 停机坪；`warm(id)` 预热贴图。
 - 清晰度：画布按屏幕真实像素画（最多约 800 万像素），连续掉帧时自动降一档；角色贴图放大时换用高清版。主画布不要开 `imageSmoothingQuality = 'high'`，高分屏会从 60 帧掉到 10 帧。
+- 铺满屏幕：舞台是 1280×720，手机横屏两侧还会多出 `CP.view.mx`（最宽约 260）。背景必须画到屏幕边：整宽铺色用 `CP.flood(ctx, y, h)`，1280 宽的静态背景图用 `CP.wide(ctx, img)`，自己画的把范围加上 `CP.bleed()`。从屏幕外飞进、飞出的位置也要加上 `CP.view.mx`。`CP.debugEdge = true` 会把没画到的边标成洋红色。
 - 角色细节：零件表里加 `fine: { heli, chest }`，用 `CP.hero.svg` 的 `seam`（面板缝）、`rivets(x1,y1,x2,y2,n)`、`vent(x,y,w,h,n)`。
 - `CP.kit`（minigames.js）：`mission(id, 信息, g => ({hello, hint(), busy?(), tick(dt), draw(ctx), down, move, up, hand(ctx,p)}))`、`lines({键:[...]})`、`say(who, ...文本)`（生成 lines 的值）、`pilot, dots, handTap, handDrag, hop, near, blob, rr, clamp, dist, sfx, burst…`。define 已负责单指过滤、闲置提示、两人轮流、`g.finish(键)` 和难度 `g.level`，请参照 minigames.js 里现有五个游戏的写法。
 - 任务文件：`js/missions/<id>.js`，每个一个 IIFE，各自登记台词，只用 `CP.kit`、`CP.art`、`CP.hero`、`CP.fx`、`CP.util`。

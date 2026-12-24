@@ -62,12 +62,12 @@
       g.fillStyle = 'rgba(255,241,190,.34)'; // 月光倒影
       for (let i = 0; i < 9; i++) { const w = 86 - i * 3 + (i % 2) * 26; rr(g, 1010 - w / 2 + (i % 3 - 1) * 12, SEA + 14 + i * 23, w, 7, 3.5); g.fill(); }
     });
-    art.tower = layer(440, 620, 1.5, tower);
+    art.tower = layer(540, 620, 1.5, tower);
     return art;
   }
-  // 灯塔、礁石和小码头（贴图原点在屏幕 0,120）
+  // 灯塔、礁石和小码头（贴图原点在屏幕 -100,120）
   function tower(g) {
-    g.translate(0, -120);
+    g.translate(100, -120);
     const rock = (x, y, w, h, c) => { g.beginPath(); g.moveTo(x - w, y + h); g.bezierCurveTo(x - w * 1.05, y, x - w * 0.5, y - h * 0.5, x, y - h * 0.45); g.bezierCurveTo(x + w * 0.6, y - h * 0.4, x + w * 1.05, y, x + w, y + h); g.closePath(); blob(g, c, 6); };
     const wall = () => { g.beginPath(); g.moveTo(66, 556); g.lineTo(88, 286); g.lineTo(172, 286); g.lineTo(194, 556); g.quadraticCurveTo(130, 576, 66, 556); g.closePath(); };
     rock(60, 560, 110, 80, '#7c8aab'); rock(205, 580, 90, 56, '#8f9cbc');
@@ -307,16 +307,16 @@
       },
       draw(ctx) {
         const t = g.t, a = art, glowK = 0.75 + Math.sin(t * 3) * 0.08, tip = nextLamp();
-        ctx.drawImage(a.back, 0, 0, 1280, 720);
+        CP.wide(ctx, a.back);
         // 一排排小波浪
         ctx.lineCap = 'round';
         for (let r = 0; r < 7; r++) {
           const y = SEA + 26 + r * r * 5.2 + r * 24, w = 16 + r * 5, sp = 150 + r * 16; ctx.strokeStyle = 'rgba(215,238,255,' + (0.32 + r * 0.03) + ')'; ctx.lineWidth = 3 + r * 0.4;
           ctx.beginPath();
-          for (let x = ((t * (7 + r * 3) * (r % 2 ? 1 : -1) + r * 61) % sp + sp) % sp - sp; x < 1330; x += sp) { ctx.moveTo(x - w, y); ctx.quadraticCurveTo(x - w / 2, y - 8 - r, x, y); ctx.quadraticCurveTo(x + w / 2, y + 7 + r, x + w, y); }
+          for (let x = ((t * (7 + r * 3) * (r % 2 ? 1 : -1) + r * 61) % sp + sp) % sp - sp * 4; x < 1800; x += sp) { ctx.moveTo(x - w, y); ctx.quadraticCurveTo(x - w / 2, y - 8 - r, x, y); ctx.quadraticCurveTo(x + w / 2, y + 7 + r, x + w, y); }
           ctx.stroke();
         }
-        ctx.drawImage(a.tower, 0, 120, 440, 620);
+        ctx.drawImage(a.tower, -100, 120, 540, 620);
         const items = [...boats, ...extras.filter(e => e.a > 0), ...(lampK > 0 ? lamps.map(p => ({ y: p.y - 30, p })) : [])].sort((p, q) => p.y - q.y);
         for (const o of items) {
           if (o.p) { ctx.save(); ctx.globalAlpha = lampK; lampArt(ctx, o.p, t, o.p === tip); ctx.restore(); }
@@ -334,7 +334,7 @@
           H(L.x, L.y, R * 1.12, R, 1); H(130, 238, 190, 150, 0.85); H(1010, 112, 150, 150, 0.8); H(130, 440, 170, 270, 0.55); H(fly.x, fly.y, 180, 120, 0.4);
           if (st !== 'seek') { H(PORT.x - 20, PORT.y + 20, 220, 130, 0.7); for (const p of lamps) H(p.x, p.y - 26, p.on ? 130 : 90, p.on ? 120 : 90, lampK * (p.on ? 0.9 : 0.55)); }
           for (const b of boats) { if (b.lit) H(b.x, b.y - 36, 138, 118, 0.94 * b.glow); else if (b.flash > 0) H(b.x + b.dir * 78, b.y - 38, 62, 62, clamp(b.flash * 2, 0, 0.9)); }
-          ctx.globalAlpha = night; ctx.drawImage(mask, 0, 0, 1280, 720); ctx.globalAlpha = 1;
+          ctx.globalAlpha = night; CP.wide(ctx, mask); ctx.globalAlpha = 1;
         }
         if (st === 'tower') {
           const k = (t * 0.6) % 1; ctx.lineWidth = 9; ctx.strokeStyle = 'rgba(255,230,140,' + (1 - k) + ')'; ctx.beginPath(); ctx.arc(LAMP.x, LAMP.y, 60 + k * 60, 0, TAU); ctx.stroke();

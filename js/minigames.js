@@ -711,15 +711,15 @@
     }
     function platform(ctx) {
       ctx.save();
-      ctx.beginPath(); ctx.moveTo(-10, DECK_Y); ctx.lineTo(372, DECK_Y);
+      ctx.beginPath(); ctx.moveTo(-500, DECK_Y); ctx.lineTo(372, DECK_Y);
       ctx.quadraticCurveTo(404, DECK_Y + 16, 372, DECK_Y + 52);
-      ctx.quadraticCurveTo(340, 600, 362, 730); ctx.lineTo(-10, 730); ctx.closePath();
+      ctx.quadraticCurveTo(340, 600, 362, 730); ctx.lineTo(-500, 730); ctx.closePath();
       blob(ctx, '#bfe3f5', 6);
-      ctx.beginPath(); ctx.moveTo(-10, DECK_Y - 6); ctx.lineTo(374, DECK_Y - 6);
+      ctx.beginPath(); ctx.moveTo(-500, DECK_Y - 6); ctx.lineTo(374, DECK_Y - 6);
       ctx.quadraticCurveTo(410, DECK_Y + 30, 350, DECK_Y + 32);
       ctx.quadraticCurveTo(310, DECK_Y + 62, 262, DECK_Y + 32);
       ctx.quadraticCurveTo(200, DECK_Y + 68, 150, DECK_Y + 32);
-      ctx.quadraticCurveTo(80, DECK_Y + 60, -10, DECK_Y + 34); ctx.closePath();
+      ctx.quadraticCurveTo(80, DECK_Y + 60, 20, DECK_Y + 34); for (let x = 20; x > -500; x -= 104) ctx.quadraticCurveTo(x - 52, DECK_Y + 66, x - 104, DECK_Y + 34); ctx.lineTo(-500, DECK_Y + 34); ctx.closePath();
       blob(ctx, '#ffffff', 6);
       // 小旗子
       ctx.beginPath(); ctx.moveTo(376, DECK_Y); ctx.lineTo(376, DECK_Y - 120);
@@ -1200,17 +1200,17 @@
         CP.art.ground(ctx, 'bridge');
         ctx.save();
         // 小河
-        ctx.fillStyle = '#8fd6ee'; ctx.fillRect(0, 540, 1280, 180);
+        ctx.fillStyle = '#8fd6ee'; CP.flood(ctx, 540, 180 + CP.view.my);
         ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 6; ctx.lineCap = 'round';
         for (let i = 0; i < 9; i++) {
-          const x = (i * 170 + g.t * 26) % 1400 - 60, y = 566 + (i % 3) * 58;
+          const x = (i * 170 + g.t * 26) % 1530 - 100, y = 566 + (i % 3) * 58;
           ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 22, y - 10, x + 44, y); ctx.stroke();
         }
         // 两岸
         for (const m of [0, 1]) {
           ctx.save(); if (m) { ctx.translate(1280, 0); ctx.scale(-1, 1); }
-          rr(ctx, -40, TOP, 290, 400, 34); blob(ctx, '#d9a878', 6);
-          rr(ctx, -40, TOP, 290, 48, 24); blob(ctx, '#8ed07c', 6);
+          rr(ctx, -540, TOP, 790, 900, 34); blob(ctx, '#d9a878', 6);
+          rr(ctx, -540, TOP, 790, 48, 24); blob(ctx, '#8ed07c', 6);
           ctx.restore();
         }
         // 桥面

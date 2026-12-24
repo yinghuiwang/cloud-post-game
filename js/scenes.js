@@ -390,9 +390,10 @@
   function drawHangar(ctx) {
     ctx.save(); ctx.lineJoin = ctx.lineCap = 'round';
     const g = ctx.createLinearGradient(0, 0, 0, 380); g.addColorStop(0, '#ffe3ae'); g.addColorStop(1, '#fff6e0');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, 380);
+    ctx.fillStyle = g; CP.flood(ctx, 0, 380);
     ctx.strokeStyle = '#f3d093'; ctx.lineWidth = 3; // 墙板
-    for (let x = 40; x < W; x += 80) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 350); ctx.stroke(); }
+    const ex = CP.bleed();
+    for (let x = 40 - Math.ceil(ex / 80) * 80; x < W + ex; x += 80) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 350); ctx.stroke(); }
     // 敞开的大门，外面是天空
     const door = () => { ctx.moveTo(170, 352); ctx.lineTo(170, 190); ctx.quadraticCurveTo(190, 48, 640, 42); ctx.quadraticCurveTo(1090, 48, 1110, 190); ctx.lineTo(1110, 352); ctx.closePath(); };
     ctx.save(); ctx.beginPath(); door(); ctx.clip();
@@ -402,12 +403,16 @@
     ctx.restore();
     ctx.beginPath(); door(); ctx.strokeStyle = '#e07f3c'; ctx.lineWidth = 24; ctx.stroke(); ctx.strokeStyle = '#ffb469'; ctx.lineWidth = 12; ctx.stroke();
     // 地面与引导线
-    const f = ctx.createLinearGradient(0, 345, 0, H); f.addColorStop(0, '#dbe6ee'); f.addColorStop(1, '#b4c6d6'); ctx.fillStyle = f; ctx.fillRect(0, 345, W, H - 345);
-    ctx.fillStyle = '#93a9bc'; ctx.fillRect(0, 343, W, 6);
-    ctx.strokeStyle = '#ffd35c'; ctx.lineWidth = 9; ctx.setLineDash([42, 30]); ctx.beginPath(); ctx.moveTo(0, 592); ctx.lineTo(W, 592); ctx.stroke(); ctx.setLineDash([]);
+    const f = ctx.createLinearGradient(0, 345, 0, H); f.addColorStop(0, '#dbe6ee'); f.addColorStop(1, '#b4c6d6'); ctx.fillStyle = f; CP.flood(ctx, 345, H - 345);
+    ctx.fillStyle = '#93a9bc'; CP.flood(ctx, 343, 6);
+    ctx.strokeStyle = '#ffd35c'; ctx.lineWidth = 9; ctx.setLineDash([42, 30]); ctx.beginPath(); ctx.moveTo(-ex - ex % 72 - 14, 592); ctx.lineTo(W + ex, 592); ctx.stroke(); ctx.setLineDash([]);
     // 彩旗
+    for (const d of ex ? [-W, 0, W] : [0]) {
+    ctx.save(); ctx.translate(d, 0);
     ctx.strokeStyle = '#c98a4a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, 8); ctx.quadraticCurveTo(640, 74, W, 8); ctx.stroke();
     for (let i = 0; i < 17; i++) { const t = (i + 0.5) / 17, y = 8 + 66 * 2 * t * (1 - t); shape(ctx, ['#ff7f5c', '#ffcf45', '#4faa86', '#6bb8ff'][i % 4], 0, poly(ctx, [t * W - 17, y], [t * W + 17, y], [t * W, y + 32])); }
+    ctx.restore();
+    }
     ctx.restore();
   }
   // “我 + 你”开关：左边是主角，右边是伙伴，加号变成对勾
@@ -531,8 +536,8 @@
       // 三种偶遇里每趟出两种，轮流缺席
       const skip = U.pick(['storm', 'bird', 'balloon'].filter(k => k !== lastSkip));
       lastSkip = skip;
-      f = { id, t: 0, x: -150, y: 360, tx: 330, ty: 360, vy: 0, items: [], spawn: 1.2, wave: Math.floor(Math.random() * 4), stars: 0, bump: 0, joy: 0,
-        touched: false, leaving: false, ev: null, plan: U.shuffle(['storm', 'bird', 'balloon'].filter(k => k !== skip)), pal: 0, gift: 0, bow: 0, trail: [], n: 0, said: false, mates: mates().map((id, i) => ({ id, x: -260 - i * 120, y: 360, joy: 0 })),
+      f = { id, t: 0, x: -150 - CP.view.mx, y: 360, tx: 330, ty: 360, vy: 0, items: [], spawn: 1.2, wave: Math.floor(Math.random() * 4), stars: 0, bump: 0, joy: 0,
+        touched: false, leaving: false, ev: null, plan: U.shuffle(['storm', 'bird', 'balloon'].filter(k => k !== skip)), pal: 0, gift: 0, bow: 0, trail: [], n: 0, said: false, mates: mates().map((id, i) => ({ id, x: -260 - CP.view.mx - i * 120, y: 360, joy: 0 })),
         seed: null, seeds: 0, sup: null, m: 0, k: 0, lean: 0, scroll: 0, pops: [], calm: 0, combo: 0, roll: 0, press: null };
       CP.audio.music(id === 'stars' ? 'night' : 'fly');
       voice('start', T.go);
@@ -544,7 +549,7 @@
       f.roll = Math.max(0, f.roll - dt / 0.7);
       f.bump = Math.max(0, f.bump - dt); f.joy = Math.max(0, f.joy - dt); f.bow = Math.max(0, f.bow - dt);
       const ending = f.t > FLY;
-      if (ending) { f.tx = 1600; f.ty = 330; }
+      if (ending) { f.tx = 1600 + CP.view.mx; f.ty = 330; }
       const k = 1 - Math.exp(-dt * (ending ? 1.6 : 5)), oy = f.y;
       f.x = U.lerp(f.x, f.tx, k); f.y = U.lerp(f.y, f.ty, k);
       f.vy = U.lerp(f.vy, (f.y - oy) / Math.max(dt, 0.001), 0.2);
@@ -557,7 +562,7 @@
       // 偶遇：第 6.5、13.5 秒
       if (!f.ev && !f.seed && !f.sup && f.plan.length && f.t > (f.plan.length === 2 ? 6.5 : 13.5) && (f.plan.length === 2 || !f.mates.length || (f.said && f.calm > 3.5))) {
         const kind = f.plan.shift();
-        f.ev = { kind, t: 0, x: W + 200, y: U.rand(230, 420), p: 0, ok: 0 };
+        f.ev = { kind, t: 0, x: W + 200 + CP.view.mx, y: U.rand(230, 420), p: 0, ok: 0 };
         talk(T[kind]);
       }
       f.calm += dt;
@@ -567,8 +572,8 @@
       if (f.spawn <= 0 && !f.ev && !f.sup && f.t < FLY - 4) {
         f.spawn = 2.7;
         const shape = SHAPES[f.wave++ % 4], y0 = U.rand(260, 470);
-        for (let i = 0; i < 5; i++) { const [dx, dy] = shape(i); f.items.push({ kind: 'star', x: W + 80 + dx, y: U.clamp(y0 + dy, 130, 600) }); }
-        if (f.wave % 2 === 0) f.items.push({ kind: 'cloud', x: W + 330, y: y0 > 360 ? U.rand(110, 150) : U.rand(580, 610) });
+        for (let i = 0; i < 5; i++) { const [dx, dy] = shape(i); f.items.push({ kind: 'star', x: W + 80 + CP.view.mx + dx, y: U.clamp(y0 + dy, 130, 600) }); }
+        if (f.wave % 2 === 0) f.items.push({ kind: 'cloud', x: W + 330 + CP.view.mx, y: y0 > 360 ? U.rand(110, 150) : U.rand(580, 610) });
       }
       for (const o of f.items) {
         o.x -= 270 * speed * dt;
@@ -600,8 +605,8 @@
         }
         if (o.hit) o.hit += dt;
       }
-      f.items = f.items.filter(o => !o.dead && o.x > -250);
-      if (f.x > W + 130 && !f.leaving) { f.leaving = true; haul = f.stars; CP.go('arrive', { id: f.id, pal: f.pal }); }
+      f.items = f.items.filter(o => !o.dead && o.x > -250 - CP.view.mx);
+      if (f.x > W + 130 + CP.view.mx * 0.8 && !f.leaving) { f.leaving = true; haul = f.stars; CP.go('arrive', { id: f.id, pal: f.pal }); }
     },
     // 伙伴编队：跟在后上、后下和正后方；主角贴着左边时，挪到上下两侧
     follow(dt) {
@@ -623,7 +628,7 @@
     boost(dt) {
       if (!f.sup) {
         if (!f.seed && !f.ev && f.seeds < 2 && f.t > (f.seeds ? 11 : 3.4) && f.t < 14) {
-          f.seeds++; f.seed = { x: W + 120, y: U.rand(260, 420), t: 0 }; talk(T.seed);
+          f.seeds++; f.seed = { x: W + 120 + CP.view.mx, y: U.rand(260, 420), t: 0 }; talk(T.seed);
         }
         const q = f.seed;
         if (!q) return 1;
@@ -633,7 +638,7 @@
           f.seed = null; f.seeds = 2; f.combo = 0; f.roll = 0;
           f.sup = { step: 'morph', t: 0, mark: 0, wave: 0 };
           CP.audio.sfx('transform'); CP.fx.burst(q.x, q.y, '#ffd84d', 30); talk(T.superGo);
-        } else if (q.x < -150) f.seed = null;
+        } else if (q.x < -150 - CP.view.mx) f.seed = null;
         return 1;
       }
       const u = f.sup;
@@ -655,9 +660,9 @@
         if (u.wave <= 0 && u.t < 7) {
           u.wave = 1.15; u.n = (u.n || 0) + 1;
           const y = 360 + Math.sin(u.n * 1.25) * 170;
-          f.items.push({ kind: 'hoop', x: W + 140, y });
-          for (let i = 0; i < 3; i++) f.items.push({ kind: 'star', x: W + 330 + i * 95, y: U.clamp(y + U.rand(-120, 120), 130, 600) });
-          if (u.n % 2) f.items.push({ kind: 'cloud', x: W + 470, y: 360 + Math.sin((u.n + 0.5) * 1.25) * 170 });
+          f.items.push({ kind: 'hoop', x: W + 140 + CP.view.mx, y });
+          for (let i = 0; i < 3; i++) f.items.push({ kind: 'star', x: W + 330 + CP.view.mx + i * 95, y: U.clamp(y + U.rand(-120, 120), 130, 600) });
+          if (u.n % 2) f.items.push({ kind: 'cloud', x: W + 470 + CP.view.mx, y: 360 + Math.sin((u.n + 0.5) * 1.25) * 170 });
         }
         if (u.t > 9) { u.step = 'off'; u.t = 0; CP.audio.sfx('grow'); CP.fx.burst(f.x, f.y, tint(), 34); talk(T.superOff); }
         return U.lerp(1, TOP(), U.ease(u.t / 0.6));
@@ -692,7 +697,7 @@
           else { f.gift = 1; this.gain(e.x, e.y, 5); }
         }
       } else e.x -= 320 * dt;
-      if (e.ok > 1.6 || e.x < -250) { f.ev = null; f.calm = 0; f.spawn = 0.3; }
+      if (e.ok > 1.6 || e.x < -250 - CP.view.mx) { f.ev = null; f.calm = 0; f.spawn = 0.3; }
     },
     draw(ctx) {
       const morphing = f.sup && f.sup.step === 'morph', fast = f.sup && f.sup.step === 'on';
@@ -713,7 +718,7 @@
       if (fast) { // 速度线
         ctx.save(); ctx.strokeStyle = '#ffffffb0'; ctx.lineCap = 'round';
         for (let i = 0; i < 16; i++) {
-          const x = W + 200 - ((f.scroll * 640 + i * 397) % (W + 500)), y = 95 + (i * 173) % 560;
+          const x = W + 200 + CP.view.mx - ((f.scroll * 640 + i * 397) % (W + 500 + CP.view.mx * 2)), y = 95 + (i * 173) % 560;
           ctx.lineWidth = 3 + i % 3 * 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 110 + i % 4 * 45, y); ctx.stroke();
         }
         ctx.restore();
@@ -821,7 +826,7 @@
   scenes.arrive = {
     enter({ id, pal }) {
       const fr = friends(id);
-      a = { id, pal, t: 0, s: 0, step: 0, x: -150, y: 170, tx: PX + 40, ty: 180, idle: 0, held: false, auto: false, host: actor(), guest: actor(),
+      a = { id, pal, t: 0, s: 0, step: 0, x: -150 - CP.view.mx, y: 170, tx: PX + 40, ty: 180, idle: 0, held: false, auto: false, host: actor(), guest: actor(),
         who: fr.length && Math.random() < 0.6 ? U.pick(fr) : '', met: false, line: '', gy: PAD - PY - INFO[save.hero].gear * 1.2, mates: mates(), n: 0 };
       CP.audio.music('play');
       talk(T.land);
@@ -918,9 +923,9 @@
     go() { if (!r.gone) { r.gone = true; CP.go('game', { id: r.id }); } },
     draw(ctx) {
       const c = MISSIONS[r.id].color, m = U.clamp(r.t / 0.95, 0, 1), k = U.clamp((r.t - 0.95) / 0.95, 0, 1);
-      const g = ctx.createRadialGradient(640, 380, 60, 640, 380, 800); g.addColorStop(0, '#fff8d8'); g.addColorStop(1, c); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      const g = ctx.createRadialGradient(640, 380, 60, 640, 380, 800); g.addColorStop(0, '#fff8d8'); g.addColorStop(1, c); ctx.fillStyle = g; CP.flood(ctx);
       ctx.save(); ctx.translate(640, 380); ctx.rotate(CP.time * 0.3); ctx.fillStyle = '#ffffff55';
-      for (let i = 0; i < 14; i++) { ctx.rotate(TAU / 14); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-75, -950); ctx.lineTo(75, -950); ctx.fill(); }
+      for (let i = 0; i < 14; i++) { ctx.rotate(TAU / 14); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-95, -1200); ctx.lineTo(95, -1200); ctx.fill(); }
       ctx.restore();
       const o = { morph: m, sup: m === 1 ? k : 0, power: k, happy: true };
       if (r.all) r.all.slice(0, 4).forEach((id, i, all) => buddy(ctx, id, 640 + (i - (all.length - 1) / 2) * 300, 420 + Math.sin(CP.time * 3 + i) * 10 + (i % 3 ? -40 : 30), 0.88, o));
@@ -1110,7 +1115,7 @@
         if (!big) CP.art.cloud(ctx, o.x, o.y + 62, 1.7, {});
         buddy(ctx, o.id, o.x, y, o.s, { mode: 'heli', sleepy: o.off > 0.3 });
       }
-      ctx.fillStyle = `rgba(16,20,58,${0.42 * dark})`; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = `rgba(16,20,58,${0.42 * dark})`; CP.flood(ctx);
       for (const o of nap.list) {
         lantern(ctx, ...this.lampAt(o), 1 - o.off);
         if (o.off >= 1) for (let i = 0; i < 2; i++) {
@@ -1281,7 +1286,7 @@
     draw(ctx) {
       CP.art.ground(ctx, save.ground);
       for (const o of toy.list.slice().sort((m, n) => m.y - n.y)) if (o !== toy.drag) drawToy(ctx, o, 1);
-      ctx.fillStyle = '#fffaf0ee'; ctx.fillRect(0, TRAY, W, H - TRAY);
+      ctx.fillStyle = '#fffaf0ee'; CP.flood(ctx, TRAY, H - TRAY);
       CP.art.icon(ctx, 'play', trayX(10), 658, 46);
       PAGES.forEach((_, i) => { ctx.fillStyle = i === toy.page ? '#ff9447' : '#d8cdb8'; ctx.beginPath(); ctx.arc(trayX(10) + (i - (PAGES.length - 1) / 2) * 18, 710, 5, 0, TAU); ctx.fill(); });
       PAGES[toy.page].forEach((k, i) => {

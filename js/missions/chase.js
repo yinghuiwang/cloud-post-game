@@ -137,7 +137,7 @@
       return { x: heli.x - 175 - i * gapX + (h.x - heli.x) * 0.25, y: h.y + 6 + Math.sin(g.t * 3 - i * 0.9) * 13 };
     };
     function launch(k) {
-      k.st = 'air'; k.t = 0; k.x = 1400;
+      k.st = 'air'; k.t = 0; k.x = 1400 + CP.view.mx;
       let y = 300, n = 0; // 换一条高度，并且离疾风远一点，要拖过去才抓得到
       do y = U.rand(185, 525); while (n++ < 40 && (Math.abs(y - heli.y) < REACH - 5 || Math.abs(y - lane) < 90 && n < 20));
       k.base = lane = k.y = y; k.dy = 0;
@@ -174,7 +174,7 @@
           k.dodge = 0; k.dy = k.y > 360 ? -190 : 190; sfx('whoosh');
           if (!saidDodge) saidDodge = soft('chase.dodge');
         } else if (d < REACH && k.x < 1120) { grab(k); if (st !== 'fly') return; }
-        else if (k.x < -120) { k.x = 1400; k.t = 0; k.dodge = 0; k.base = clamp(heli.y + U.rand(-90, 90), 200, 500); if (!saidAway && g.idle < 8) saidAway = soft('chase.away'); }
+        else if (k.x < -120 - CP.view.mx) { k.x = 1400 + CP.view.mx; k.t = 0; k.dodge = 0; k.base = clamp(heli.y + U.rand(-90, 90), 200, 500); if (!saidAway && g.idle < 8) saidAway = soft('chase.away'); }
       }
       if (g.idle > 9) for (const k of air) k.base += (heli.y - k.base) * dt * 0.25; // 停太久，风筝会飘近一点
     }
@@ -247,10 +247,10 @@
             }
           }
         }
-        while (hoops.length && hoops[0].x < -120) hoops.shift();
+        while (hoops.length && hoops[0].x < -120 - CP.view.mx) hoops.shift();
         // 速度线与尾迹
-        if (speed > 640 && streaks.length < 26) streaks.push({ x: 1330, y: U.rand(60, 690), l: U.rand(90, 260), v: U.rand(1500, 2500) });
-        for (let i = streaks.length - 1; i >= 0; i--) { streaks[i].x -= streaks[i].v * dt; if (streaks[i].x < -300) streaks.splice(i, 1); }
+        if (speed > 640 && streaks.length < 26) streaks.push({ x: 1330 + CP.view.mx, y: U.rand(60, 690), l: U.rand(90, 260), v: U.rand(1500, 2500) });
+        for (let i = streaks.length - 1; i >= 0; i--) { streaks[i].x -= streaks[i].v * dt; if (streaks[i].x < -300 - CP.view.mx) streaks.splice(i, 1); }
         if (boost > 0 && st !== 'home') sparks.push({ x: heli.x - 130, y: heli.y + U.rand(-26, 26), r: U.rand(7, 15), t: 0, c: U.pick(['#6ff2ff', '#fff3a8', '#ffffff']) });
         for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.t += dt * 2; s.x -= speed * 0.8 * dt; if (s.t > 1) sparks.splice(i, 1); }
         if (arm && (arm.t += dt * 2.6) > 1) arm = null;

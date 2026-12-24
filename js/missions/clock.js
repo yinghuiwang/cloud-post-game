@@ -174,16 +174,19 @@
     function build(px) {
       const mk = (w, h, k, draw) => { const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); const q = c.getContext('2d'); q.scale(k, k); q.lineJoin = q.lineCap = 'round'; draw(q); return c; };
       const rnd = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(77 + g.times % 4);
-      const sky = mk(1280, 720, 1, c => {
-        const q = c.createLinearGradient(0, 0, 0, 720); q.addColorStop(0, '#7cc4e8'); q.addColorStop(.55, '#c8e9ee'); q.addColorStop(1, '#ffeac2'); c.fillStyle = q; c.fillRect(0, 0, 1280, 720);
-        const s = c.createRadialGradient(215, 190, 30, 215, 190, 330); s.addColorStop(0, 'rgba(255,240,170,.95)'); s.addColorStop(.2, 'rgba(255,240,170,.5)'); s.addColorStop(1, 'rgba(255,240,170,0)'); c.fillStyle = s; c.fillRect(0, 0, 640, 560);
+      const M = CP.bleed(), WW = 1280 + M * 2; // 两侧多画一点，铺满宽屏
+      const sky = mk(WW, 720, 1, c => {
+        c.translate(M, 0);
+        const q = c.createLinearGradient(0, 0, 0, 720); q.addColorStop(0, '#7cc4e8'); q.addColorStop(.55, '#c8e9ee'); q.addColorStop(1, '#ffeac2'); c.fillStyle = q; c.fillRect(-M, 0, WW, 720);
+        const s = c.createRadialGradient(215, 190, 30, 215, 190, 330); s.addColorStop(0, 'rgba(255,240,170,.95)'); s.addColorStop(.2, 'rgba(255,240,170,.5)'); s.addColorStop(1, 'rgba(255,240,170,0)'); c.fillStyle = s; c.fillRect(-M, 0, 640 + M, 560);
         c.beginPath(); c.arc(215, 190, 52, 0, TAU); c.fillStyle = '#fff3b8'; c.fill();
       });
       // 远处小镇：两层屋顶
-      const town = mk(1280, 420, 1, c => {
+      const town = mk(WW, 420, 1, c => {
+        c.translate(M, 0);
         for (const [y, cols, win, h0] of [[150, ['#a9cfd8', '#b9d6d2', '#9cc6d6'], '#d8ecec', 120], [230, ['#f0c9a0', '#e6b494', '#c9d6a6', '#f3d9b0'], '#fff4d0', 90]]) {
-          let x = -30, i = 0;
-          while (x < 1300) {
+          let x = -30 - M, i = 0;
+          while (x < 1300 + M) {
             const w = 82 + rnd() * 60, h = h0 + rnd() * 70, col = cols[i++ % cols.length];
             c.fillStyle = col; c.fillRect(x, y + 130 - h, w - 6, 400);
             c.fillStyle = y > 200 ? ['#c9705a', '#6f9a94', '#8a7fae'][i % 3] : '#88b4c6'; c.beginPath();
@@ -195,7 +198,7 @@
         }
       });
       const TW = 720, tower = mk(TW, TALL + 130, px, c => { c.translate(TW / 2, TALL + 60); towerArt(c, rnd); });
-      return { sky, town, tower, TW };
+      return { sky, town, tower, TW, M, WW };
     }
 
     function towerArt(c, rnd) {
@@ -368,16 +371,16 @@
       },
       draw(ctx) {
         const pr = clamp(Math.round(ctx.getTransform().a * 2) / 2, 1, 2);
-        if (!scene) scene = build(pr);
+        if (!scene || scene.M < CP.bleed()) scene = build(pr);
         const z = cam.z, gy = sy(0);
-        ctx.drawImage(scene.sky, 0, 0, 1280, 720);
-        for (let i = 0; i < 6; i++) CP.art.cloud(ctx, (i * 293 + 90 + g.t * (7 + i % 3 * 4)) % 1500 - 110, 90 + (i * 137) % 260, .6 + i % 3 * .22, {});
+        ctx.drawImage(scene.sky, -scene.M, 0, scene.WW, 720);
+        for (let i = 0; i < 6; i++) CP.art.cloud(ctx, (i * 293 + 90 + g.t * (7 + i % 3 * 4)) % (1500 + scene.M * 2) - 110 - scene.M, 90 + (i * 137) % 260, .6 + i % 3 * .22, {});
         const ty = Math.min(330 + (gy - 655) * .28, 700); // 小镇比钟楼远，动得慢
-        if (ty < 720) ctx.drawImage(scene.town, 0, ty, 1280, 420);
+        if (ty < 720) ctx.drawImage(scene.town, -scene.M, ty, scene.WW, 420);
         // 广场
         if (gy < 800) {
           const q = ctx.createLinearGradient(0, gy - 60, 0, gy + 200); q.addColorStop(0, '#f3d9a8'); q.addColorStop(1, '#d9ab74');
-          ctx.beginPath(); ctx.moveTo(-10, gy - 24); ctx.quadraticCurveTo(640, gy - 62, 1290, gy - 24); ctx.lineTo(1290, 760); ctx.lineTo(-10, 760); ctx.closePath(); blob(ctx, q, 5);
+          ctx.beginPath(); ctx.moveTo(-500, gy - 10); ctx.lineTo(-10, gy - 24); ctx.quadraticCurveTo(640, gy - 62, 1290, gy - 24); ctx.lineTo(1780, gy - 10); ctx.lineTo(1780, 760); ctx.lineTo(-500, 760); ctx.closePath(); blob(ctx, q, 5);
           ctx.strokeStyle = 'rgba(150,100,60,.3)'; ctx.lineWidth = 4; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.ellipse(640, gy + 14, 380 + i * 150, 34 + i * 24, 0, 0, TAU); ctx.stroke(); }
         }
         if (st === 'show') { // 背后的光芒
