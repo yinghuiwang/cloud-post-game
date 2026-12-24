@@ -464,6 +464,8 @@
   // ───────────── 语音 ─────────────
   const synth = window.speechSynthesis || null;
   const Utter = window.SpeechSynthesisUtterance;
+  // 系统语音常把“队长”读错，换成同音字再念；和 tools/voices/voices.json 的 say 保持一致
+  const sound = s => String(s).replace(/队长/g, '队掌').replace(/长(?=胖|得)/g, '掌');
   let speech = null;   // 当前占用「说话」通道的任务 {finish}，朗读和家人录音共用
   let voiceSeq = 0;
   CP.speaking = '';    // 正在说话的角色 id，画面据此动嘴
@@ -641,7 +643,7 @@
     const cue = playCue(role);
     if (cue) await wait(cue * 1000);
     if (job.done) return;
-    const u = new Utter(str);
+    const u = new Utter(sound(str));
     u.lang = 'zh-CN';
     if (voice) u.voice = voice;
     u.rate = o.rate || VOICES[role].rate;
