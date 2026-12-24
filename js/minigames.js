@@ -268,7 +268,7 @@
   }
 
   // ---------- 任务登记：js/missions/<id>.js 调用，加新任务见 docs/EXTEND.md ----------
-  // by：擅长它的主角 id；写成数组就是合作任务，谁当主角都能去。thanks 由 host 来说
+  // by：擅长它的主角 id；写成数组就是合作任务，不写就由当前主角来做，这两种谁当主角都能去。thanks 由 host 来说
   // emblem(ctx, { shape, poly })：画在以原点为中心、100×100 的格子里，不写就用星星
   const missions = CP.missions = {};
   function mission(id, meta, setup) {

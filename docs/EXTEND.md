@@ -2,6 +2,17 @@
 
 加一个文件，再在 `index.html` 里加一行引用，就会自动出现在机库、地图、贴纸册和乐园里，不用改场景代码。数量多了会自动翻页。
 
+用命令生成文件最快，会自动登记，生成的内容能直接运行：
+
+```bash
+npm ci                                          # 第一次用时
+npm run new -- hero xiaohong 小红 dali '#e0523f'   # 角色：id、名字、借用机身、代表色
+npm run new -- mission lamp 点灯笼 anan            # 任务：id、名字、归谁（或 id,id 合作、all 谁都能玩）
+npm run check -- xiaohong lamp                  # 自动检查并截图
+```
+
+在 Claude Code 里打开本项目，直接说“加一个会灭火的新角色”或“加一个新关卡”，会自动使用 `cloudpost-extend` 这个 skill。
+
 新内容也请保持原创：自己起名字、设计造型、写台词。面向 3~6 岁的孩子，不设失败、倒计时和扣分。
 
 ## 加新角色
@@ -52,7 +63,7 @@ CP.hero.add('xiaohong', {
   });
   mission('lamp', {
     name: '点灯笼',
-    by: 'anan',                        // 谁的专长；写成 ['anan', 'dali'] 就是合作任务，谁当主角都能去
+    by: 'anan',                        // 谁的专长；写成 ['anan', 'dali'] 是合作任务，不写就由当前主角来做，这两种谁都能去
     host: 'rain', ground: 'rain',      // 庆祝时的居民和场景
     color: '#ff9f6e', music: 'play',
     thanks: ['好亮呀，谢谢你们！'],      // 由 host 来说
@@ -90,6 +101,8 @@ CP.hero.add('xiaohong', {
 2. 按 `tools/voices/build.py` 开头的说明，依次运行 `refs <id>` 和 `build <id>`。新任务只要运行 `build`，会自动补齐缺的台词。
 
 ## 检查一遍
+
+`npm run check` 会用电脑上的 Chrome 快进模拟：三种难度乱点能否完成、两人模式、奖章流程、起落架高度、缺哪些配音。Chrome 不在默认位置时，用环境变量 `CHROME` 指定。再亲自看看：
 
 - 机库里能选到新角色，刷新后还在。
 - 变身、超级形态、戴帽子都正常，落地时脚贴着停机坪。

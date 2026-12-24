@@ -112,7 +112,7 @@
   if (!HEROES.includes(save.hero)) save.hero = HEROES[0];
   save.mates = save.mates.filter((k, i, all) => HEROES.includes(k) && k !== save.hero && all.indexOf(k) === i).slice(0, 3);
   const jobsOf = id => MIDS.filter(k => MISSIONS[k].by === id); // 某位主角的专长任务
-  const TEAMS = MIDS.filter(k => MISSIONS[k].crew); // 合作任务，谁都能去
+  const TEAMS = MIDS.filter(k => !MISSIONS[k].by); // 合作任务和没写 by 的任务，谁都能去
   const jobs = () => [...jobsOf(save.hero), ...TEAMS];
   const fewest = list => list.slice().sort((a, b) => (save.medals[a] || 0) - (save.medals[b] || 0))[0]; // 做得最少的先推荐
   const mates = () => save.mates.filter(k => k !== save.hero).slice(0, 3);
@@ -231,7 +231,8 @@
     if (crew) {
       crew.slice(0, 4).forEach((h, i) => CP.hero.portrait(ctx, h, i % 2 ? 37 : -37, i > 1 ? 30 : -30, 24, { happy: true }));
       emblem(ctx, id, 0, 0, 27);
-    } else { emblem(ctx, id, 19, 17, 37); if (by) CP.hero.portrait(ctx, by, -30, -26, 29, { happy: true }); }
+    } else if (!by) emblem(ctx, id, 0, 0, 48);
+    else { emblem(ctx, id, 19, 17, 37); CP.hero.portrait(ctx, by, -30, -26, 29, { happy: true }); }
     ctx.restore();
   }
 

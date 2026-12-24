@@ -82,11 +82,13 @@ npm run build
 | `js/heroes/` | 每位主角一个文件：造型、台词、声线、飞行特效 |
 | `js/audio.js` | 音乐、音效、配音播放和家人录音 |
 | `js/voices*.js` | 角色配音，主角各一份、按需加载（由工具生成，请勿手改） |
+| `tools/new.js`、`tools/check.js` | 新建角色和任务、自动检查 |
+| `.claude/skills/cloudpost-extend/` | 给 Claude Code 用的扩展流程 |
 | `tools/voices/` | 配音生成工具 |
 | `docs/EXTEND.md` | 怎么加新角色、新任务 |
 | `DESIGN.md` | 设计文档与模块接口 |
 
-想加新角色或新任务？加一个文件就行，见 [扩展说明](docs/EXTEND.md)。
+想加新角色或新任务？用 `npm run new` 生成一个文件、`npm run check` 自动检查，见 [扩展说明](docs/EXTEND.md)。用 Claude Code 的话，直接说想加什么就行。
 
 角色配音是 AI 合成的，使用开源模型 [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS)（Apache-2.0）在本机生成，声线为全新设计，没有模仿任何真人或现有角色。
 

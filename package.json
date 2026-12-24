@@ -6,9 +6,12 @@
   "license": "MIT",
   "type": "commonjs",
   "scripts": {
-    "build": "node tools/build.js"
+    "build": "node tools/build.js",
+    "new": "node tools/new.js",
+    "check": "node tools/check.js"
   },
   "devDependencies": {
-    "esbuild": "0.28.2"
+    "esbuild": "0.28.2",
+    "playwright-core": "^1.66.1"
   }
 }
