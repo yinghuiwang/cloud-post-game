@@ -802,7 +802,7 @@
       stepActor(a.host, dt); stepActor(a.guest, dt);
       if (a.step === 0) {
         if (!a.held) a.idle += dt;
-        if (a.idle > 5) a.auto = true;
+        if (a.idle > 5 || a.t > 16) a.auto = true; // 停手，或一直没对准，就自己慢慢落下去
         if (a.auto) { a.tx = PX; a.ty = PY + a.gy; }
         const k = 1 - Math.exp(-dt * (a.auto ? 2.5 : 5));
         a.x = U.lerp(a.x, a.tx, k); a.y = U.lerp(a.y, a.ty, k);
