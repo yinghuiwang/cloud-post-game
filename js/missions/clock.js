@@ -367,7 +367,7 @@
         for (let i = bits.length - 1; i >= 0; i--) { const q = bits[i]; q.t += dt; q.x += (q.vx + Math.sin(q.t * 5) * 30) * dt; q.y -= 95 * dt / Math.max(.6, cam.z); if (q.t > 1.7) bits.splice(i, 1); }
       },
       draw(ctx) {
-        const pr = clamp((ctx.canvas ? ctx.canvas.width : 1280) / 1280, 1, 1.5);
+        const pr = clamp(Math.round(ctx.getTransform().a * 2) / 2, 1, 2);
         if (!scene) scene = build(pr);
         const z = cam.z, gy = sy(0);
         ctx.drawImage(scene.sky, 0, 0, 1280, 720);

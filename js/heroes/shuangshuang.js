@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const CP = window.CP;
-  const { G, M, P, E, eD, S, core, seam, R, box, ST, glass, mast, prop, ring, bolts } = CP.hero.svg;
+  const { G, M, P, E, eD, S, core, seam, R, box, ST, glass, mast, prop, ring, bolts, rivets, vent } = CP.hero.svg;
 
   // ───────── 机身零件 ─────────
   const HS = { sx: 116, sy: -60, lx: 50, main: '#45b9e0', sec: '#f3faff', dk: '#2b5c86', lamp: '#ffe27a', fire: ['#58e6c6', '#f0fffb'], light: '#aef3e4' };
@@ -42,6 +42,11 @@
   HS.head = (b, t) => (t ? M(G(pane(0, 0, 32, 92, 0), 50, -34, 34) + G(pane(0, 0, 28, 66, 0), 66, -12, 58)) : '') + M(S(eD(72, 6, 20, 30), HS.sec, { t: 5 }) + E(77, 6, 8, 14, HS.main, 4)) +
     S('M-72 4C-72 -44 -44 -66 0 -66C44 -66 72 -44 72 4C72 42 44 60 0 60C-44 60 -72 42 -72 4Z', HS.main, { t: 8, inner: P('M-90 28C-40 44 40 44 90 28V80H-90Z', HS.sec, 0) }) + glass(R([[-60, -28], [60, -28], [64, 8], [46, 40], [-46, 40], [-64, 8]], 20)) +
     lamps(0, -52, 3, 27, t ? 9 : 8) + (t ? G(ice(R([[-16, 0], [-10, -40], [0, -54], [10, -40], [16, 0]], 5)), 0, -68) : '');
+
+  // 机身细节：铆钉、面板缝、散热格栅
+  HS.fine = {
+    heli: () => seam('M-196 -62H-146M144 -62H194') + rivets(-26, 101, 64, 101, 5) + rivets(-88, -28, -92, 10, 3)
+  };
 
   CP.hero.add('shuangshuang', {
     name: '霜霜', part: HS, ink: '#1d3857', led: '#c4fff0', color: '#45b9e0', bg: '#dcefff', sup: '极光飞甲',

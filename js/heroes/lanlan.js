@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const CP = window.CP;
-  const { G, M, P, E, eD, S, cap, core, seam, R, box, ST, glass, mast, wheel, ring, wingBlade, bolts, fist } = CP.hero.svg;
+  const { G, M, P, E, eD, S, cap, core, seam, R, box, ST, glass, mast, wheel, ring, wingBlade, bolts, fist, rivets, vent } = CP.hero.svg;
 
   // ───────── 机身零件 ─────────
   const H = { sx: 100, lx: 46, main: '#d9432f', sec: '#fff0d2', dk: '#4a5768', aqua: '#4fc0e6', fire: ['#4fc0e6', '#effcff'], light: '#a8e6fa' };
@@ -76,6 +76,11 @@
     S('M-58 -28C-58 -72 -30 -88 0 -88C30 -88 58 -72 58 -28Z', H.main, { t: 7 }) + S('M-11 -30V-90Q0 -100 11 -90V-30Z', H.sec, { t: 4 }) +
     S('M-80 -18Q-78 -34 -56 -38Q0 -50 56 -38Q78 -34 80 -18Q0 -36 -80 -18Z', H.sec, { t: 4 }) +
     (t ? G(core(14, H.aqua), 0, -62) : G(P('M0 -13C9 -2 11 3 11 8A11 11 0 0 1 -11 8C-11 3 -9 -2 0 -13Z', H.aqua, 4), 0, -62));
+
+  // 机身细节：铆钉、面板缝、散热格栅
+  H.fine = {
+    heli: () => rivets(-196, -52, 84, -50, 14) + rivets(124, 57, 204, 57, 5)
+  };
 
   CP.hero.add('lanlan', {
     name: '澜澜', part: H, ink: '#3a2430', led: '#a9f0ff', color: '#d9432f', bg: '#d3effa', sup: '激流飞甲',

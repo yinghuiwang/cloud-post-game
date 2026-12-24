@@ -622,7 +622,7 @@
       busy: () => !(st === 'ask' && !trial || st === 'work' || st === 'morph' && mi < 4 || st === 'lift'),
       tick,
       draw(c) {
-        ratio = clamp(c.getTransform ? c.getTransform().a : 1, .5, 1.5);
+        ratio = clamp(c.getTransform ? c.getTransform().a : 1, .5, 2);
         c.lineJoin = c.lineCap = 'round';
         if (st === 'slide') {
           const e = ease(slide) * W;

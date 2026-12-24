@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const CP = window.CP;
-  const { G, M, P, E, eD, S, core, seam, R, box, ST, glass, mast, prop, ring, wingBlade, truss, bolts, fist } = CP.hero.svg;
+  const { G, M, P, E, eD, S, core, seam, R, box, ST, glass, mast, prop, ring, wingBlade, truss, bolts, fist, rivets, vent } = CP.hero.svg;
 
   // ───────── 机身零件 ─────────
   const HA = { sx: 92, lx: 42, main: '#ffc93c', sec: '#2fa7a0', fire: ['#ffad33', '#fff6c2'], light: '#ffe48a' };
@@ -19,6 +19,12 @@
   HA.wings = t => M(truss(40, -30, 268, -196, 30, 9, 8, HA.main) + truss(40, 0, 230, 62, 22, 8, 7, HA.main) + G(wingBlade(262, 24, HA.sec, '#ff6f4e'), 46, -44, -20) + (t ? G(prop(4, 48, HA.sec, 20) + ring(50, 8, HA.main), 268, -196) + G(prop(4, 32, HA.sec, 40) + ring(34, 7, HA.main), 234, 62) : ''));
   HA.chest = s => S(R([[-76, -98], [76, -98], [70, -10], [44, 38], [-44, 38], [-70, -10]], 18), HA.main, { t: 9 }) + (s ? S(R([[-92, -98], [-30, -108], [0, -88], [30, -108], [92, -98], [80, -14], [0, 48], [-80, -14]], 10), HA.main, { t: 9, inner: P('M-100 -60L0 14L100 -60', 'none', 10, HA.sec) }) : '') + glass(eD(0, -42, 47, 45), '', gA) + (s ? G(core(24, '#ff9f3c'), 0, -42) : P('M0 -87V2M-46 -42H46', 'none', 4)) + bolts([[-60, -82], [60, -82]]);
   HA.head = (b, t) => (t ? M(G(wingBlade(92, 14, HA.sec, '#ff6f4e'), 26, -46, -52)) : M(P('M46 -30L64 -72', 'none', 11) + P('M46 -30L64 -72', 'none', 4, ST) + E(64, -74, 8, 8, '#ff6f4e', 4))) + M(S(box(56, -20, 20, 42, 8), HA.sec, { t: 4 })) + glass(eD(0, 0, 66, 60), '', gA) + S('M-67 12Q0 44 67 12C62 50 34 64 0 64C-34 64 -62 50 -67 12Z', HA.main, { t: 6 }) + S(box(-24, -72, 48, 20, 8), HA.main, { t: 4 }) + (t ? G(core(13, '#ff9f3c'), 0, -66) : '');
+
+  // 机身细节：铆钉、面板缝、散热格栅
+  HA.fine = {
+    heli: () => seam('M76 66V102') + rivets(14, 78, 62, 94, 4) + rivets(90, 94, 138, 76, 4),
+    chest: () => rivets(-58, -84, 58, -84, 7) + vent(-24, 14, 48, 15)
+  };
 
   CP.hero.add('paopao', {
     name: '泡泡', part: HA, ink: '#2b3a4a', led: '#8ff5ee', color: '#ffc93c', bg: '#c9efe9', sup: '穹顶飞甲',

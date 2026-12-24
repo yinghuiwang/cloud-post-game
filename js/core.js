@@ -127,7 +127,7 @@
   probe.style.cssText = 'position:fixed;inset:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
   document.body.appendChild(probe);
   const touch = window.matchMedia ? matchMedia('(pointer: coarse)') : { matches: false };
-  let ratio = 1;
+  let ratio = 1, quality = 1;
   // k：舞台放大倍数；ox/oy：舞台左上角（画布内，CSS 像素）；mx/my：舞台外最多还有多宽（舞台单位）
   const view = CP.view = { k: 1, ox: 0, oy: 0, mx: 0, my: 0, turned: false, w: W };
   function resize() {
@@ -136,7 +136,8 @@
     const turned = h > w && touch.matches;
     const [SW, SH, L, R, T, B] = turned ? [h, w, t, b, r, l] : [w, h, l, r, t, b];
     const k = Math.max(0.05, Math.min((SW - L - R) / W, (SH - T - B) / H));
-    ratio = Math.min(k * (window.devicePixelRatio || 1), 2);
+    // 按屏幕真实像素画，最多约 800 万像素；掉帧时 quality 会自动降一档
+    ratio = Math.min(k * (window.devicePixelRatio || 1), 3, k * Math.sqrt(8e6 / (SW * SH))) * quality;
     const px = ratio / k; // 每个 CSS 像素画几个点
     const snap = v => Math.round(v * px) / px;
     Object.assign(view, { k, turned, w, ox: snap(L + (SW - L - R - W * k) / 2), oy: snap(T + (SH - T - B - H * k) / 2) });
@@ -213,12 +214,23 @@
   canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('contextmenu', e => e.preventDefault());
 
+  // 连续两秒平均低于 45 帧就降一档清晰度，最多降两次；切换场景、刚打开时不算
+  let slowT = 0, slowN = 0, calm = 0;
+  function watch(gap) {
+    if (wipe || gap > 0.25) { slowT = slowN = calm = 0; return; }
+    if ((calm += gap) < 1.5) return;
+    slowT += gap; slowN++;
+    if (slowT < 2) return;
+    if (slowT / slowN > 1 / 45 && quality > 0.6) { quality *= 0.8; resize(); calm = 0; }
+    slowT = slowN = 0;
+  }
   let last = 0;
   function frame(now) {
     requestAnimationFrame(frame);
-    const dt = Math.min(0.05, (now - last) / 1000 || 0);
+    const gap = (now - last) / 1000 || 0, dt = Math.min(0.05, gap);
     last = now;
     if (CP.paused) return;
+    watch(gap);
     CP.time += dt;
     stepWipe(dt);
     if (cur.update) cur.update(dt);

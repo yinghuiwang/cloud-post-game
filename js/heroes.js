@@ -21,9 +21,12 @@
   // 有体积的部件：暗部 + 主色渐变 + 高光边 + 描边；inner 会被裁在形状内
   function S(d, c, o = {}) {
     c = tone(c);
-    const i = 's' + (++uid), t = o.t ?? 9, w = o.w ?? 5;
-    return `<clipPath id="${i}"><path d="${d}"/></clipPath><linearGradient id="${i}g" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="${lite(c, .38)}"/><stop offset=".55" stop-color="${c}"/><stop offset="1" stop-color="${dark(c, .1)}"/></linearGradient>
-    <g clip-path="url(#${i})"><path d="${d}" fill="${dark(c, .34)}"/><path d="${d}" fill="url(#${i}g)" transform="translate(${-t * .7} ${-t})"/>${o.inner || ''}<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="${t * .55}" transform="translate(${t * .55} ${t * .7})" stroke-dasharray="${o.dash || '70 900'}" stroke-linecap="round"/></g>` + P(d, 'none', w);
+    const i = 's' + (++uid), t = o.t ?? 9, w = (o.w ?? 5) * .78, rim = Math.max(3, t * .7);
+    return `<clipPath id="${i}"><path d="${d}"/></clipPath><linearGradient id="${i}g" x1=".1" y1="0" x2=".32" y2="1"><stop offset="0" stop-color="${lite(c, .52)}"/><stop offset=".22" stop-color="${lite(c, .2)}"/><stop offset=".55" stop-color="${c}"/><stop offset=".86" stop-color="${dark(c, .13)}"/><stop offset="1" stop-color="${dark(c, .2)}"/></linearGradient>
+    <linearGradient id="${i}r" x1="0" y1="0" x2=".3" y2="1"><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#d9f1ff" stop-opacity=".55"/></linearGradient>
+    <g clip-path="url(#${i})"><path d="${d}" fill="${dark(c, .36)}"/><path d="${d}" fill="${dark(c, .2)}" transform="translate(${f(-t * .3)} ${f(-t * .45)})"/><path d="${d}" fill="url(#${i}g)" transform="translate(${f(-t * .7)} ${-t})"/>${o.inner || ''}
+    <path d="${d}" fill="none" stroke="${dark(c, .5)}" stroke-opacity=".16" stroke-width="${f(rim * 2.6)}"/><path d="${d}" fill="none" stroke="url(#${i}r)" stroke-width="${f(w + rim)}"/>
+    <path d="${d}" fill="none" stroke="#fff" stroke-opacity=".32" stroke-width="${f(t * .9)}" transform="translate(${f(t * .6)} ${f(t * .75)})" stroke-dasharray="${o.dash || '96 900'}" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="${f(Math.max(1.6, t * .26))}" transform="translate(${f(t * .55)} ${f(t * .7)})" stroke-dasharray="${o.dash || '70 900'}" stroke-linecap="round"/></g>` + P(d, 'none', w);
   }
   function cap(x1, y1, x2, y2, r1, r2, c, o) {                       // 上下粗细不同的胶囊
     const a = Math.atan2(y2 - y1, x2 - x1), nx = -Math.sin(a), ny = Math.cos(a);
@@ -31,7 +34,12 @@
   }
   const glow = (x, y, r, c, a = .8) => { const i = 'w' + (++uid); c = tone(c); return `<radialGradient id="${i}"><stop offset="0" stop-color="${c}" stop-opacity="${a}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient><circle cx="${x}" cy="${y}" r="${r}" fill="url(#${i})"/>`; };
   const core = (r, c) => glow(0, 0, r * 2.4, c, .7) + E(0, 0, r, r, '#fff8e2') + E(0, 0, r * .66, r * .66, c, 3) + E(-r * .22, -r * .25, r * .2, r * .16, '#fff', 0);
-  const seam = (d, w = 3) => P(d, 'none', w, INK, 'stroke-opacity=".45"');
+  // 面板缝：一道暗线，旁边压一道亮边，看起来是凹下去的
+  const seam = (d, w = 3) => P(d, 'none', w * .7, '#ffffff', 'stroke-opacity=".5" transform="translate(1.4 1.6)"') + P(d, 'none', w * .72, INK, 'stroke-opacity=".5"');
+  // 一排铆钉：从 a 到 b，n 颗
+  const rivets = (x1, y1, x2, y2, n) => Array.from({ length: n }, (_, i) => { const k = n > 1 ? i / (n - 1) : 0, x = x1 + (x2 - x1) * k, y = y1 + (y2 - y1) * k; return E(x + .5, y + .8, 2.5, 2.5, '#ffffff', 0, 'opacity=".7"') + E(x, y, 2, 2, INK, 0, 'opacity=".5"'); }).join('');
+  // 散热格栅
+  const vent = (x, y, w, h, n = 3) => P(box(x, y, w, h, 4), dark(ST, .62), 2.4) + Array.from({ length: n }, (_, i) => P(`M${x + 4} ${f(y + h * (i + .75) / (n + .5))}H${x + w - 4}`, 'none', 2, lite(ST, .3), 'stroke-opacity=".85"')).join('');
 
   // ───────── 零件 ─────────
   function R(p, r = 10) {                                            // 圆角多边形
@@ -43,10 +51,13 @@
   }
   const box = (x, y, w, h, r) => R([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], r);
   const ST = '#b8c5d1', GL = '#26405f';
-  const glass = (d, inner = '', c = GL) => S(d, c, { t: 5, dash: '60 900', inner: P('M-300 260L40 -260H86L-254 260ZM-230 260L110 -260H124L-216 260Z', '#fff', 0, INK, 'opacity=".13"') + inner });
+  // 玻璃里映着的天光：上面亮蓝，往下变深，底边泛一点亮
+  const sheen = c => { const i = 'h' + (++uid); return `<linearGradient id="${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd0f2" stop-opacity=".5"/><stop offset=".42" stop-color="#8fd0f2" stop-opacity=".1"/><stop offset=".5" stop-color="${dark(tone(c), .35)}" stop-opacity=".28"/><stop offset="1" stop-color="#9fe0ff" stop-opacity=".16"/></linearGradient><rect x="-300" y="-130" width="600" height="260" fill="url(#${i})"/>`; };
+  const glass = (d, inner = '', c = GL) => S(d, c, { t: 5, dash: '60 900', inner: sheen(c) + P('M-300 260L40 -260H86L-254 260ZM-230 260L110 -260H124L-216 260Z', '#fff', 0, INK, 'opacity=".13"') + inner });
   const mast = (x, y, h) => cap(x, y, x, y - h, 9, 7, ST) + P(`M${x - 18} ${y - h * .35}H${x + 18}`, 'none', 7) + P(`M${x - 14} ${y - h * .35}L${x - 12} ${y - h}M${x + 14} ${y - h * .35}L${x + 12} ${y - h}`, 'none', 4);
   const prop = (n, L, c, a0 = 20) => bare ? '' : E(0, 0, L, L, c, 0, 'opacity=".16"') + Array.from({ length: n }, (_, i) => G(S(box(0, -6, L, 12, 5), c, { t: 3, w: 4 }), 0, 0, a0 + i * 360 / n)).join('') + E(0, 0, 9, 9, ST, 4);
-  const wheel = (x, y, r) => E(x, y, r, r, '#46536a') + E(x, y, r * .48, r * .48, ST, 4);
+  const wheel = (x, y, r) => E(x, y, r, r, '#39465b', 4) + `<circle cx="${x}" cy="${y}" r="${f(r * .8)}" fill="none" stroke="#6b7a93" stroke-width="${f(r * .1)}"/><path d="M${f(x - r * .66)} ${f(y - r * .5)}A${f(r * .84)} ${f(r * .84)} 0 0 1 ${f(x + r * .3)} ${f(y - r * .78)}" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="${f(r * .12)}" stroke-linecap="round"/>` + E(x, y, r * .5, r * .5, ST, 3) + E(x - r * .08, y - r * .1, r * .32, r * .3, lite(ST, .5), 0) +
+    [0, 72, 144, 216, 288].map(a => E(x + Math.cos(a * D2R) * r * .32, y + Math.sin(a * D2R) * r * .32, r * .06, r * .06, INK, 0, 'opacity=".6"')).join('') + E(x, y, r * .13, r * .13, dark(ST, .35), 0);
   const ring = (r, w, c) => `<circle r="${r}" fill="none" stroke="${INK}" stroke-width="${w + 9}"/><circle r="${r}" fill="none" stroke="${tone(c)}" stroke-width="${w}"/><circle r="${r + w * .22}" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="3"/>`;
   const wingBlade = (L, w, c, tip) => S(R([[0, -w * .45], [L * .3, -w], [L * .92, -w * .8], [L, w * .3], [L * .3, w * .75], [0, w * .45]], 9), c, { t: 7, inner: P(`M${L * .8} -90H${L + 20}V90H${L * .74}Z`, tip, 4) + seam(`M${L * .1} 0H${L * .74}M${L * .34} ${-w}V${w}`, 4) });
   const truss = (x1, y1, x2, y2, h1, h2, n, c) => { let z = ''; for (let i = 0; i <= n; i++) { const k = i / n, x = x1 + (x2 - x1) * k, y = y1 + (y2 - y1) * k, h = (h1 + (h2 - h1) * k) * (i % 2 ? 1 : -1); z += (i ? 'L' : 'M') + f(x) + ' ' + f(y + h); } const d = z + `M${x1} ${y1 - h1}L${x2} ${y2 - h2}M${x1} ${y1 + h1}L${x2} ${y2 + h2}`; return P(d, 'none', 14) + P(d, 'none', 6, c); };
@@ -75,24 +86,29 @@
     CP.audio.addVoice(id, h.voice, !h.main); // 没写声线就用默认的系统语音参数
   }
   const known = id => HEROES[id] ? id : IDS[0]; // 不认识的一律用第一位
-  const K = 0.56, PX = 1.5; // 设计稿尺寸 → 游戏尺寸；离屏画布的像素密度
+  const K = 0.56, PX = 1.5, HI = 2.6; // 设计稿尺寸 → 游戏尺寸；贴图平时和放大显示时的像素密度
 
   // ───────── 分层贴图 ─────────
   // 每层：[内容, 取景框 x, y, 宽, 高]
-  const arm1 = (o, s) => cap(0, 0, 0, 58, 15, 13, ST) + E(0, 60, 13, 13, ST, 4) + o.shoulder(s);
+  // 关节：外圈、内圈、中心螺栓
+  const joint = (x, y, r) => E(x, y, r, r, ST, 3.4) + E(x - r * .1, y - r * .12, r * .62, r * .62, lite(ST, .45), 2) + E(x, y, r * .22, r * .22, dark(ST, .45), 0);
+  // 大腿：两道箍和一根液压杆
+  const thigh = o => cap(o.lx - 10, 62, o.lx, 122, 19, 17, ST) + seam(`M${o.lx - 27} 80L${o.lx + 9} 76M${o.lx - 25} 90L${o.lx + 11} 86`) + P(`M${o.lx + 1} 82L${o.lx + 5} 112`, 'none', 7) + P(`M${o.lx + 1} 82L${o.lx + 5} 112`, 'none', 3.6, lite(ST, .6));
+  const fine = (o, name) => o.fine && o.fine[name] ? o.fine[name]() : ''; // 各角色自己的细节：铆钉、面板缝、格栅
+  const arm1 = (o, s) => cap(0, 0, 0, 58, 15, 13, ST) + seam('M-14 38H14M-13 46H13') + joint(0, 60, 13) + o.shoulder(s);
   const LAYERS = {
-    heli: o => [o.heli(), -290, -225, 580, 440],
+    heli: o => [o.heli() + fine(o, 'heli'), -290, -225, 580, 440],
     back: o => [o.back(), -230, -290, 460, 420],
     wings: o => { bare = true; const s = o.wings(!!o.isLate); bare = false; return [s, -350, -300, 700, 440]; },
     wingsTop: o => { bare = true; const s = o.wings(true); bare = false; return [s, -350, -300, 700, 440]; },
-    leg0: o => [cap(o.lx - 10, 62, o.lx, 122, 19, 17, ST) + G(o.shin(false), o.lx + 4, 122), 0, 36, 150, 224],
-    leg1: o => [cap(o.lx - 10, 62, o.lx, 122, 19, 17, ST) + G(o.shin(true), o.lx + 4, 122, -5), 0, 36, 170, 224],
+    leg0: o => [thigh(o) + G(o.shin(false), o.lx + 4, 122), 0, 36, 150, 224],
+    leg1: o => [thigh(o) + G(o.shin(true), o.lx + 4, 122, -5), 0, 36, 170, 224],
     upper0: o => [arm1(o, 0), -60, -70, 130, 156],
     upper1: o => [arm1(o, 1), -70, -90, 180, 180],
     fore0: o => [o.fist(1) + o.fore(0), -56, -24, 112, 138],
     fore1: o => [o.fist(1) + o.fore(1), -60, -90, 140, 204],
-    hips: o => [S(R([[-46, 30], [46, 30], [38, 72], [16, 92], [-16, 92], [-38, 72]], 9), o.sec, { t: 6 }), -60, 20, 120, 84],
-    chest0: o => [cap(0, -92, 0, -112, 17, 15, ST) + o.chest(false), -125, -140, 250, 200],
+    hips: o => [S(R([[-46, 30], [46, 30], [38, 72], [16, 92], [-16, 92], [-38, 72]], 9), o.sec, { t: 6 }) + seam('M-30 50H30') + rivets(-24, 41, 24, 41, 4) + E(0, 68, 6.5, 6.5, ST, 2.6) + P('M-3.6 68H3.6', 'none', 2.2), -60, 20, 120, 84],
+    chest0: o => [cap(0, -92, 0, -112, 17, 15, ST) + o.chest(false) + fine(o, 'chest'), -125, -140, 250, 200],
     chest1: o => [cap(0, -92, 0, -112, 17, 15, ST) + o.chest(true), -125, -140, 250, 210],
     head0: o => [o.head(false, false), -110, -125, 220, 200],
     head1: o => [o.head(true, true), -140, -180, 280, 260]
@@ -101,17 +117,39 @@
   function layer(id, name) {
     const key = id + name;
     if (cache[key]) return cache[key];
-    INK = HEROES[id].ink; swap = HEROES[id].swap;
-    const [svg, x, y, w, h] = LAYERS[name](HEROES[id].part), l = cache[key] = { x, y, w, h, img: null };
-    const im = new Image(), pw = Math.round(w * PX), ph = Math.round(h * PX);
-    im.onload = () => {
-      const c = document.createElement('canvas'); c.width = pw; c.height = ph;
-      c.getContext('2d').drawImage(im, 0, 0, pw, ph); l.img = c; // 之后只画位图，保证流畅
-    };
-    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${pw}" height="${ph}" viewBox="${x} ${y} ${w} ${h}">${svg}</svg>`);
+    const l = cache[key] = { id, name, img: null, hi: null, wait: false, used: 0 };
+    const [, x, y, w, h] = source(l);
+    Object.assign(l, { x, y, w, h });
+    raster(l, PX, c => { l.img = c; });
     return l;
   }
-  const put = (c, id, name) => { const l = layer(id, name); if (l.img) c.drawImage(l.img, l.x, l.y, l.w, l.h); };
+  function source(l) { INK = HEROES[l.id].ink; swap = HEROES[l.id].swap; return LAYERS[l.name](HEROES[l.id].part); }
+  function raster(l, px, done) {
+    const [svg, x, y, w, h] = source(l), im = new Image(), pw = Math.round(w * px), ph = Math.round(h * px);
+    im.onload = () => {
+      const c = document.createElement('canvas'); c.width = pw; c.height = ph;
+      c.getContext('2d').drawImage(im, 0, 0, pw, ph); done(c); // 之后只画位图，保证流畅
+    };
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${pw}" height="${ph}" viewBox="${x} ${y} ${w} ${h}">${svg}</svg>`);
+  }
+  // 放大显示时才另做一份高清贴图，总共不超过 1400 万像素（约 56 MB），太久没用的先丢掉
+  const sharp = [];
+  function sharpen(l) {
+    l.wait = true;
+    raster(l, HI, c => {
+      l.hi = c; l.wait = false; sharp.push(l);
+      let sum = sharp.reduce((n, q) => n + q.hi.width * q.hi.height, 0);
+      sharp.sort((a, b) => a.used - b.used);
+      while (sum > 14e6 && sharp.length > 1) { const q = sharp.shift(); sum -= q.hi.width * q.hi.height; q.hi = null; q.rest = CP.time + 4; }
+    });
+  }
+  const put = (c, id, name) => {
+    const l = layer(id, name);
+    if (!l.img) return;
+    const m = c.getTransform(), big = Math.hypot(m.a, m.b) > PX * 1.04;
+    if (big) { l.used = CP.time; if (!l.hi && !l.wait && !(l.rest > CP.time)) sharpen(l); }
+    c.drawImage(big && l.hi || l.img, l.x, l.y, l.w, l.h);
+  };
   function warm(id) { for (const n in LAYERS) layer(id, n); }
 
   // ───────── 实时部分 ─────────
@@ -133,9 +171,10 @@
       const C = Math.cos(a), Z = Math.sin(a);
       const part = (t0, t1, a0, a1, col) => {
         const q = (t, v) => [C * L * t - Z * v, (Z * L * t + C * v) * sq - 10 * t * (1 - t)];
-        c.beginPath(); c.moveTo(...q(t0, a0)); c.lineTo(...q(t1, a1)); c.lineTo(...q(t1, -a1)); c.lineTo(...q(t0, -a0)); c.closePath(); fillS(c, col, h.ink, 4);
+        c.beginPath(); c.moveTo(...q(t0, a0)); c.lineTo(...q(t1, a1)); c.lineTo(...q(t1, -a1)); c.lineTo(...q(t0, -a0)); c.closePath(); fillS(c, col, h.ink, 3);
       };
       part(0.06, 0.2, 7, 9, ST); part(0.18, 0.86, w, w, base); part(0.86, 1, w, w * 0.8, h.tip);
+      { const q = (t, v) => [C * L * t - Z * v, (Z * L * t + C * v) * sq - 10 * t * (1 - t)]; c.beginPath(); c.moveTo(...q(0.22, -w * 0.45)); c.lineTo(...q(0.96, -w * 0.4)); fillS(c, null, 'rgba(255,255,255,.5)', 2); }
     }
     c.beginPath(); c.roundRect ? c.roundRect(-20, -14, 40, 20, 8) : c.rect(-20, -14, 40, 20); fillS(c, ST, h.ink, 5);
     c.beginPath(); c.ellipse(0, -15, 10, 6, 0, 0, TAU); fillS(c, h.tip, h.ink, 4);
@@ -312,6 +351,6 @@
   }
 
   CP.heroIds = IDS;
-  CP.hero = { add, info: HEROES, svg: { G, M, P, E, eD, S, cap, glow, core, seam, R, box, ST, GL, glass, mast, prop, wheel, ring, wingBlade, truss, bolts, fist },
+  CP.hero = { add, info: HEROES, svg: { G, M, P, E, eD, S, cap, glow, core, seam, R, box, ST, GL, glass, mast, prop, wheel, ring, wingBlade, truss, bolts, fist, rivets, vent },
     draw, portrait, reach, energy, hoop, pad, warm };
 })();

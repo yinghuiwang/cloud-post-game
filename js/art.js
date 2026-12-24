@@ -871,14 +871,14 @@
     let v = cache.get(key);
     if (v) { cache.delete(key); cache.set(key, v); return v; }
     v = build(); cache.set(key, v);
-    if (cache.size > 4) cache.delete(cache.keys().next().value);
+    if (cache.size > 3) cache.delete(cache.keys().next().value);
     return v;
   }
   function layer(scale, draw) {
     const cv = document.createElement('canvas'); cv.width = Math.round(W * scale); cv.height = Math.round(H * scale);
     const g = cv.getContext('2d'); g.scale(scale, scale); g.lineJoin = g.lineCap = 'round'; draw(g); return cv;
   }
-  const pix = ctx => clamp(Math.ceil((ctx.canvas ? ctx.canvas.width : W) / W * 2) / 2, 1, 2);
+  const pix = ctx => clamp(Math.ceil((ctx.getTransform ? ctx.getTransform().a : 1) * 2 - 0.4) / 2, 1, 2);
   const tile = (g, x, w, fn) => { for (const d of [-W, 0, W]) if (x + d + w > 0 && x + d - w < W) { g.save(); g.translate(x + d, 0); fn(g); g.restore(); } };
   const puff = (g, y, s, col) => { g.save(); g.translate(0, y); g.scale(s, s); blob(g, CLOUD, col); g.restore(); };
   function hills(g, base, amp, n, col, phase) {                  // 首尾相接的山坡
@@ -912,13 +912,14 @@
 
   function sky(ctx, theme, scroll) {
     const c = ctx, d = SKY[theme] || SKY.map, key = SKY[theme] ? theme : 'map', t = now(); scroll = num(scroll, 0);
-    const L = cached('sky:' + key, () => ({
-      bg: layer(1, g => { g.fillStyle = vgrad(g, 0, H, ...d.c); g.fillRect(0, 0, W, H); d.bg(g); }),
-      far: layer(1, g => {
+    const z = pix(ctx) > 1.5 && ctx.getTransform().a > 2.1 ? 2 : Math.min(1.5, pix(ctx));
+    const L = cached('sky:' + key + z, () => ({
+      bg: layer(Math.min(1.5, z), g => { g.fillStyle = vgrad(g, 0, H, ...d.c); g.fillRect(0, 0, W, H); d.bg(g); }),
+      far: layer(z, g => {
         [[120, 130, .7], [520, 90, .55], [900, 210, .8], [1180, 320, .5], [330, 300, .6]].forEach(p => tile(g, p[0], 90, () => puff(g, p[1], p[2], d.far[0])));
         if (d.far[1]) [210, 640, 1070].forEach((x, i) => tile(g, x, 190, () => d.far[1](g, i)));
       }),
-      near: layer(1, g => {
+      near: layer(z, g => {
         [[250, 210, 1], [820, 330, .85], [1150, 110, 1.1]].forEach(p => tile(g, p[0], 120, () => puff(g, p[1], p[2], d.near[0])));
         if (d.waves) return;
         const r = seeded(key.length * 91 + 5);                   // 底部云海/草浪

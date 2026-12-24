@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const CP = window.CP;
-  const { G, M, P, E, eD, S, cap, glow, core, seam, R, box, ST, glass, mast, prop, wheel, ring, wingBlade, bolts, fist } = CP.hero.svg;
+  const { G, M, P, E, eD, S, cap, glow, core, seam, R, box, ST, glass, mast, prop, wheel, ring, wingBlade, bolts, fist, rivets, vent } = CP.hero.svg;
 
   // ───────── 机身零件 ─────────
   const HC = { sx: 122, sy: -58, lx: 54, main: '#4faa86', sec: '#ffcf45', dk: '#34566b', fire: ['#ffb02e', '#fff7c4'], light: '#e9f59a' };
@@ -20,6 +20,12 @@
   HC.wings = t => M(G(wingBlade(224, 34, HC.main, HC.sec), 60, -10, 26) + S(R([[40, -70], [150, -150], [190, -120], [70, -20]], 12), HC.dk, { t: 7 }) + (t ? glow(208, -160, 130, HC.sec, .5) : '') + G(prop(3, 92, HC.main, -20) + ring(98, 15, HC.sec) + core(20, '#ff9f3c'), 208, -160));
   HC.chest = s => S(R([[-104, -100], [104, -100], [98, -8], [62, 40], [-62, 40], [-98, -8]], 18), HC.main, { t: 11, inner: hazard(-110, 6, 230, 16) }) + (s ? S(R([[-114, -108], [-44, -114], [-28, -88], [28, -88], [44, -114], [114, -108], [106, -26], [56, 28], [-56, 28], [-106, -26]], 12), HC.sec, { t: 9, inner: P('M-120 -56L-52 -34L-34 40M120 -56L52 -34L34 40', 'none', 10, HC.dk) }) + G(P(R([[-40, 0], [-20, -36], [20, -36], [40, 0], [20, 36], [-20, 36]], 8), HC.dk, 5) + core(25, '#ff9f3c'), 0, -36) : glass(box(-64, -84, 128, 50, 16)) + P('M-22 -84V-34M22 -84V-34', 'none', 5) + bolts([[-86, -76], [86, -76], [-84, -20], [84, -20]]));
   HC.head = (b, t) => G((t ? M(S(R([[34, -34], [58, -96], [86, -104], [72, -22]], 8), HC.sec, { t: 5 })) : '') + S(R([[-64, -48], [64, -48], [70, 24], [44, 56], [-44, 56], [-70, 24]], 20), HC.main, { t: 8 }) + S(box(-72, -58, 144, 26, 12), HC.sec, { t: 5 }) + glass(box(-54, -28, 108, 64, 18)) + (t ? S(R([[-26, -48], [-18, -90], [18, -90], [26, -48]], 7), HC.dk, { t: 4 }) + G(core(13, '#ff9f3c'), 0, -66) : E(0, -66, 13, 11, '#ff7a4d')), 0, 4);
+
+  // 机身细节：铆钉、面板缝、散热格栅
+  HC.fine = {
+    heli: () => seam('M-128 -50V58M-22 -50V58') + rivets(-196, -40, 92, -40, 17) + rivets(-120, 46, -34, 46, 5) + rivets(-10, 46, 90, 46, 6) + vent(66, -12, 34, 34, 4) + rivets(112, 90, 196, 90, 5),
+    chest: () => rivets(-70, -92, 70, -92, 9) + vent(-28, -14, 56, 13)
+  };
 
   CP.hero.add('dali', {
     name: '大力', part: HC, ink: '#1f3b3d', led: '#c9ff9a', color: '#4faa86', bg: '#fbeab0', sup: '双环飞甲',

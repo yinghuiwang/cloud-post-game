@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const CP = window.CP;
-  const { G, M, P, E, eD, S, cap, glow, core, seam, R, box, ST, glass } = CP.hero.svg;
+  const { G, M, P, E, eD, S, cap, glow, core, seam, R, box, ST, glass, rivets, vent } = CP.hero.svg;
 
   // ───────── 机身零件 ─────────
   const HM = { sx: 98, lx: 42, main: '#59657a', sec: '#dfe6e6', deep: '#3d475a', lime: '#c6f04d', fire: ['#b9ea3e', '#fbffe0'], light: '#e2f7a6' };
@@ -59,6 +59,11 @@
     const slat = a => G(Q('M-9 0L-15 -40C-12 -54 12 -54 15 -40L9 0Z', a ? HM.main : HM.sec, { t: 4 }) + lamp(0, -36, 6, '#fff3a0'), 0, -62, a);
     return (t ? slat(-38) + slat(38) + slat(0) : '') + rim(d) + M(rim(box(56, -36, 30, 62, 15))) + S(d, HM.main, { t: 8 }) + strip('M-54 -38C-32 -64 32 -64 54 -38', 8) +
       glass('M-54 0C-54 -26 -30 -36 0 -36C30 -36 54 -26 54 0C54 32 30 44 0 44C-30 44 -54 32 -54 0Z') + M(S(box(56, -36, 30, 62, 15), HM.sec, { t: 5 }) + E(72, -5, 7, 15, HM.lime, 4));
+  };
+
+  // 机身细节：铆钉、面板缝、散热格栅
+  HM.fine = {
+    heli: () => rivets(-160, -24, -76, -56, 5) + vent(-88, 6, 38, 14) + rivets(-34, 94, 108, 94, 8)
   };
 
   CP.hero.add('momo', {

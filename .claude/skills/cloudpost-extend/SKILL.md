@@ -33,7 +33,7 @@ description: 给「云朵快递队」快速加新角色（直升机主角）或�
 ## 做角色
 
 - 最快：借用机身加 `swap` 换色。`swap` 只换写明的颜色，`blade`、`tip` 等会跟着换。
-- 想明显不同：用 `part` 换掉几个零件（例如 `head`、`wings`、`chest`），参考 `js/heroes/anan.js` 的写法，工具在 `CP.hero.svg`。改了 `heli` 要同时核对 `rotor`、`heli`（表情）、`hat`、`gear`。检查脚本会算出起落架的实际高度。
+- 想明显不同：用 `part` 换掉几个零件（例如 `head`、`wings`、`chest`），参考 `js/heroes/anan.js` 的写法，工具在 `CP.hero.svg`。机身细节写在 `fine: { heli, chest }`（面板缝 `seam`、铆钉 `rivets`、格栅 `vent`），看图确认没有画到机身外。改了 `heli` 要同时核对 `rotor`、`heli`（表情）、`hat`、`gear`。检查脚本会算出起落架的实际高度。
 - 没有专长关卡也能玩，但最好一起做一个，机库里才会显示专长图案。
 - 「一起出动」的四道难题固定由最初四位解决，新角色不会出现在解题的伙伴里。想让新角色合作，就新建合作关卡，别硬改 `team.js`。
 

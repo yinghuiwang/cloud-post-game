@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const CP = window.CP;
-  const { G, M, P, E, S, core, R, box, ST, glass, mast, prop, wheel, ring, wingBlade, fist } = CP.hero.svg;
+  const { G, M, P, E, S, core, R, box, ST, glass, mast, prop, wheel, ring, wingBlade, fist, seam, rivets, vent } = CP.hero.svg;
 
   // ───────── 机身零件 ─────────
   const HB = { sx: 100, lx: 44, main: '#f3f7fb', sec: '#ff6b3d', navy: '#35558f', fire: ['#ff8a3d', '#fff1b8'], light: '#ffd9a8' };
@@ -22,6 +22,12 @@
   HB.wings = t => (t ? G(E(0, 0, 118, 118, HB.navy, 0, 'opacity=".25"') + Array.from({ length: 12 }, (_, i) => G(P(box(60, -7, 60, 14, 4), ST, 4), 0, 0, i * 30)).join('') + ring(126, 18, HB.sec) + Array.from({ length: 8 }, (_, i) => G(P(box(118, -10, 16, 20, 3), '#fff', 0), 0, 0, i * 45 + 22.5)).join(''), 0, -140) : '') + M(G(wingBlade(236, 26, HB.main, HB.sec), 44, -20, 24) + G(wingBlade(282, 31, HB.main, HB.sec), 46, -44, -6) + G(wingBlade(300, 34, HB.main, HB.sec), 44, -62, -36));
   HB.chest = s => S(R([[-84, -98], [84, -98], [74, -22], [48, 38], [-48, 38], [-74, -22]], 14), HB.main, { t: 9, inner: P('M-90 4H90V60H-90Z', HB.navy, 0) }) + (s ? S(R([[-98, -104], [-40, -112], [0, -84], [40, -112], [98, -104], [88, -30], [34, 6], [0, 52], [-34, 6], [-88, -30]], 9), HB.sec, { t: 9, inner: P('M-110 -44L-28 -14L0 30L28 -14L110 -44', 'none', 9, '#fff') }) + G(core(28, '#ffc23d'), 0, -42) : glass(R([[-56, -84], [56, -84], [46, -38], [-46, -38]], 12)) + P('M0 -84V-38', 'none', 5) + G(buoy(15), 0, -12));
   HB.head = (b, t) => (t ? M(G(wingBlade(104, 17, HB.main, HB.sec), 40, -30, -50)) : '') + S(R([[-62, -30], [-38, -62], [38, -62], [62, -30], [60, 34], [30, 58], [-30, 58], [-60, 34]], 18), HB.main, { t: 7 }) + S(R([[-15, -72], [15, -72], [11, -30], [-11, -30]], 6), HB.sec, { t: 4 }) + glass(R([[-54, -26], [54, -26], [48, 30], [24, 42], [-24, 42], [-48, 30]], 14)) + M(S(box(54, -20, 18, 44, 7), HB.sec, { t: 4 })) + (t ? S(R([[-17, -32], [-26, -84], [0, -118], [26, -84], [17, -32]], 7), HB.sec, { t: 5 }) + G(core(11, '#ffc23d'), 0, -62) : '');
+
+  // 机身细节：铆钉、面板缝、散热格栅
+  HB.fine = {
+    heli: () => seam('M-106 -54V30M62 44V104') + rivets(-218, -38, -118, -46, 7) + rivets(-96, -46, -96, -20, 3) + rivets(-58, 80, 52, 84, 6) + rivets(74, 72, 176, 72, 6) + vent(86, 80, 40, 15) + P(box(19, 20, 15, 6, 3), ST, 2.4) + rivets(-45, 12, -45, 64, 4),
+    chest: () => rivets(-72, -88, 72, -88, 9) + vent(-26, 13, 52, 17) + rivets(-60, -14, -50, 16, 3) + rivets(60, -14, 50, 16, 3)
+  };
 
   CP.hero.add('anan', {
     name: '安安', part: HB, ink: '#22304d', led: '#ffe08a', color: '#ff6b3d', bg: '#cfe0f7', sup: '晨光飞甲',
