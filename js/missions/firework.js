@@ -1,0 +1,194 @@
+// 任务：云上烟花（澜澜、铜铜、霜霜、默默合作）。点一下开一朵，拖着手指就沿路线开出一串；四位轮流上场，最后合成大图案
+(function () {
+  'use strict';
+  const CP = window.CP, U = CP.util;
+  const { mission, lines, say, blob, dots, handDrag, hop, clamp, dist, sfx, INK, TAU } = CP.kit;
+  const W = 1280, H = 720;
+
+  lines({
+    'firework.hello': say('lanlan', '小队长，天黑啦！我们一起放烟花吧！', '烟花都装好啦！小队长，快来点亮天空！'),
+    'firework.hint': say('lanlan', '点一点天空，或者用手指画一条线！', '手指画到哪儿，烟花就开到哪儿！'),
+    'firework.lanlan': say('lanlan', '看我的喷泉烟花，哗啦啦！', '轮到我啦！喷泉烟花，冲呀！'),
+    'firework.tongtong': say('tongtong', '不急不急，我的烟花会转圈圈。', '嗯，让你看看老师傅的转转烟花。'),
+    'firework.shuangshuang': say('shuangshuang', '哈哈哈，下雪啦！是会发光的雪！', '哈哈，我来放一场亮晶晶的雪花！'),
+    'firework.momo': say('momo', '我的烟花很安静，像星星在眨眼。', '嘘，看，天上开了一把小扇子。'),
+    'firework.wow': say('stars', '哇，好漂亮呀！', '我把眼睛睁得大大的！'),
+    'firework.all': say('tongtong', '准备好了吗？我们四个，一起来！'),
+    'firework.last': say('shuangshuang', '小队长，点一点我们，把大烟花送上去！'),
+    'firework.end': say('momo', '亮了。小队长，这是送给你的。')
+  });
+
+  const CREW = ['lanlan', 'tongtong', 'shuangshuang', 'momo'];
+  const PAL = {
+    lanlan: ['#ff6a4d', '#ffd25e', '#4fc3ff'], tongtong: ['#ff9f2e', '#ffdf5c', '#3fd6a0'],
+    shuangshuang: ['#5fe0ff', '#e8fbff', '#5c9dff'], momo: ['#b4f23c', '#f2f79a', '#3fe0b8']
+  };
+  // 光点贴图：每种颜色只画一次
+  const sparks = {};
+  function spark(col) {
+    if (sparks[col]) return sparks[col];
+    const c = document.createElement('canvas'); c.width = c.height = 48;
+    const x = c.getContext('2d'), g = x.createRadialGradient(24, 24, 1, 24, 24, 24);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(0.16, '#ffffff'); g.addColorStop(0.34, col); g.addColorStop(0.5, col + 'aa'); g.addColorStop(1, col + '00');
+    x.fillStyle = g; x.fillRect(0, 0, 48, 48);
+    return sparks[col] = c;
+  }
+  const dot = (c, col, x, y, r) => c.drawImage(spark(col), x - r, y - r, r * 2, r * 2);
+
+  // 四种烟花：k 是 0~1 的进度，R 是半径
+  const BLOOM = {
+    lanlan(c, b, k, R) { // 喷泉：向上喷出再落下
+      for (let i = 0; i < 26; i++) {
+        const v = (i / 25 - 0.5) * 1.9, up = 1.25 + (i * 7 % 5) * 0.16, t = clamp(k * 1.25 - (i % 4) * 0.05, 0, 1);
+        dot(c, b.pal[i % 3], b.x + v * R * t * 1.2, b.y - (up * t - 1.5 * t * t) * R * 1.3, 15 - t * 6);
+      }
+    },
+    tongtong(c, b, k, R) { // 两圈反向转动的光环，外圈有齿
+      const e = 1 - Math.pow(1 - k, 3);
+      for (let i = 0; i < 24; i++) { const a = i * TAU / 24 + k * 1.8, q = R * e * (i % 2 ? 1.02 : 0.84); dot(c, b.pal[i % 2], b.x + Math.cos(a) * q, b.y + Math.sin(a) * q, 14); }
+      for (let i = 0; i < 10; i++) { const a = i * TAU / 10 - k * 2.6, q = R * e * 0.45; dot(c, b.pal[2], b.x + Math.cos(a) * q, b.y + Math.sin(a) * q, 12); }
+    },
+    shuangshuang(c, b, k, R) { // 六瓣冰晶
+      const e = 1 - Math.pow(1 - k, 3);
+      for (let i = 0; i < 6; i++) {
+        const a = i * TAU / 6 + b.a, C = Math.cos(a), S = Math.sin(a);
+        for (let j = 1; j < 5; j++) dot(c, b.pal[j % 3], b.x + C * R * e * j / 4, b.y + S * R * e * j / 4 + k * k * 26, 15 - j);
+        for (const s of [-1, 1]) { const q = R * e * 0.72, d = a + s * 0.34; dot(c, b.pal[1], b.x + Math.cos(d) * q, b.y + Math.sin(d) * q + k * k * 26, 11); }
+      }
+    },
+    momo(c, b, k, R) { // 一层层展开的小扇子
+      for (let j = 0; j < 3; j++) {
+        const e = U.ease(k * 1.8 - j * 0.22), n = 7 + j * 3;
+        if (e > 0) for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (i / (n - 1) - 0.5) * 2.5 * e, q = R * (0.42 + j * 0.3); dot(c, b.pal[j], b.x + Math.cos(a) * q, b.y + R * 0.35 + Math.sin(a) * q, 11 + 4 * Math.sin(CP.time * 9 + i + j)); }
+      }
+    }
+  };
+  // 压轴大图案：一圈轮廓点，-1~1
+  const shapeOf = {
+    heart: t => { const a = t * TAU; return [Math.pow(Math.sin(a), 3), -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 15]; },
+    star: t => { const p = t * 10, i = Math.floor(p), v = q => { const a = q * TAU / 10 - Math.PI / 2, r = q % 2 ? 0.5 : 1.05; return [Math.cos(a) * r, Math.sin(a) * r]; }, a = v(i), b = v(i + 1); return [U.lerp(a[0], b[0], p - i), U.lerp(a[1], b[1], p - i)]; },
+    cloud: t => { const a = t * TAU, r = 0.78 + 0.2 * Math.abs(Math.sin(a * 2.5)); return [Math.cos(a) * r * 1.25, Math.sin(a) * r * 0.8]; }
+  };
+
+  mission('firework', {
+    name: '云上烟花', by: CREW, host: 'stars', ground: 'stars', color: '#5a63b8', music: 'party',
+    thanks: ['今晚的天空，比我的梦还要好看！'],
+    emblem(ctx, { shape }) { // 三朵烟花
+      ctx.lineCap = 'round';
+      for (const [x, y, r, col] of [[-6, -10, 32, '#ff8f5c'], [24, 20, 19, '#35a9c9'], [-24, 28, 15, '#6fb52e']]) {
+        for (let i = 0; i < 8; i++) { const a = i * TAU / 8; ctx.strokeStyle = col; ctx.lineWidth = r / 5; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r * 0.4, y + Math.sin(a) * r * 0.4); ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); ctx.stroke(); }
+        shape(ctx, '#ffd84d', 0, () => ctx.arc(x, y, r * 0.22, 0, TAU));
+      }
+    }
+  }, g => {
+    const order = g.times ? U.shuffle(CREW) : CREW.slice(), pic = Object.keys(shapeOf)[g.times % 3];
+    const need = 10 + g.level * 2;            // 每位要开几朵
+    const HOME = [[115, 505], [1165, 505], [235, 625], [1045, 625]];
+    const crew = order.map((id, i) => ({ id, x: HOME[i][0], y: HOME[i][1], hx: HOME[i][0], hy: HOME[i][1], m: 0, sup: 0, joy: 0, on: false }));
+    const folk = ['rain', 'hoist', 'stars', 'shells', 'bridge'].map((id, i) => ({ id, x: 420 + i * 110, joy: 0 }));
+    let round = 0, got = 0, st = 'show', stT = 0, blooms = [], trail = [], last = null, cool = 0, scale = 0, finT = 0, warmed = 0, tailN = 0;
+    const to = s => { st = s; stT = 0; };
+    const cur = () => crew[Math.min(round, 3)];
+
+    function bloom(x, y, id, big) {
+      if (blooms.length > 13) blooms.shift();
+      blooms.push({ x: clamp(x, 90, 1190), y: clamp(y, 100, 470), id, pal: PAL[id], t: 0, life: big ? 2.8 : 2.3, R: (big ? 185 : 125) * U.rand(0.88, 1.12), a: U.rand(0, 1) });
+      CP.audio.note([0, 1, 2, 3, 5, 4, 6, 3][scale++ % 8]);
+      folk[scale % 5].joy = 1;
+    }
+    function launch(x, y) { // 一次真正的绽放，算进度
+      if (cool > 0 || st !== 'show') return;
+      cool = 0.3; bloom(x, y, cur().id, false); cur().joy = 1; got++;
+      if (got === Math.ceil(need / 2)) g.say('firework.wow');
+      if (got >= need) {
+        for (let i = 0; i < 3; i++) bloom(340 + i * 300, 200 + i % 2 * 90, cur().id, true);
+        sfx('good'); cur().on = true; to('next');
+      }
+    }
+    function lift() { // 压轴：点一位，他就变成超级形态飞上去
+      const h = crew.find(q => !q.up);
+      if (!h || stT < 0.5) return;
+      stT = 0; h.up = true; sfx('transform'); CP.fx.burst(h.x, h.y - 40, PAL[h.id][0], 20); g.turn();
+      if (crew.every(q => q.up)) to('rise');
+    }
+
+    return {
+      start() { g.say('firework.hello'); g.turn(true); },
+      hint: () => st === 'crew' ? 'firework.last' : 'firework.hint',
+      busy: () => st === 'next' || st === 'rise' || st === 'big',
+      tick(dt) {
+        stT += dt; cool -= dt;
+        if (warmed < 4 && g.t > 0.2 + warmed * 0.4) CP.hero.warm(crew[warmed++].id);
+        for (const b of blooms) b.t += dt;
+        blooms = blooms.filter(b => b.t < b.life);
+        for (const p of trail) p.t += dt;
+        trail = trail.filter(p => p.t < 0.6);
+        folk.forEach(q => { q.joy = Math.max(0, q.joy - dt); });
+        crew.forEach((h, i) => {
+          h.joy = Math.max(0, h.joy - dt);
+          const act = st === 'show' && i === round;
+          let tx = h.hx, ty = h.hy;
+          if (act) { tx = 640; ty = 545; }
+          if (h.up) { tx = 250 + i * 260; ty = i % 3 ? 555 : 520; h.m = Math.min(1, h.m + dt / 0.8); if (h.m === 1) h.sup = Math.min(1, h.sup + dt); }
+          const k = 1 - Math.exp(-dt * 3.2); h.x = U.lerp(h.x, tx, k); h.y = U.lerp(h.y, ty, k);
+        });
+        if (st === 'next' && stT > 2) {
+          round++; got = 0;
+          if (round < 4) { to('show'); g.say('firework.' + cur().id); g.turn(); }
+          else { to('crew'); g.say('firework.all'); }
+        }
+        if (st === 'crew' && stT > 9) lift(); // 停太久就自己来
+        if (st === 'rise' && stT > 1.9) { to('big'); finT = 0; sfx('win'); }
+        if (st === 'big') {
+          finT += dt;
+          if (finT > tailN * 0.55 + 0.9 && tailN < 7) { const s = tailN++; bloom(s % 2 ? U.rand(980, 1150) : U.rand(130, 300), U.rand(130, 400), CREW[s % 4], false); }
+          if (finT > 4.6) g.finish('firework.end');
+        }
+      },
+      draw(c) {
+        CP.art.sky(c, 'stars', 0);
+        const glow = blooms.reduce((n, b) => n + Math.max(0, 1 - b.t / b.life), 0);
+        if (glow > 0) { c.save(); c.globalAlpha = Math.min(0.22, glow * 0.05); c.fillStyle = PAL[cur().id][0]; c.fillRect(0, 0, W, H); c.restore(); }
+        c.save();
+        for (const b of blooms) { const k = b.t / b.life; c.globalAlpha = k < 0.6 ? 1 : (1 - k) / 0.4; BLOOM[b.id](c, b, U.clamp(k * 1.15, 0, 1), b.R); }
+        for (const p of trail) { c.globalAlpha = 1 - p.t / 0.6; dot(c, p.col, p.x, p.y, 13 * (1 - p.t)); }
+        if (st === 'big' || g.over) { // 大图案，四种颜色合在一起
+          const e = U.ease(finT / 1.1), n = 72;
+          c.globalAlpha = 1;
+          for (let ring = 0; ring < 2; ring++) for (let i = 0; i < n; i++) {
+            const [x, y] = shapeOf[pic](i / n), q = (ring ? 118 : 190) * e;
+            dot(c, PAL[CREW[Math.floor(i / n * 4)]][ring], 640 + x * q, 275 + y * q, 17 + 5 * Math.sin(CP.time * 8 + i * 1.7));
+          }
+        }
+        c.restore();
+        // 云台、观众
+        c.save(); c.beginPath(); c.moveTo(0, H); c.lineTo(0, 660);
+        for (let i = 0; i < 9; i++) c.arc(80 + i * 140, 668, 78, Math.PI, 0);
+        c.lineTo(W, H); c.closePath(); c.fillStyle = '#8791cf'; c.fill(); c.restore();
+        crew.forEach((h, i) => {
+          const act = st === 'show' && i === round;
+          CP.hero.draw(c, h.id, h.x, h.y + Math.sin(CP.time * 2 + i * 1.7) * 6 - hop(h.joy) * 0.6, h.up ? 0.72 : act ? 0.8 : 0.5, { morph: h.m, sup: h.sup, power: 0.8, happy: h.joy > 0 || h.on || h.up });
+        });
+        folk.forEach(q => { CP.art.resident(c, q.id, q.x, 715 - hop(q.joy) * 0.8, 0.42, { happy: q.joy > 0 || g.over, wave: g.over }); });
+        if (st === 'show' || st === 'next') dots(c, st === 'next' ? need : got, need, PAL[cur().id][0]);
+        // 右上角：现在轮到谁
+        order.forEach((id, i) => { const x = 1010 - (3 - i) * 62; c.save(); if (i > round) c.globalAlpha = 0.45; CP.hero.portrait(c, id, x, 58, 25, { on: i === round && st === 'show', happy: crew[i].on }); c.restore(); });
+      },
+      down(x, y) {
+        last = { x, y };
+        if (st === 'crew') return lift();
+        if (st === 'show') launch(x, y); else { trail.push({ x, y, t: 0, col: '#fff3b0' }); sfx('pop'); }
+      },
+      move(x, y) {
+        if (!last) return;
+        if (trail.length < 60) trail.push({ x, y, t: 0, col: PAL[cur().id][trail.length % 3] });
+        if (st === 'show' && dist(x, y, last.x, last.y) > 125) { last = { x, y }; launch(x, y); }
+      },
+      up() { last = null; },
+      hand(c, p) {
+        if (st === 'crew') { const h = crew.find(q => !q.up); if (h) CP.art.hand(c, h.x + 20, h.y, { press: CP.time % 1 < 0.5 }); }
+        else handDrag(c, { x: 360, y: 330 }, { x: 900, y: 240 }, p);
+      }
+    };
+  });
+})();

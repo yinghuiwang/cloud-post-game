@@ -449,8 +449,8 @@
     SFX[name](ctx.currentTime + 0.005, sfxBus);
   }
 
-  function note(i) { // 四个贝壳：do mi sol 高音 do
-    const m = [60, 64, 67, 72][i];
+  function note(i) { // 0~3 是四个贝壳（do mi sol 高音 do），4~7 继续往上，随便组合都好听
+    const m = [60, 64, 67, 72, 74, 76, 79, 84][i];
     if (m === undefined || !audible()) return;
     const t = ctx.currentTime + 0.005;
     tone({ f: hz(m), t, dur: 0.85, v: 0.34, type: 'triangle', dest: sfxBus });

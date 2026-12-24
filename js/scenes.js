@@ -459,7 +459,7 @@
         ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
         ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(-150, -58, 300, 116, 58); else ctx.rect(-150, -58, 300, 116);
         ctx.fillStyle = '#fffaf0'; ctx.fill(); ctx.strokeStyle = MISSIONS[id].color; ctx.lineWidth = 9; ctx.stroke();
-        missionFace(ctx, id, -80, 0, 0.86); text(ctx, MISSIONS[id].name, 52, 2, 36, '#fff', MISSIONS[id].color); ctx.restore();
+        missionFace(ctx, id, -80, 0, 0.86); text(ctx, MISSIONS[id].name, 54, 2, MISSIONS[id].name.length > 4 ? 29 : 36, '#fff', MISSIONS[id].color); ctx.restore();
       });
       CP.art.icon(ctx, 'back', 85, 648, 54);
       flips(ctx, hg.page, pages(HEROES, 4));

@@ -229,7 +229,7 @@
     from(0, 0.35, 0, 0, () => pop(body, () => put(c, id, body > 0 ? 'chest1' : 'chest0')));
     from(0.5, 0.85, 0, -210, () => {
       c.save(); c.translate(0, -154 + Math.sin(t * 2.2) * 2); pop(top, () => put(c, id, top > 0 ? 'head1' : 'head0')); c.restore();
-      drawFace(c, h, h.head, { ...o, bold: k > 0.3 });
+      drawFace(c, h, h.head, { ...o, bold: k > 0.3 && !h.soft });
       if (o.hat && k <= 0.02) drawHat(c, o.hat, 0, h.top, 0.08, 1.45);
     });
   }
