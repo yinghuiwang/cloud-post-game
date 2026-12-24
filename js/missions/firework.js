@@ -1,7 +1,7 @@
 // 任务：云上烟花（澜澜、铜铜、霜霜、默默合作）。点一下开一朵，拖着手指就沿路线开出一串；四位轮流上场，最后合成大图案
 (function () {
   'use strict';
-  const CP = window.CP, U = CP.util;
+  const CP = window.CP, U = CP.util, kit = CP.kit;
   const { mission, lines, say, blob, dots, handDrag, hop, clamp, dist, sfx, INK, TAU } = CP.kit;
   const W = 1280, H = 720;
 
@@ -78,6 +78,26 @@
       for (const [x, y, r, col] of [[-6, -10, 32, '#ff8f5c'], [24, 20, 19, '#35a9c9'], [-24, 28, 15, '#6fb52e']]) {
         for (let i = 0; i < 8; i++) { const a = i * TAU / 8; ctx.strokeStyle = col; ctx.lineWidth = r / 5; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r * 0.4, y + Math.sin(a) * r * 0.4); ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); ctx.stroke(); }
         shape(ctx, '#ffd84d', 0, () => ctx.arc(x, y, r * 0.22, 0, TAU));
+      }
+    },
+    toy: { // 烟花筒：点一下，放一朵小烟花，每次形状和颜色不同
+      play(n) { CP.audio.sfx('whoosh'); setTimeout(() => { if (CP.sceneName === 'toys') { CP.audio.sfx('pop'); CP.audio.note(n % 5); } }, 620); },
+      draw(ctx, { s, t, q, n }) {
+        const col = ['#ff8f5c', '#35a9c9', '#8ccf4d', '#ffd84d'], c = col[n % 4], kick = q < 0.25 ? Math.sin(q / 0.25 * Math.PI) : 0;
+        ctx.save(); ctx.scale(s, s); ctx.lineCap = 'round';
+        if (q < 0.62) { const y = -50 - q / 0.62 * 130; ctx.strokeStyle = '#ffe9a0'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(0, y + 34); ctx.stroke(); ctx.fillStyle = c; ctx.beginPath(); ctx.arc(0, y, 9, 0, TAU); ctx.fill(); }
+        else if (q < 2.4) {
+          const k = (q - 0.62) / 1.78, R = 92 * (1 - Math.exp(-k * 5)), m = 10 + n % 3 * 3; ctx.save(); ctx.translate(0, -180 + k * k * 34); ctx.globalAlpha = Math.min(1, (1 - k) * 1.8);
+          for (let i = 0; i < m; i++) { const a = i * TAU / m, r = R * (n % 2 ? 1 : 0.72 + 0.28 * Math.cos(a * 5)), x = Math.cos(a), y = Math.sin(a); ctx.strokeStyle = i % 2 ? c : col[(n + 1) % 4]; ctx.lineWidth = 8 * (1 - k) + 2; ctx.beginPath(); ctx.moveTo(x * r * 0.5, y * r * 0.5); ctx.lineTo(x * r, y * r); ctx.stroke(); }
+          ctx.restore();
+        }
+        ctx.translate(0, kick * 7); ctx.scale(1 + kick * 0.12, 1 - kick * 0.14);
+        for (const j of [-1, 1]) { ctx.beginPath(); ctx.moveTo(j * 24, 28); ctx.lineTo(j * 46, 52); ctx.lineTo(j * 18, 50); ctx.closePath(); kit.blob(ctx, '#e8a24a', 4); }
+        kit.rr(ctx, -30, -40, 60, 92, 12); kit.blob(ctx, '#5a63b8', 5);
+        ctx.fillStyle = '#ffd84d'; ctx.fillRect(-27, 34, 54, 8); ctx.fillRect(-27, -26, 54, 7);
+        ctx.beginPath(); ctx.ellipse(0, -40, 30, 9, 0, 0, TAU); kit.blob(ctx, '#363d7e', 4);
+        ctx.beginPath(); ctx.arc(0, 6, 21, 0, TAU); ctx.fillStyle = '#fff3d6'; ctx.fill(); kit.face(ctx, 0, 3, 0.6, q < 2.4);
+        ctx.restore();
       }
     }
   }, g => {

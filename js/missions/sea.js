@@ -162,6 +162,25 @@
       shape(ctx, '#ffffff', 4, poly(ctx, [6, -24], [32, 10], [6, 10]));
       shape(ctx, '#ff7f5c', 4, poly(ctx, [-26, 14], [42, 14], [28, 36], [-14, 36]));
       ctx.strokeStyle = '#8fd6ee'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(-42, 42); for (let i = 0; i < 4; i++) ctx.quadraticCurveTo(-32 + i * 21, i % 2 ? 50 : 34, -21 + i * 21, 42); ctx.stroke();
+    },
+    toy: { // 小灯塔：点一下开灯，再点一下关灯
+      play(n) { CP.audio.sfx(n % 2 ? 'star' : 'click'); },
+      draw(ctx, { s, t, q, n }) {
+        const TAU = kit.TAU, on = n % 2 === 1 ? Math.min(1, q * 3) : 0;
+        ctx.save(); ctx.scale(s, s);
+        if (on) { // 两道光慢慢转
+          const w = Math.cos(t * 1.1);
+          for (const j of [-1, 1]) { const L = j * w * 230, G = ctx.createLinearGradient(0, 0, L || 1, 0); G.addColorStop(0, `rgba(255,238,150,${0.85 * on})`); G.addColorStop(1, 'rgba(255,238,150,0)'); ctx.fillStyle = G; ctx.beginPath(); ctx.moveTo(0, -56); ctx.lineTo(L, -96); ctx.lineTo(L, -6); ctx.lineTo(0, -42); ctx.fill(); }
+          const G = ctx.createRadialGradient(0, -49, 4, 0, -49, 80); G.addColorStop(0, `rgba(255,244,180,${0.9 * on})`); G.addColorStop(1, 'rgba(255,244,180,0)'); ctx.fillStyle = G; ctx.fillRect(-80, -129, 160, 160);
+        }
+        ctx.beginPath(); ctx.ellipse(0, 50, 50, 15, 0, 0, TAU); kit.blob(ctx, '#8fb7a4', 5);
+        const body = () => { ctx.beginPath(); ctx.moveTo(-31, 50); ctx.lineTo(-19, -30); ctx.lineTo(19, -30); ctx.lineTo(31, 50); ctx.closePath(); };
+        body(); kit.blob(ctx, '#fff8ea', 5); ctx.save(); body(); ctx.clip(); ctx.fillStyle = '#3f9fc4'; ctx.fillRect(-40, -18, 80, 16); ctx.fillRect(-40, 32, 80, 20); ctx.restore(); body(); ctx.strokeStyle = kit.INK; ctx.lineWidth = 5; ctx.stroke();
+        kit.face(ctx, 0, 14, 0.62, on > 0);
+        kit.rr(ctx, -16, -64, 32, 30, 6); kit.blob(ctx, on ? '#fff0a0' : '#8c9db5', 4); kit.rr(ctx, -27, -37, 54, 11, 5); kit.blob(ctx, '#5c7391', 4);
+        ctx.beginPath(); ctx.moveTo(-23, -63); ctx.quadraticCurveTo(0, -98, 23, -63); ctx.closePath(); kit.blob(ctx, '#f0b545', 4);
+        ctx.restore();
+      }
     }
   }, g => {
     build();

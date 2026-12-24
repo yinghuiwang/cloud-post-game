@@ -10,7 +10,7 @@
 
   lines({
     'team.hello': [...say('anan', '小队长，今晚我们一起，点亮大星星！'), ...say('jifeng', '四架一起上！小队长，出发咯！')],
-    'team.rock': say('rain', '哎呀，大石头挡住路，小车过不去啦！'),
+    'team.rock': say('rain', '哎呀，路被挡住啦，小车过不去啦！'),
     'team.wind': say('shells', '乌云把太阳藏起来啦，好冷呀！'),
     'team.dark': say('hoist', '天好黑呀，我的小船找不到家啦！'),
     'team.grey': say('stars', '咦，彩虹的颜色不见啦！'),
@@ -26,6 +26,9 @@
     'team.paopao.no': say('paopao', '噗噗噗，哈哈，没变化！换个伙伴试试？'),
     'team.dali.no': say('dali', '唔……钩子用不上呀。请别人来吧。'),
     'team.jifeng.no': say('jifeng', '呼——这招不管用！快，请伙伴上场！'),
+    'team.rock.anan': say('anan', '哈哈，它戴上墨镜，晒太阳啦！可是，它不想动。'),
+    'team.rock.paopao': say('paopao', '哇，它变成彩虹色啦！可是，它还在这儿呢。'),
+    'team.rock.jifeng': say('jifeng', '看，它吹了个新发型！哎呀，它还是没走。'),
     'team.rock.yes': say('rain', '路通啦！大力，你的力气真大呀！'),
     'team.wind.yes': say('shells', '太阳出来啦，暖洋洋的！谢谢疾风！'),
     'team.dark.yes': say('hoist', '看见灯塔啦！谢谢安安，我回家咯！'),
@@ -182,6 +185,28 @@
       c.restore();
     }
   }
+  // 请错伙伴的笑话：墨镜、彩虹色、新发型，可以叠在一起，一直留到搬走
+  const FACE = [[[0, 0, 1]], [[0, -40, .56], [-62, 38, .56], [64, 40, .54]], [[-20, 26, .86]]];
+  function funny(c, v, x, y, fun, t) {
+    const pop = k => { const q = clamp((fun[k] || 0) * 2.2, 0, 1); return q * (1 + Math.sin(q * Math.PI) * .35); };
+    for (const [i, [fx, fy, s]] of FACE[v].entries()) {
+      c.save(); c.translate(x + fx, y + fy); c.scale(s, s); c.lineCap = c.lineJoin = 'round';
+      const p = pop('paopao'), h = pop('jifeng'), a = pop('anan');
+      if (p > 0) { // 彩虹条纹，只染在身上
+        c.save(); c.beginPath(); if (v === 2) rr(c, -129, -55, 228, 115, 50); else c.ellipse(0, -2, 102, 84, 0, 0, TAU); c.clip(); c.globalAlpha = .62 * Math.min(1, p);
+        RAIN.forEach((q, j) => { c.strokeStyle = q; c.lineWidth = 20; c.beginPath(); for (let u = -130; u <= 130; u += 20) c.lineTo(u, -82 + j * 30 + Math.sin(u / 34 + t * 1.6) * 7); c.stroke(); }); c.restore();
+        c.strokeStyle = INK; c.lineWidth = 6; for (const k of [-1, 1]) { c.beginPath(); c.fillStyle = INK; c.arc(k * 26, -6, 7, 0, TAU); c.fill(); } c.beginPath(); c.arc(0, 14, 10, .1 * Math.PI, .9 * Math.PI); c.stroke();
+      }
+      if (h > 0) { // 被风吹得竖起来的头发
+        c.save(); c.translate(0, v === 2 ? -78 : -80); c.scale(h, h); for (let j = -2; j <= 2; j++) { const w = Math.sin(t * 5 + j) * 5; c.beginPath(); c.moveTo(j * 17 - 11, 8); c.quadraticCurveTo(j * 21 + 6, -34, j * 25 + 26 + w, -62 + Math.abs(j) * 9); c.quadraticCurveTo(j * 21 + 22, -24, j * 17 + 11, 8); c.closePath(); blob(c, i % 2 ? '#8ccf7d' : '#6cc26a', 5); } c.restore();
+      }
+      if (a > 0) { // 墨镜
+        c.save(); c.translate(0, -8 - (1 - Math.min(1, a)) * 60); c.scale(Math.max(.01, a), Math.max(.01, a)); c.strokeStyle = INK; c.lineWidth = 7; c.beginPath(); c.moveTo(-56, -8); c.lineTo(56, -8); c.stroke();
+        for (const k of [-1, 1]) { rr(c, k * 29 - 24, -14, 48, 32, 12); blob(c, '#37476b', 5); c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 5; c.beginPath(); c.moveTo(k * 29 - 11, 6); c.lineTo(k * 29 - 2, -6); c.stroke(); } c.restore();
+      }
+      c.restore();
+    }
+  }
   function cart(c, x, t, move, happy, wave) {
     const y = 520 - (move ? Math.abs(Math.sin(t * 13)) * 5 : 0);
     oval(c, x, 530, 104, 12, 'rgba(120,80,40,.22)');
@@ -260,7 +285,7 @@
     let order = shuffle(Object.keys(HERO));
     if (order[0] === lastFirst) order.push(order.shift());
     lastFirst = order[0];
-    const list = order.map(k => ({ k, hero: HERO[k], v: Math.floor(Math.random() * kinds), p: 0, ct: 0, out: false }));
+    const list = order.map(k => ({ k, hero: HERO[k], v: Math.floor(Math.random() * kinds), fun: {}, p: 0, ct: 0, out: false }));
 
     // 四架直升机：平滑飞向目标点
     const crew = {};
@@ -361,6 +386,7 @@
       tm += dt; kick = Math.max(0, kick - dt * 2.6); sawT += dt;
       if (warmed < 4 && g.t > .25 + warmed * .45) { const id = IDS[warmed++]; CP.hero.warm(id); if (CP.audio.loadVoice) Promise.resolve(CP.audio.loadVoice(id)).catch(() => {}); }
       const s = cur();
+      if (s) for (const k in s.fun) s.fun[k] += dt;
       tray = clamp(tray + (st === 'ask' ? dt : -dt) * 3, 0, 1);
 
       if (st === 'intro') {
@@ -370,7 +396,8 @@
         askT += dt;
         if (trial) {
           const h = crew[trial.id]; trial.t += dt;
-          if (trial.t > 1.9 && !trial.said) { trial.said = true; h.shake = 1; sfx('pop'); g.say('team.' + trial.id + '.no'); }
+          if (trial.t > 1.9 && !trial.said) { trial.said = true; h.shake = 1; sfx('pop'); g.say(s.k === 'rock' ? 'team.rock.' + trial.id : 'team.' + trial.id + '.no'); }
+          if (s.k === 'rock' && trial.t > 1.3) { if (!s.fun[trial.id]) { s.fun[trial.id] = .001; sfx('good'); burst(740, 420, TINT[trial.id], 16); } }
           if (trial.t > 4.1) { leave(h); trial = null; askT = Math.max(askT, glowAt - .5); }
         }
       } else if (st === 'go') {
@@ -459,11 +486,12 @@
         oval(c, x, 528, 118 - up * 30, 15 - up * 4, 'rgba(120,80,40,.25)');
         const show = () => {
           if (held) { c.save(); c.lineCap = 'round'; for (const [w, k] of [[10, INK], [4, '#ffd88a']]) { c.strokeStyle = k; c.lineWidth = w; c.beginPath(); c.moveTo(h.x - 8, h.y + 50); c.lineTo(x, y - 126); c.stroke(); } c.restore(); }
-          load(c, s.v, x, y, s.p > .15, g.t, held); if (held) circ(c, x, y - 128, 11, '#ffcf45', INK, 5);
-          if (!s.p) for (let i = 0; i < 2; i++) { const p = (g.t * .4 + i * .5) % 1; c.save(); c.globalAlpha = Math.sin(p * Math.PI) * .8; circ(c, x + 74 + p * 46, y - 74 - p * 60, 6 + p * 8, null, '#fff', 5); c.restore(); }
+          const jolly = Object.keys(s.fun).length > 0;
+          load(c, s.v, x, y, s.p > .15 || jolly, g.t, held); if (jolly) funny(c, s.v, x, y, s.fun, g.t); if (held) circ(c, x, y - 128, 11, '#ffcf45', INK, 5);
+          if (!s.p && !jolly) for (let i = 0; i < 2; i++) { const p = (g.t * .4 + i * .5) % 1; c.save(); c.globalAlpha = Math.sin(p * Math.PI) * .8; circ(c, x + 74 + p * 46, y - 74 - p * 60, 6 + p * 8, null, '#fff', 5); c.restore(); }
         };
         if (q > 0) { show(); cart(c, 300 + drive * 460, g.t, drive > 0 && drive < 1, true, true); }
-        else { cart(c, 300, g.t, false, s.p > .3, st === 'ask'); show(); }
+        else { cart(c, 300, g.t, false, s.p > .3 || Object.keys(s.fun).length > 0, st === 'ask'); show(); }
       },
       wind(c, s) {
         const e = s.p, warm = ease(e), q = s.ct;

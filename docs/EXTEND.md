@@ -69,6 +69,8 @@ CP.hero.add('xiaohong', {
     color: '#ff9f6e', music: 'play',
     thanks: ['好亮呀，谢谢你们！'],      // 由 host 来说
     // emblem(ctx, { shape, poly }) {}  奖章图案，画在 100×100 的格子里；不写就是星星
+    // toy: { play(n) {}, draw(ctx, { s, t, q, n }) {} }  可选：奖章里的小玩具，能在乐园里玩，见 clock、sea、firework
+    //   以原点为中心，约 110×110；s 大小、t 时间、q 点下后过了几秒、n 点过几次；play 负责声音
   }, g => {
     const on = [0, 0, 0], X = i => 340 + i * 300;
     return {

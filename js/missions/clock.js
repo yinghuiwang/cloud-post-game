@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   const CP = window.CP;
+  const K = CP.kit;
   const { mission, lines, say, blob, rr, dots, hop, clamp, dist, sfx, burst, INK, TAU } = CP.kit;
 
   lines({
@@ -69,6 +70,25 @@
       shape(ctx, '#2f6b55', 0, poly(ctx, [-4, 3], [0, -20], [4, 3]));
       shape(ctx, '#e8704f', 0, poly(ctx, [-2, -4], [15, 8], [-3, 4]));
       shape(ctx, '#eebb52', 3, () => ctx.arc(0, 0, 5, 0, TAU));
+    },
+    toy: { // 八音盒：点一下，盖子打开，小桨叶转着唱歌
+      play(n) { const tune = n % 2 ? [0, 2, 4, 3, 5, 4, 2, 0] : [4, 2, 3, 1, 2, 0, 1, 4]; tune.forEach((k, i) => setTimeout(() => { if (CP.sceneName === 'toys') CP.audio.note(k); }, 250 + i * 300)); },
+      draw(ctx, { s, t, q, n }) {
+        const on = q < 2.9, up = on ? Math.min(1, q * 4) * Math.min(1, (2.9 - q) * 4) : 0;
+        ctx.save(); ctx.scale(s, s);
+        ctx.save(); ctx.translate(0, -6); ctx.scale(1, 0.18 + up * 0.82); K.rr(ctx, -50, -46, 100, 46, 12); K.blob(ctx, '#8a5a3a', 4); K.rr(ctx, -39, -36, 78, 30, 8); ctx.fillStyle = '#bfe4d2'; ctx.fill(); ctx.restore();
+        if (up > 0) { // 弹出来的小桨叶
+          ctx.save(); ctx.translate(0, -8 - 46 * up); ctx.strokeStyle = K.INK; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 46 * up); ctx.stroke();
+          const w = Math.cos(t * 9); for (const j of [-1, 1]) { ctx.beginPath(); ctx.ellipse(j * w * 22, 0, Math.abs(w) * 21 + 3, 6, 0, 0, TAU); K.blob(ctx, j > 0 ? '#f0b545' : '#6fc3b0', 3); }
+          ctx.beginPath(); ctx.arc(0, 0, 7, 0, TAU); K.blob(ctx, '#fff6e0', 3); ctx.restore();
+          for (let i = 0; i < 3; i++) { const p = (q * 0.8 + i / 3) % 1, x = (i - 1) * 40 + Math.sin(p * 7) * 8, y = -50 - p * 70; ctx.save(); ctx.globalAlpha = Math.sin(p * Math.PI) * up; ctx.fillStyle = ['#ff8f5c', '#35a9c9', '#6fb52e'][(i + n) % 3]; ctx.beginPath(); ctx.ellipse(x, y, 8, 6, -0.3, 0, TAU); ctx.fill(); ctx.fillRect(x + 5, y - 24, 4, 24); ctx.restore(); }
+        }
+        K.rr(ctx, -54, -8, 108, 56, 13); K.blob(ctx, '#c98a52', 5); K.rr(ctx, -54, -8, 108, 13, 6); K.blob(ctx, '#e7b274', 4);
+        ctx.save(); ctx.translate(-20, 27); ctx.rotate(on ? t * 2.4 : 0); for (let j = 0; j < 8; j++) { ctx.rotate(TAU / 8); ctx.fillStyle = '#eebb52'; ctx.fillRect(-4, -18, 8, 9); } ctx.beginPath(); ctx.arc(0, 0, 13, 0, TAU); K.blob(ctx, '#eebb52', 3); ctx.beginPath(); ctx.arc(0, 0, 4, 0, TAU); K.blob(ctx, '#fff6e0', 2); ctx.restore();
+        K.face(ctx, 20, 24, 0.75, on);
+        ctx.save(); ctx.translate(58, 20); ctx.scale(1, on ? Math.cos(t * 5) : 1); ctx.strokeStyle = K.INK; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(8, 0); ctx.stroke(); for (const j of [-1, 1]) { ctx.beginPath(); ctx.arc(14, j * 9, 8, 0, TAU); K.blob(ctx, '#eebb52', 3); } ctx.restore();
+        ctx.restore();
+      }
     }
   }, g => {
     CP.hero.warm('tongtong');

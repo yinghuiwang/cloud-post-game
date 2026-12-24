@@ -58,9 +58,12 @@
     medal: L('hero', '小队长，你真棒！这枚奖章送给你！', '哇，我们做到啦！来，抱一个！', '有你帮忙，真是太好啦！'),
     praise: each('praise'),
     hatNew: L('hero', '看，这是送给我们的新帽子！', '哇，新帽子！戴上试一试！'),
+    toyNew: L('hero', '奖章里藏着一个小玩具！点一点，拿去玩吧！'),
     unlock: L('hero', '星星罐装满啦！我的桨叶会画画咯！'),
     all: L('boss', '嗬嗬嗬，五座小岛都有好天气啦！小队长，我给你敬个礼！'),
     rest: L('hero', '哈——啊，我的桨叶有点累了。我们喝口水，看看远远的地方吧。', '飞了好久呀，我想眯一会儿。你也去伸个大懒腰吧！'),
+    lamps: L('hero', '点一点小灯，帮大家关灯睡觉吧。'),
+    night: L('hero', '灯都关好啦。晚安，小队长。'),
     wake: L('hero', '睡饱啦！小队长，我又有力气咯！'),
     pick: L('hero', '下一个包裹，送给谁呢？', '想去哪座小岛，点一点吧！', '嗯……这次飞去哪儿好呢？'),
     hangar: L('hero', '欢迎来到机库！点一点，今天谁来当主角呀？', '想带上谁一起飞？点一点小加号吧！'),
@@ -955,6 +958,7 @@
   };
 
   // ---------- 庆祝 ----------
+  const GIFT = [425, 135], job = id => MISSIONS[id];
   let p, sinceRest = 0; // sinceRest：上次休息后玩了几局，重玩也算
   scenes.party = {
     enter({ id }) {
@@ -969,6 +973,7 @@
       sinceRest++;
       const fr = job ? [] : friends(id), team = !!(job && job.crew);
       p = { id, job, team, t: 0, next: 0, all: fresh && total() === IDS.length, from, got: haul, fed: 0, unlock, kinds: Array.from({ length: trailMax() - before }, (_, i) => before + 1 + i), rest: save.rest > 0 && sinceRest >= save.rest,
+        gift: !!(job && job.toy && box[id] === 1), // 第一次拿到奖章：送出里面的小玩具
         hat: fresh ? id : '', worn: save.hat, // 第一次送完这座岛：当场收到新帽子
         host: actor(), guest: actor(), mates: team ? job.crew.filter(k => k !== save.hero).slice(0, 3) : mates(),
         who: job ? '' : a && a.id === id ? a.who : fr.length ? U.pick(fr) : '' };
@@ -977,6 +982,7 @@
       const mine = p, alive = () => CP.sceneName === 'party' && p === mine;
       (async () => {
         await talk((job || ISLANDS[id]).thanks);
+        if (alive() && mine.gift) await talk(T.toyNew);
         if (alive() && mine.hat) await talk(T.hatNew);
         if (alive() && mine.unlock) await talk(T.unlock);
         if (alive()) await voice('cheer', Math.random() < 0.6 ? T.praise : job ? T.medal : T.cheer);
@@ -1030,6 +1036,10 @@
         if (p.landed) { ctx.save(); ctx.fillStyle = '#fffaf0d9'; ctx.strokeStyle = '#ffb52e'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(x, y - 18, 56, 0, TAU); ctx.fill(); ctx.stroke(); ctx.restore(); }
         ctx.save(); ctx.translate(x, y); ctx.rotate((1 - k) * 5); ctx.scale(1.1, 1.1); CP.art.hat(ctx, p.hat); ctx.restore();
       }
+      if (p.gift && p.t > 1.6) { // 小玩具从奖章里滚出来
+        const k = U.ease((p.t - 1.6) / 0.9), x = U.lerp(640, GIFT[0], k), y = U.lerp(165, GIFT[1], k) - Math.sin(k * Math.PI) * 60 + Math.sin(CP.time * 3) * 5 * k;
+        disc(ctx, x, y, 74 * k, '#fffaf0'); ctx.save(); ctx.translate(x, y); ctx.rotate((1 - k) * 5); job(p.id).toy.draw(ctx, still(k * 0.8)); ctx.restore();
+      }
       if (p.t > 2.5) { // 该休息时只有月亮，不放“再玩一次”
         CP.art.icon(ctx, p.rest ? 'moon' : 'play', 600, 630, 64 + Math.sin(CP.time * 4) * 4);
         if (!p.rest) CP.art.icon(ctx, 'again', 745, 640, 50);
@@ -1039,6 +1049,10 @@
     down(x, y) {
       if (p.t > 2.5 && hit(x, y, 600, 630, 95)) return click(p.rest ? 'rest' : 'map');
       if (p.t > 2.5 && !p.rest && hit(x, y, 745, 640, 62)) return click('game', { id: p.id });
+      if (p.gift && p.t > 2.5 && hit(x, y, ...GIFT, 80)) {
+        if (!p.rest) return click('toys', { add: p.id });
+        CP.audio.sfx('star'); CP.fx.burst(x, y); return; // 该休息了，玩具先收好
+      }
       if (p.hat && p.worn && p.landed && save.hat !== p.hat && hit(x, y, 500, 377, 75)) {
         save.hat = p.hat; CP.persist(); CP.audio.sfx('good'); CP.fx.burst(...this.head(), '#ffd84d', 20); return;
       }
@@ -1049,27 +1063,66 @@
   };
 
   // ---------- 休息：天黑了，大家打哈欠；不强制退出 ----------
-  let restT = 0;
+  // 点一点小灯，伙伴就睡着；不点也会慢慢自己睡着。全睡着以后才出现“醒来”
+  let nap = null;
+  const NAP = [[640, 385, 1.3], [230, 500, 0.62], [1040, 430, 0.62], [235, 200, 0.62]];
+  function lantern(ctx, x, y, k) { // k：亮度
+    ctx.save(); ctx.translate(x, y); ctx.lineJoin = ctx.lineCap = 'round';
+    if (k > 0) { const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 120); g.addColorStop(0, `rgba(255,226,140,${0.75 * k})`); g.addColorStop(1, 'rgba(255,226,140,0)'); ctx.fillStyle = g; ctx.fillRect(-120, -120, 240, 240); }
+    ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(0, -30, 13, Math.PI, 0); ctx.stroke();
+    shape(ctx, '#7d8db8', 5, () => ctx.ellipse(0, 0, 25, 29, 0, 0, TAU));
+    ctx.globalAlpha = k; shape(ctx, '#ffe38a', 5, () => ctx.ellipse(0, 0, 25, 29, 0, 0, TAU)); ctx.globalAlpha = 1;
+    for (const q of [-28, 28]) shape(ctx, '#e8a24a', 4, () => ctx.ellipse(0, q, 17, 6, 0, 0, TAU));
+    ctx.restore();
+  }
   scenes.rest = {
-    enter() { restT = 0; sinceRest = 0; CP.audio.music('night'); talk(T.rest); },
-    update(dt) { restT += dt; },
+    enter() {
+      sinceRest = 0;
+      nap = { t: 0, idle: 0, end: 0, asked: false, list: [save.hero, ...mates()].map((id, i) => ({ id, x: NAP[i][0], y: NAP[i][1], s: NAP[i][2], off: 0 })) };
+      const mine = nap;
+      CP.audio.music('night');
+      talk(T.rest).then(() => { if (CP.sceneName === 'rest' && nap === mine && !mine.end && !mine.asked) { mine.asked = true; talk(T.lamps); } });
+    },
+    lampAt: o => [o.x + 165 * o.s + 12, o.y + 118 * o.s + 14],
+    sleep(o, quiet) {
+      o.off = 0.01; nap.idle = quiet ? 13 : 0; nap.asked = true;
+      CP.audio.sfx('click'); CP.audio.note(Math.max(0, nap.list.filter(q => !q.off).length));
+      if (nap.list.every(q => q.off)) { nap.end = 0.01; talk(T.night); }
+    },
+    update(dt) {
+      nap.t += dt; nap.idle += dt;
+      for (const o of nap.list) if (o.off) o.off = Math.min(1, o.off + dt * 1.4);
+      if (nap.end) nap.end += dt;
+      else if (nap.idle > 17) this.sleep(nap.list.slice().reverse().find(o => !o.off), true); // 没人点，就一个接一个自己睡着
+    },
     draw(ctx) {
       CP.art.sky(ctx, 'stars', CP.time * 5);
+      const dark = nap.list.reduce((n, o) => n + o.off, 0) / nap.list.length;
       CP.art.cloud(ctx, 640, 520, 3.2, {});
-      mates().forEach((id, i) => {
-        const x = [230, 1040, 235][i], y = [500, 430, 200][i];
-        CP.art.cloud(ctx, x, y + 62, 1.7, {}); buddy(ctx, id, x, y + Math.sin(CP.time * 1.1 + i) * 5, 0.62, { mode: 'heli', sleepy: true });
-      });
-      hero(ctx, 640, 385 + Math.sin(CP.time * 1.2) * 6, 1.3, { mode: 'heli', sleepy: true });
-      for (let i = 0; i < 3; i++) {
-        const k = (CP.time * 0.35 + i / 3) % 1;
-        ctx.save(); ctx.globalAlpha = Math.sin(k * Math.PI); text(ctx, 'Z', 790 + k * 90 + Math.sin(k * 9) * 12, 290 - k * 170, 30 + k * 34, '#fff', '#5a5aa8'); ctx.restore();
+      for (const o of nap.list.slice().reverse()) {
+        const big = o.id === save.hero, y = o.y + Math.sin(CP.time * 1.1 + o.x) * 5;
+        if (!big) CP.art.cloud(ctx, o.x, o.y + 62, 1.7, {});
+        buddy(ctx, o.id, o.x, y, o.s, { mode: 'heli', sleepy: o.off > 0.3 });
       }
-      if (restT > 8) CP.art.icon(ctx, 'play', 1160, 620, 52);
+      ctx.fillStyle = `rgba(16,20,58,${0.42 * dark})`; ctx.fillRect(0, 0, W, H);
+      for (const o of nap.list) {
+        lantern(ctx, ...this.lampAt(o), 1 - o.off);
+        if (o.off >= 1) for (let i = 0; i < 2; i++) {
+          const k = (CP.time * 0.3 + i / 2 + o.x * 0.01) % 1, z = 0.5 + o.s * 0.5;
+          ctx.save(); ctx.globalAlpha = Math.sin(k * Math.PI) * 0.9; text(ctx, 'Z', o.x + 115 * o.s + k * 70, o.y - 70 * o.s - k * 110 * z, (24 + k * 26) * z, '#fff', '#5a5aa8'); ctx.restore();
+        }
+      }
+      if (nap.end > 4) CP.art.icon(ctx, 'play', 1160, 620, 48);
+      const o = nap.list.find(q => !q.off);
+      if (o && nap.idle > 6) { const [x, y] = this.lampAt(o); tapHand(ctx, x + 10, y + 14); }
     },
     down(x, y) {
-      if (restT > 8 && hit(x, y, 1160, 620, 85)) return click('map', { wake: true });
-      CP.audio.sfx('star'); CP.fx.burst(x, y, '#fff3b0', 8);
+      if (nap.end > 4 && hit(x, y, 1160, 620, 85)) return click('map', { wake: true });
+      const o = nap.list.slice().reverse().find(q => hit(x, y, q.x, q.y, 165 * q.s + 25) || hit(x, y, ...this.lampAt(q), 60));
+      if (o && !o.off) return this.sleep(o);
+      if (o) { CP.audio.note(0); return; } // 睡着了就不吵醒
+      if (!nap.end) CP.audio.sfx('star');
+      CP.fx.burst(x, y, '#fff3b0', nap.end ? 3 : 8);
     },
   };
 
@@ -1092,6 +1145,9 @@
       pageOf(MIDS, bookPage, 5).forEach((id, i) => {
         medal(ctx, id, SX(i), MY, 82, { locked: !save.medals[id] });
         count(ctx, save.medals[id] || 0, SX(i) + 84, MY + 82);
+        if (save.medals[id] && MISSIONS[id].toy) { // 这枚奖章带小玩具，点一下拿去乐园
+          disc(ctx, SX(i) - 78, MY + 88, 42, '#fffaf0'); ctx.save(); ctx.translate(SX(i) - 78, MY + 88); MISSIONS[id].toy.draw(ctx, still(0.45)); ctx.restore();
+        }
       });
       CP.art.icon(ctx, 'back', 75, 75, 48);
       CP.art.icon(ctx, 'album', 1210, 75, 48);
@@ -1101,6 +1157,8 @@
       if (hit(x, y, 1210, 75, 70)) return click('toys');
       const turn = flipHit(x, y, bookPage, pages(MIDS, 5), BFLIP);
       if (turn) { bookPage += turn; CP.audio.sfx('whoosh'); return; }
+      const gift = pageOf(MIDS, bookPage, 5).find((id, k) => MISSIONS[id].toy && save.medals[id] && hit(x, y, SX(k) - 78, MY + 88, 52));
+      if (gift) return click('toys', { add: gift });
       const j = pageOf(MIDS, bookPage, 5).find((id, k) => hit(x, y, SX(k), MY + 20, 112));
       if (j) {
         if (save.medals[j]) { CP.audio.sfx('star'); CP.fx.burst(x, y, MISSIONS[j].color); talk(MISSIONS[j].thanks); }
@@ -1170,16 +1228,19 @@
   };
 
   // ---------- 贴贴乐园：自由摆放，没有对错 ----------
-  const KINDS = [...HEROES, 'boss', ...IDS, 'bird', 'star', 'cloud', 'balloon'];
+  const TOYS = MIDS.filter(k => MISSIONS[k].toy); // 奖章里的小玩具，得到奖章就能玩
+  const still = s => ({ s, t: CP.time, q: 99, n: 0 });
+  const KINDS = [...HEROES, 'boss', ...IDS, ...TOYS, 'bird', 'star', 'cloud', 'balloon'];
   const PAGES = Array.from({ length: pages(KINDS, 10) }, (_, i) => pageOf(KINDS, i, 10)); // 托盘一页十个，最右边是翻页箭头
   const TRAY = 596, trayX = i => 62 + i * 115.5;
-  const isOpen = k => !ISLANDS[k] || !!save.stickers[k];
+  const isOpen = k => ISLANDS[k] ? !!save.stickers[k] : !MISSIONS[k] || !!save.medals[k];
   const toy = { list: [], lost: [], drag: null, from: null, brush: '', moved: false, idle: 0, page: 0 };
   // cy：角色脚底定位，抓取点取身体中央
   const midY = o => o.y - (ISLANDS[o.kind] || o.kind === 'boss' ? 75 : 0);
   function drawToy(ctx, o, s) {
     const act = o.act || actor(), k = act.trick ? Math.sin(act.t * Math.PI) : 0, t = CP.time * 2 + o.x;
-    if (HEROES.includes(o.kind)) {
+    if (MISSIONS[o.kind]) { ctx.save(); ctx.translate(o.x, o.y); MISSIONS[o.kind].toy.draw(ctx, { s: s * 1.15, t: CP.time + o.x, q: act.n ? act.q : 99, n: act.n }); ctx.restore(); }
+    else if (HEROES.includes(o.kind)) {
       const m = act.trick ? U.clamp(act.t * 1.6, 0, 1) : 1; // 点一下变身，再点变回来
       buddy(ctx, o.kind, o.x, o.y - k * 50, 0.7 * s, { morph: act.n % 2 ? m : act.n ? 1 - m : 0, happy: true });
     }
@@ -1197,16 +1258,20 @@
     return o;
   }
   scenes.toys = {
-    enter() {
+    enter({ add } = {}) {
       // 旧存档里的老朋友换成安安
       toy.list = save.toys.map(o => ({ ...o, kind: o.kind === 'tuantuan' ? HEROES[0] : o.kind, act: actor() })).filter(o => KINDS.includes(o.kind));
       toy.lost = save.toys.filter(o => o.kind !== 'tuantuan' && !KINDS.includes(o.kind)); // 现在不认识的先收着，不删
       if (!ISLANDS[save.ground]) save.ground = 'rain';
       Object.assign(toy, { drag: null, brush: '', idle: 0, page: 0 });
+      if (MISSIONS[add] && isOpen(add)) { // 刚拿到的玩具直接摆出来
+        toy.page = PAGES.findIndex(l => l.includes(add));
+        if (!toy.list.some(o => o.kind === add)) { addToy(add, 640, 400); CP.fx.burst(640, 400); keepToys(); }
+      }
       CP.audio.music('title'); talk(T.toys);
     },
     exit: keepToys,
-    update(dt) { toy.idle += dt; for (const o of toy.list) stepActor(o.act, dt); },
+    update(dt) { toy.idle += dt; for (const o of toy.list) { stepActor(o.act, dt); o.act.q = (o.act.q || 0) + dt; } },
     draw(ctx) {
       CP.art.ground(ctx, save.ground);
       for (const o of toy.list.slice().sort((m, n) => m.y - n.y)) if (o !== toy.drag) drawToy(ctx, o, 1);
@@ -1216,7 +1281,7 @@
       PAGES[toy.page].forEach((k, i) => {
         const x = trayX(i);
         if (toy.brush === k) disc(ctx, x, 658, 50, '#ffe9a8', true);
-        if (!isOpen(k)) CP.art.sticker(ctx, k, x, 658, 42, { locked: true });
+        if (!isOpen(k)) MISSIONS[k] ? medal(ctx, k, x, 645, 38, { locked: true }) : CP.art.sticker(ctx, k, x, 658, 42, { locked: true });
         else drawToy(ctx, { kind: k, x, y: ISLANDS[k] || k === 'boss' ? 700 : 660 }, HEROES.includes(k) ? 0.45 : 0.5);
       });
       if (toy.drag) drawToy(ctx, toy.drag, 1.12);
@@ -1235,7 +1300,7 @@
         const at = U.clamp(Math.round((x - 62) / 115.5), 0, 10), k = PAGES[toy.page][at];
         if (at === 10) { toy.page = (toy.page + 1) % PAGES.length; toy.brush = toy.fresh = ''; CP.audio.sfx('click'); return; }
         if (!k) return;
-        if (!isOpen(k)) { CP.audio.sfx('pop'); talk(T.locked); return; }
+        if (!isOpen(k)) { CP.audio.sfx('pop'); talk(MISSIONS[k] ? T.medalLocked : T.locked); return; }
         CP.audio.sfx('tap'); toy.brush = k; toy.fresh = k;
         return;
       }
@@ -1262,8 +1327,9 @@
       if (toy.moved && y > TRAY + 10) { toy.list.splice(toy.list.indexOf(o), 1); CP.audio.sfx('pop'); }
       else if (toy.moved) { o.y = Math.min(o.y, TRAY - 6); CP.audio.sfx('drop'); }
       else {
-        poke(o.act);
-        if (ISLANDS[o.kind]) talk(ISLANDS[o.kind].poke);
+        poke(o.act); o.act.q = 0;
+        if (MISSIONS[o.kind]) MISSIONS[o.kind].toy.play(o.act.n);
+        else if (ISLANDS[o.kind]) talk(ISLANDS[o.kind].poke);
         else if (o.kind === 'boss') talk(BOSS);
         else if (HEROES.includes(o.kind)) { CP.audio.sfx('transform'); talk(T.tickle, o.kind); }
         else CP.fx.burst(o.x, o.y);
