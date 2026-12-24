@@ -24,7 +24,7 @@
 
   // 存档
   const KEY = 'cloud-post-v1';
-  const save = CP.save = { name: '', stickers: {}, volume: { music: 0.6, sfx: 0.8, voice: 1 }, petal: '#ffb13b',
+  const save = CP.save = { name: '', stickers: {}, volume: { music: 0.6, sfx: 0.8, voice: 1 }, hero: 'anan', mates: [], paint: '', medals: {},
     stars: 0, skill: {}, streak: {}, trail: 0, hat: '', toys: [], ground: 'rain', rest: 3 };
   try {
     const d = JSON.parse(localStorage.getItem(KEY)) || {};
@@ -34,10 +34,12 @@
       const v = d.volume && d.volume[k];
       if (typeof v === 'number') save.volume[k] = U.clamp(v, 0, 1);
     }
-    if (/^#[0-9a-f]{6}$/i.test(d.petal)) save.petal = d.petal;
+    if (typeof d.hero === 'string') save.hero = d.hero; // 角色还没登记，scenes.js 里再核对
+    if (Array.isArray(d.mates)) save.mates = d.mates.filter(k => typeof k === 'string');
+    if (/^#[0-9a-f]{6}$/i.test(d.paint)) save.paint = d.paint;
     for (const k of ['stars', 'trail', 'rest']) if (Number.isFinite(d[k])) save[k] = d[k];
     for (const k of ['hat', 'ground']) if (typeof d[k] === 'string') save[k] = d[k];
-    for (const k of ['skill', 'streak']) if (d[k] && typeof d[k] === 'object') save[k] = d[k];
+    for (const k of ['skill', 'streak', 'medals']) if (d[k] && typeof d[k] === 'object') save[k] = d[k];
     if (Array.isArray(d.toys)) save.toys = d.toys.filter(o => o && Number.isFinite(o.x) && Number.isFinite(o.y)).slice(0, 24);
   } catch { /* 存档损坏就用默认值 */ }
   CP.persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* 无痕模式 */ } };

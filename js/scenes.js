@@ -1,4 +1,4 @@
-// 场景流程：标题 → 地图 → 飞行 → 降落变身 → 小游戏 → 庆祝；另有打扮、贴纸册、乐园、休息
+// 场景流程：标题 → 地图 → 飞行 → 降落变身 → 小游戏 → 庆祝；另有机库、任务、打扮、贴纸册、乐园、休息
 (() => {
   const CP = window.CP = window.CP || {};
   const { W, H, util: U, scenes, save } = CP;
@@ -10,8 +10,21 @@
     for (const text of list) book.push({ who, text });
     return { who, list, last: -1 };
   };
-  // 同一组里不连续说同一句
-  const talk = set => {
+  const HEROES = CP.heroIds, INFO = CP.hero.info;
+  // 每位主角各有一套说法，写在 js/heroes/<id>.js 的 lines 里；没写的用这里的通用句
+  const COMMON = {
+    hello: () => ['小队长，你来啦！我们出发吧！'], me: h => ['小队长好，我是' + h.name + '！'], join: () => ['好呀，一起去！'],
+    mate: () => ['一起飞，真开心！'], tickle: () => ['哈哈哈，好痒呀！'], go: () => ['准备好啦，用手指带我飞吧！'],
+    superGo: h => [(h.sup || '超级飞甲') + '，展开！'], morph: () => ['看我变身！'], praise: () => ['小队长，你真棒！'],
+  };
+  const each = key => {
+    const by = {};
+    for (const id of HEROES) by[id] = L(id, ...((INFO[id].lines || {})[key] || COMMON[key](INFO[id])));
+    return { by };
+  };
+  // 同一组里不连续说同一句；id 指定由谁来说，默认当前主角
+  const talk = (set, id) => {
+    if (set.by) set = set.by[id || save.hero];
     let i = Math.floor(Math.random() * set.list.length);
     if (i === set.last) i = (i + 1) % set.list.length;
     set.last = i;
@@ -21,49 +34,57 @@
   const voice = async (slot, set) => { if (!await CP.audio.rec.play(slot)) await talk(set); };
 
   const T = {
-    hello: L('tuantuan', '小队长，你来啦！我是团团，我们去送包裹吧！', '嘿，小队长！花瓣都转好啦，今天去哪儿呀？'),
-    pick: L('tuantuan', '下一个包裹，送给谁呢？', '还有小岛在等我们哦，点一点吧！', '嗯……这次飞去哪儿好呢？'),
-    tickle: L('tuantuan', '阿——嚏！咦，我的花瓣呢？', '哈哈哈，好痒呀！', '看我转圈圈，哎呀，头晕啦！', '嘿嘿，你找到我啦！'),
-    go: L('tuantuan', '包裹装好啦！用手指带我飞吧！', '坐稳咯，我们起飞啦！', '呼噜噜，花瓣转起来！出发！'),
-    storm: L('tuantuan', '咦，乌云在生闷气，我们靠近点，吹吹它！'),
-    stormOk: L('tuantuan', '呼——！哇，彩虹出来啦！'),
-    bird: L('tuantuan', '有只小鸟！停在它旁边，陪陪它吧。'),
-    birdOk: L('tuantuan', '小鸟跟我们一起飞啦！'),
-    balloon: L('tuantuan', '气球上挂着礼物，快去接住它！'),
-    balloonOk: L('tuantuan', '接到啦！里面全是亮晶晶的星星！'),
-    seed: L('tuantuan', '哇，是太阳种子！快接住它！'),
-    superGo: L('tuantuan', '太阳花，开！超级团团，准备好啦！'),
-    superOn: L('tuantuan', '呼——！飞得好快呀！冲过花环！', '抓稳咯，我们加速啦！'),
-    superOff: L('tuantuan', '嘿嘿，变回来啦！刚才真痛快！'),
-    land: L('tuantuan', '看到大花了吗？带我轻轻落下去。', '到啦到啦！把我放到大花上吧！'),
-    landed: L('tuantuan', '稳稳落地！点点我，我要变身啦！'),
-    morph: L('tuantuan', '花瓣转转，团团变变变！', '花瓣抖一抖，长出小短手！', '一、二、三，开花啦！'),
-    cheer: L('tuantuan', '小队长，你真棒！这张贴纸送给你！', '哇，我们做到啦！来，抱一个！', '有你帮忙，真是太好啦！'),
-    unlock: L('tuantuan', '星星罐装满啦！我的花瓣会画画咯！'),
+    hello: each('hello'),
+    // 机库里的亮相
+    me: each('me'),
+    join: each('join'),
+    mate: each('mate'),
+    tickle: each('tickle'),
+    go: each('go'),
+    storm: L('hero', '咦，乌云在生闷气，我们靠近点，吹吹它！'),
+    stormOk: L('hero', '呼——！哇，彩虹出来啦！'),
+    bird: L('hero', '有只小鸟！停在它旁边，陪陪它吧。'),
+    birdOk: L('hero', '小鸟跟我们一起飞啦！'),
+    balloon: L('hero', '气球上挂着礼物，快去接住它！'),
+    balloonOk: L('hero', '接到啦！里面全是亮晶晶的星星！'),
+    seed: L('hero', '哇，是能量核！快接住它！'),
+    superGo: each('superGo'),
+    superOn: L('hero', '呼——！飞得好快呀！冲过灯环！', '抓稳咯，我们加速啦！'),
+    superOff: L('hero', '嘿嘿，变回来啦！刚才真痛快！'),
+    land: L('hero', '看到停机坪了吗？带我轻轻落下去。', '到啦到啦！把我放到停机坪上吧！'),
+    landed: L('hero', '稳稳落地！点点我，我要变身啦！'),
+    morph: each('morph'),
+    cheer: L('hero', '小队长，你真棒！这张贴纸送给你！', '哇，我们做到啦！来，抱一个！', '有你帮忙，真是太好啦！'),
+    medal: L('hero', '小队长，你真棒！这枚奖章送给你！', '哇，我们做到啦！来，抱一个！', '有你帮忙，真是太好啦！'),
+    praise: each('praise'),
+    unlock: L('hero', '星星罐装满啦！我的桨叶会画画咯！'),
     all: L('boss', '嗬嗬嗬，五座小岛都有好天气啦！小队长，我给你敬个礼！'),
-    rest: L('tuantuan', '哈——啊，我的花瓣有点累了。我们喝口水，看看远远的地方吧。', '飞了好久呀，我想眯一会儿。你也去伸个大懒腰吧！'),
-    wake: L('tuantuan', '睡饱啦！小队长，我又有力气咯！'),
-    book: L('tuantuan', '这是我们的贴纸，点一点，听听是谁送的！'),
-    bookEmpty: L('tuantuan', '送完包裹，就能得到亮晶晶的贴纸哦！'),
-    locked: L('tuantuan', '这张还在小岛上等我们呢！'),
-    paint: L('tuantuan', '帮我打扮打扮吧！点我，我还会变身哦！'),
-    pretty: L('tuantuan', '哇，我好喜欢这个！', '嘿嘿，我是不是很神气？', '换上新的，我觉得能飞得更高！'),
-    hatLocked: L('tuantuan', '送完这座岛的包裹，就能戴这顶帽子啦！'),
-    trailLocked: L('tuantuan', '再接一些星星，就能用这个啦！'),
-    toys: L('tuantuan', '你来当导演！想让谁站在这里呀？'),
-    two: L('tuantuan', '两个人一起玩，更好玩！大人和宝贝轮流来！'),
-    one: L('tuantuan', '好呀，小队长自己来！'),
+    rest: L('hero', '哈——啊，我的桨叶有点累了。我们喝口水，看看远远的地方吧。', '飞了好久呀，我想眯一会儿。你也去伸个大懒腰吧！'),
+    wake: L('hero', '睡饱啦！小队长，我又有力气咯！'),
+    pick: L('hero', '下一个包裹，送给谁呢？', '还有小岛在等我们哦，点一点吧！', '嗯……这次飞去哪儿好呢？'),
+    hangar: L('hero', '欢迎来到机库！点一点，今天谁来当主角呀？', '想带上谁一起飞？点一点小加号吧！'),
+    book: L('hero', '这是我们的贴纸，点一点，听听是谁送的！'),
+    bookEmpty: L('hero', '送完包裹，就能得到亮晶晶的贴纸哦！'),
+    locked: L('hero', '这张还在小岛上等我们呢！'),
+    medalLocked: L('hero', '做完这个任务，奖章就是我们的啦！'),
+    paint: L('hero', '帮我打扮打扮吧！点我，我还会变身哦！'),
+    pretty: L('hero', '哇，我好喜欢这个！', '嘿嘿，我是不是很神气？', '换上新的，我觉得能飞得更高！'),
+    hatLocked: L('hero', '送完这座岛的包裹，就能戴这顶帽子啦！'),
+    trailLocked: L('hero', '再接一些星星，就能用这个啦！'),
+    toys: L('hero', '你来当导演！想让谁站在这里呀？'),
+    two: L('hero', '两个人一起玩，更好玩！大人和宝贝轮流来！'),
+    one: L('hero', '好呀，小队长自己来！'),
   };
 
   const ISLANDS = CP.islands = {
     rain: { name: '萝卜岛', x: 225, y: 285,
-      ask: L('rain', '我的萝卜渴得弯了腰，快帮帮它们吧！', '太阳太晒啦，萝卜们想喝水！', '团团，你带小雨云来了吗？太好啦！'),
+      ask: L('rain', '我的萝卜渴得弯了腰，快帮帮它们吧！', '太阳太晒啦，萝卜们想喝水！', '小队长，你带小雨云来了吗？太好啦！'),
       thanks: L('rain', '萝卜喝饱啦，胖得都抱不动咯！', '嘻嘻，晚上我们喝萝卜汤！', '谢谢小队长！我高兴得想蹦高高！'),
       poke: L('rain', '别挠啦，我的耳朵会打结！', '嘿嘿，看我蹦！'),
       visit: L('rain', '我也来玩啦！我给大家带了萝卜！') },
     hoist: { name: '雪糕山', x: 500, y: 480,
       ask: L('hoist', '小企鹅滑到山下面，爬不上来啦！', '宝宝们玩滑梯，滑得太远啦！', '快来快来，小家伙们等你去接呢！'),
-      thanks: L('hoist', '宝宝们都回家了，抱一抱！', '团团的吊篮真厉害，谢谢你们！', '太好了，一个都没少！'),
+      thanks: L('hoist', '宝宝们都回家了，抱一抱！', '小吊篮真厉害，谢谢你们！', '太好了，一个都没少！'),
       poke: L('hoist', '是我啦，我的肚子咕噜噜叫了！', '哎呀，我滑了一跤，哈哈！'),
       visit: L('hoist', '我摇摇摆摆，走了好远来看你们！') },
     stars: { name: '星星岛', x: 660, y: 225,
@@ -84,16 +105,39 @@
   };
   const IDS = Object.keys(ISLANDS);
   const BOSS = L('boss', '嗬嗬，我的帽子有没有戴歪呀？', '有信吗？有信吗？我来送信啦！');
-  const PETALS = ['#ffb13b', '#ff7f5c', '#ffe04f', '#6bb8ff', '#a9dd5b', '#ffffff'];
+  // 任务都在 js/missions/<id>.js 里登记；host 主持庆祝的岛民，ground 庆祝时的场景
+  const MISSIONS = CP.missions, MIDS = Object.keys(MISSIONS);
+  for (const id of MIDS) { const m = MISSIONS[id]; m.thanks = L(m.host, ...(m.thanks || ['谢谢小队长！'])); }
+  // 存档里的角色可能已经不在了
+  if (!HEROES.includes(save.hero)) save.hero = HEROES[0];
+  save.mates = save.mates.filter((k, i, all) => HEROES.includes(k) && k !== save.hero && all.indexOf(k) === i).slice(0, 3);
+  const jobsOf = id => MIDS.filter(k => MISSIONS[k].by === id); // 某位主角的专长任务
+  const TEAMS = MIDS.filter(k => MISSIONS[k].crew); // 合作任务，谁都能去
+  const jobs = () => [...jobsOf(save.hero), ...TEAMS];
+  const fewest = list => list.slice().sort((a, b) => (save.medals[a] || 0) - (save.medals[b] || 0))[0]; // 做得最少的先推荐
+  const mates = () => save.mates.filter(k => k !== save.hero).slice(0, 3);
+  const pageOf = (list, page, n) => list.slice(page * n, page * n + n);
+  const pages = (list, n) => Math.max(1, Math.ceil(list.length / n));
+  const BLADES = ['', '#ff7f5c', '#ffe04f', '#6bb8ff', '#a9dd5b', '#ffffff']; // 桨叶颜色，'' 为原色
+  const tint = () => save.paint || INFO[save.hero].color;
   const TRAIL_STEP = 30; // 每攒这么多星星，多一种拖尾
   const trailMax = () => Math.min(4, Math.floor(save.stars / TRAIL_STEP));
 
   const hit = (x, y, bx, by, r) => U.dist(x, y, bx, by) < r;
   const total = () => IDS.reduce((n, id) => n + (save.stickers[id] ? 1 : 0), 0);
   const level = id => Math.min(3, save.stickers[id] || 0);
-  const hero = (ctx, x, y, s, o) => CP.art.tuantuan(ctx, x, y, s, { petal: save.petal, hat: save.hat, ...o });
+  const hero = (ctx, x, y, s, o) => CP.hero.draw(ctx, save.hero, x, y, s, { paint: save.paint, hat: save.hat, ...o });
+  // 伙伴；帽子和桨叶颜色只属于主角
+  const buddy = (ctx, id, x, y, s, o) => id === save.hero ? hero(ctx, x, y, s, o) : CP.hero.draw(ctx, id, x, y, s, o);
+  // 从中心到落脚点的距离：起落架各不相同，变成机器人后都一样高
+  const legs = (id, m) => U.lerp(INFO[id].gear, 135, U.ease(m || 0));
+  const stand = (ctx, id, x, foot, s, o) => buddy(ctx, id, x, foot - legs(id, o.morph) * s, s, o);
+  // 配音按需加载；没网、加载失败都不影响流程
+  const loadVoice = id => { try { return Promise.resolve(CP.audio.loadVoice && CP.audio.loadVoice(id)).catch(() => {}); } catch { return Promise.resolve(); } };
   const tapHand = (ctx, x, y) => CP.art.hand(ctx, x, y, { press: CP.time % 1 < 0.5 });
   const click = (scene, params) => { CP.audio.sfx('click'); CP.go(scene, params); };
+  // 去做任务；任务还没准备好时只响一声
+  const start = id => { if (CP.minigames[id]) click('ready', { id }); else CP.audio.sfx('pop'); };
   const homeHit = (x, y) => hit(x, y, 1215, 62, 60);
 
   function text(ctx, s, x, y, size, color = '#fff', stroke = '#2f7d86') {
@@ -117,7 +161,7 @@
   function stepActor(a, dt) { if (a.trick && (a.t += dt / TRICK_T[a.trick]) >= 1) a.trick = ''; }
   const acted = (a, o) => a.trick ? { ...o, trick: a.trick, tt: a.t } : o;
 
-  // 桨叶拖尾：1 花瓣 2 泡泡 3 小星星 4 彩带
+  // 桨叶拖尾：1 亮片 2 泡泡 3 小星星 4 彩带
   const RAIN = ['#ff8f6b', '#ffcf4a', '#a9dd5b', '#6bb8ff'];
   function drawTrail(ctx, kind, pts) {
     if (!kind) return;
@@ -136,40 +180,103 @@
       if (kind === 3) CP.art.star(ctx, p.x, y, 7 + 10 * k, {});
       else {
         ctx.beginPath();
-        if (kind === 1) { ctx.fillStyle = save.petal; ctx.ellipse(p.x, y, 15 * k, 8 * k, p.n, 0, TAU); ctx.fill(); }
+        if (kind === 1) { // 会翻面的小菱形，一闪一闪
+          const r = 6 + 11 * k, w = r * (0.25 + 0.6 * Math.abs(Math.cos(p.n * 1.7 + CP.time * 5)));
+          ctx.moveTo(p.x, y - r); ctx.lineTo(p.x + w, y); ctx.lineTo(p.x, y + r); ctx.lineTo(p.x - w, y); ctx.closePath();
+          ctx.fillStyle = i % 8 ? save.paint || '#ffd84d' : '#ffffff'; ctx.fill(); ctx.strokeStyle = '#ffffffcc'; ctx.lineWidth = 2; ctx.stroke();
+        }
         else { ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.fillStyle = '#ffffff55'; ctx.arc(p.x, y, 5 + 11 * k, 0, TAU); ctx.fill(); ctx.stroke(); }
       }
     });
     ctx.restore();
   }
 
+  // ---------- 任务图案与奖章 ----------
+  const INK = '#22304d';
+  function shape(ctx, fill, w, path) {
+    ctx.beginPath(); path(); ctx.fillStyle = fill; ctx.fill();
+    if (w) { ctx.strokeStyle = INK; ctx.lineWidth = w; ctx.stroke(); }
+  }
+  const poly = (ctx, ...p) => () => { p.forEach((q, i) => ctx[i ? 'lineTo' : 'moveTo'](q[0], q[1])); ctx.closePath(); };
+  // 图案画在 100×100 的格子里，r 是半径
+  function emblem(ctx, id, x, y, r) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(r / 50, r / 50); ctx.lineJoin = ctx.lineCap = 'round';
+    if (MISSIONS[id].emblem) MISSIONS[id].emblem(ctx, { shape, poly });
+    else CP.art.star(ctx, 0, 0, 42, { glow: false, face: true });
+    ctx.restore();
+  }
+  function medal(ctx, id, x, y, r, o = {}) {
+    const lock = o.locked;
+    ctx.save(); ctx.translate(x, y); ctx.scale(r / 100, r / 100); ctx.lineJoin = 'round';
+    for (const k of [-1, 1]) { // 绶带
+      ctx.save(); ctx.scale(k, 1); ctx.rotate(-0.3);
+      shape(ctx, lock ? '#c3ccd8' : MISSIONS[id].color, lock ? 0 : 6, poly(ctx, [-24, 60], [28, 60], [28, 158], [2, 138], [-24, 158])); ctx.restore();
+    }
+    shape(ctx, lock ? '#d5dce8' : '#ffc63d', lock ? 0 : 6, () => { for (let i = 0; i <= 48; i++) { const q = 96 + Math.cos(i * TAU / 4) * 6, t = i * TAU / 48; ctx.lineTo(Math.cos(t) * q, Math.sin(t) * q); } ctx.closePath(); });
+    if (lock) shape(ctx, '#eef1f7', 0, () => ctx.arc(0, 0, 74, 0, TAU));
+    else {
+      shape(ctx, '#fff0a8', 0, () => ctx.arc(0, 0, 83, 0, TAU));
+      const g = ctx.createLinearGradient(0, -74, 0, 74); g.addColorStop(0, '#e4f6ff'); g.addColorStop(1, '#9bd3f2');
+      shape(ctx, g, 5, () => ctx.arc(0, 0, 73, 0, TAU));
+    }
+    if (lock) ctx.globalAlpha = 0.28;
+    emblem(ctx, id, 0, 0, 56);
+    if (!lock) { ctx.strokeStyle = '#ffffffcc'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, 0, 85, 3.5, 4.3); ctx.stroke(); }
+    ctx.restore();
+  }
+  // 任务入口的内容：谁来做 + 做什么；中心点 x,y，约 130×100
+  function missionFace(ctx, id, x, y, k) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+    const { crew, by } = MISSIONS[id];
+    if (crew) {
+      crew.slice(0, 4).forEach((h, i) => CP.hero.portrait(ctx, h, i % 2 ? 37 : -37, i > 1 ? 30 : -30, 24, { happy: true }));
+      emblem(ctx, id, 0, 0, 27);
+    } else { emblem(ctx, id, 19, 17, 37); if (by) CP.hero.portrait(ctx, by, -30, -26, 29, { happy: true }); }
+    ctx.restore();
+  }
+
   // ---------- 标题 ----------
-  let titleT = 0;
+  let titleT = 0, warmed = false;
+  // 当前主角先准备好，其余分批，不卡开场
+  function warmUp() {
+    if (warmed) return;
+    warmed = true;
+    CP.hero.warm(save.hero);
+    HEROES.filter(k => k !== save.hero).forEach((k, i) => setTimeout(() => CP.hero.warm(k), 500 + i * 450));
+    [save.hero, ...mates()].forEach(loadVoice);
+  }
+  const WING = [[215, 330, 0.62], [1085, 300, 0.62], [1010, 545, 0.52]];
   scenes.title = {
-    enter() { titleT = 0; CP.audio.music('title'); },
+    enter() { titleT = 0; warmUp(); CP.audio.music('title'); },
     update(dt) { titleT += dt; },
     draw(ctx) {
       CP.art.sky(ctx, 'title', CP.time * 40);
-      hero(ctx, 640 + Math.sin(CP.time * 0.8) * 40, 370 + Math.sin(CP.time * 2) * 14, 1.45, { mode: 'heli', happy: true, tilt: Math.sin(CP.time * 0.8) * 0.06 });
+      HEROES.filter(k => k !== save.hero).slice(-3).forEach((id, i) => { // 伙伴们一架架飞进来
+        const [x, y, s] = WING[i], k = 1 - U.ease((titleT - 0.9 - i * 0.35) / 1.1);
+        buddy(ctx, id, x + (i ? 1 : -1) * k * 480 + Math.sin(CP.time * 0.9 + i * 2) * 16, y + Math.sin(CP.time * 1.7 + i * 2) * 12, s, { mode: 'heli', happy: true });
+      });
+      hero(ctx, 640 + Math.sin(CP.time * 0.8) * 24, 375 + Math.sin(CP.time * 2) * 12, 1.35, { mode: 'heli', happy: true, tilt: Math.sin(CP.time * 0.8) * 0.05 });
       text(ctx, '云朵快递队', 640, 110, 104);
-      CP.art.icon(ctx, 'play', 640, 605, 76 + Math.sin(CP.time * 4) * 5);
-      if (titleT > 5) tapHand(ctx, 670, 630);
+      CP.art.icon(ctx, 'play', 640, 612, 76 + Math.sin(CP.time * 4) * 5);
+      if (titleT > 5) tapHand(ctx, 670, 637);
     },
     down() { click('map', { hello: true }); },
   };
 
   // ---------- 地图 ----------
   let two = false; // 两人轮流
-  const map = { idle: 0, gear: 0, said: 0, fun: 0, kind: 0, n: 0, puffs: [] };
+  const map = { idle: 0, gear: 0, said: 0, puffs: [], spots: [] };
+  const SPOTS = [[443, 235], [862, 235]]; // 任务气泡：主角专长、一起出动；同类有好几个时推荐做得最少的
+  const spotId = i => map.spots[i];
   const suggest = () => IDS.find(id => !save.stickers[id]) || IDS[Math.floor(CP.time / 5) % IDS.length];
   scenes.map = {
     enter(p) {
-      Object.assign(map, { idle: 0, gear: 0, said: 0, fun: 0, puffs: [] });
+      Object.assign(map, { idle: 0, gear: 0, said: 0, puffs: [], spots: [fewest(jobsOf(save.hero)), fewest(TEAMS)] });
       CP.audio.music('map');
       talk(p.hello ? T.hello : p.wake ? T.wake : T.pick);
     },
     update(dt) {
-      map.idle += dt; map.fun = Math.max(0, map.fun - dt);
+      map.idle += dt;
       for (const c of map.puffs) c.t += dt;
       map.puffs = map.puffs.filter(c => c.t < 1.6);
       if (map.idle > 14 && map.said < 2) { map.said++; map.idle = 5; talk(T.pick); }
@@ -187,17 +294,26 @@
         CP.art.island(ctx, id, i.x, y, 1, { done: !!save.stickers[id], level: level(id), pulse: id === tip });
         text(ctx, i.name, i.x, y + 112, 30);
       }
-      ctx.save(); ctx.translate(95, 600 + Math.sin(CP.time * 2) * 8);
-      if (map.fun) {
-        const k = 1 - map.fun / 1.1;
-        if (map.kind === 0) ctx.rotate(U.ease(k) * TAU);
-        else if (map.kind === 1) ctx.translate(0, -Math.sin(k * Math.PI) * 150);
-        else ctx.scale(1 + Math.sin(k * 25) * 0.12 * (1 - k), 1 - Math.sin(k * 25) * 0.12 * (1 - k));
-      }
-      hero(ctx, 0, 0, 0.62, { mode: 'heli', happy: true }); ctx.restore();
-      CP.art.icon(ctx, 'hat', 230, 645, 52);
-      CP.art.icon(ctx, 'two', 360, 645, 52);
-      if (two) { ctx.save(); ctx.strokeStyle = '#ffcf4a'; ctx.lineWidth = 10; ctx.beginPath(); ctx.arc(360, 645, 60, 0, TAU); ctx.stroke(); ctx.restore(); }
+      SPOTS.forEach(([x, y0], i) => {
+        const id = spotId(i);
+        if (!id) return;
+        const y = y0 + Math.sin(CP.time * 1.6 + i * 2) * 8;
+        ctx.save(); ctx.strokeStyle = MISSIONS[id].color;
+        shape(ctx, '#ffffffe8', 0, () => ctx.arc(x, y, 66, 0, TAU)); ctx.lineWidth = 7; ctx.stroke(); ctx.restore();
+        missionFace(ctx, id, x, y, 0.96);
+        text(ctx, MISSIONS[id].name, x, y + 88, 25, '#fff', MISSIONS[id].color);
+      });
+      // 机库小屋
+      ctx.save(); ctx.lineJoin = 'round';
+      shape(ctx, '#ff9f5c', 6, () => { ctx.moveTo(8, 696); ctx.lineTo(8, 570); ctx.quadraticCurveTo(12, 490, 95, 488); ctx.quadraticCurveTo(178, 490, 182, 570); ctx.lineTo(182, 696); ctx.closePath(); });
+      shape(ctx, '#fff3d2', 5, () => { ctx.moveTo(24, 696); ctx.lineTo(24, 576); ctx.quadraticCurveTo(28, 510, 95, 508); ctx.quadraticCurveTo(162, 510, 166, 576); ctx.lineTo(166, 696); ctx.closePath(); });
+      ctx.restore();
+      CP.hero.pad(ctx, 95, 670, 0.56, {});
+      stand(ctx, save.hero, 95, 672 - Math.abs(Math.sin(CP.time * 1.5)) * 5, 0.5, { morph: 0, happy: true });
+      mates().forEach((id, i, all) => CP.hero.portrait(ctx, id, 95 + (i - (all.length - 1) / 2) * 50, 486, 24, { happy: true }));
+      CP.art.icon(ctx, 'hat', 245, 645, 52);
+      CP.art.icon(ctx, 'two', 370, 645, 52);
+      if (two) { ctx.save(); ctx.strokeStyle = '#ffcf4a'; ctx.lineWidth = 10; ctx.beginPath(); ctx.arc(370, 645, 60, 0, TAU); ctx.stroke(); ctx.restore(); }
       CP.art.icon(ctx, 'album', 1065, 645, 52);
       CP.art.icon(ctx, 'book', 1195, 645, 52);
       CP.art.icon(ctx, 'gear', 1215, 62, 38);
@@ -212,12 +328,11 @@
       if (hit(x, y, 1215, 62, 55)) { map.gear = 0.01; return; }
       if (hit(x, y, 1195, 645, 64)) return click('book');
       if (hit(x, y, 1065, 645, 64)) return click('toys');
-      if (hit(x, y, 230, 645, 62)) return click('paint');
-      if (hit(x, y, 360, 645, 62)) { two = !two; CP.audio.sfx('good'); talk(two ? T.two : T.one); return; }
-      if (hit(x, y, 95, 600, 90)) {
-        if (!map.fun) { map.fun = 1.1; map.kind = map.n++ % 3; CP.audio.sfx('pop'); CP.fx.burst(95, 540, save.petal, 16); talk(T.tickle); }
-        return;
-      }
+      if (hit(x, y, 245, 645, 62)) return click('paint');
+      if (hit(x, y, 370, 645, 62)) { two = !two; CP.audio.sfx('good'); talk(two ? T.two : T.one); return; }
+      if (x < 184 && y > 462) return click('hangar');
+      const m = SPOTS.findIndex(([a, b], i) => spotId(i) && hit(x, y, a, b, 78));
+      if (m >= 0) { CP.fx.burst(x, y, MISSIONS[spotId(m)].color); return start(spotId(m)); }
       const id = IDS.find(k => hit(x, y, ISLANDS[k].x, ISLANDS[k].y, 125));
       if (id) { CP.audio.sfx('pop'); CP.fx.burst(x, y); CP.go('fly', { id }); return; }
       CP.audio.sfx('pop');
@@ -226,8 +341,155 @@
     up() { map.gear = 0; },
   };
 
+  // ---------- 机库：选主角、带伙伴、接任务 ----------
+  const BAY = i => 175 + i * 310, BAY_Y = 392, LINK_Y = 522;
+  const hg = { idle: 0, show: 9, m: {}, hop: {}, pick: 0, page: 0, jobs: 0 };
+  const row = () => pageOf(HEROES, hg.page, 4); // 一页站四位
+  // 翻页箭头：上下页共用返回图标的样子，朝右的镜像
+  const FLIP = [[46, 250, 1], [1234, 250, -1]];
+  function flips(ctx, page, n, at = FLIP) {
+    at.forEach(([x, y, d], i) => {
+      if (i ? page >= n - 1 : page <= 0) return;
+      ctx.save(); ctx.translate(x + Math.sin(CP.time * 4) * 4 * -d, y); ctx.scale(d, 1); CP.art.icon(ctx, 'back', 0, 0, 38); ctx.restore();
+    });
+  }
+  const flipHit = (x, y, page, n, at = FLIP) => {
+    const i = at.findIndex(([a, b], k) => (k ? page < n - 1 : page > 0) && hit(x, y, a, b, 56));
+    return i < 0 ? 0 : i ? 1 : -1;
+  };
+  function drawHangar(ctx) {
+    ctx.save(); ctx.lineJoin = ctx.lineCap = 'round';
+    const g = ctx.createLinearGradient(0, 0, 0, 380); g.addColorStop(0, '#ffe3ae'); g.addColorStop(1, '#fff6e0');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, 380);
+    ctx.strokeStyle = '#f3d093'; ctx.lineWidth = 3; // 墙板
+    for (let x = 40; x < W; x += 80) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 350); ctx.stroke(); }
+    // 敞开的大门，外面是天空
+    const door = () => { ctx.moveTo(170, 352); ctx.lineTo(170, 190); ctx.quadraticCurveTo(190, 48, 640, 42); ctx.quadraticCurveTo(1090, 48, 1110, 190); ctx.lineTo(1110, 352); ctx.closePath(); };
+    ctx.save(); ctx.beginPath(); door(); ctx.clip();
+    const k = ctx.createLinearGradient(0, 40, 0, 350); k.addColorStop(0, '#7fd0f5'); k.addColorStop(1, '#e2f7ff'); ctx.fillStyle = k; ctx.fillRect(170, 40, 940, 320);
+    for (let i = 0; i < 4; i++) CP.art.cloud(ctx, 120 + (i * 290 + CP.time * 9) % 1080, 110 + i % 2 * 70, 0.7 - i % 2 * 0.15, {});
+    shape(ctx, '#a9dd8b', 0, () => { ctx.moveTo(160, 360); ctx.quadraticCurveTo(420, 280, 700, 322); ctx.quadraticCurveTo(920, 280, 1120, 330); ctx.lineTo(1120, 360); });
+    ctx.restore();
+    ctx.beginPath(); door(); ctx.strokeStyle = '#e07f3c'; ctx.lineWidth = 24; ctx.stroke(); ctx.strokeStyle = '#ffb469'; ctx.lineWidth = 12; ctx.stroke();
+    // 地面与引导线
+    const f = ctx.createLinearGradient(0, 345, 0, H); f.addColorStop(0, '#dbe6ee'); f.addColorStop(1, '#b4c6d6'); ctx.fillStyle = f; ctx.fillRect(0, 345, W, H - 345);
+    ctx.fillStyle = '#93a9bc'; ctx.fillRect(0, 343, W, 6);
+    ctx.strokeStyle = '#ffd35c'; ctx.lineWidth = 9; ctx.setLineDash([42, 30]); ctx.beginPath(); ctx.moveTo(0, 592); ctx.lineTo(W, 592); ctx.stroke(); ctx.setLineDash([]);
+    // 彩旗
+    ctx.strokeStyle = '#c98a4a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, 8); ctx.quadraticCurveTo(640, 74, W, 8); ctx.stroke();
+    for (let i = 0; i < 17; i++) { const t = (i + 0.5) / 17, y = 8 + 66 * 2 * t * (1 - t); shape(ctx, ['#ff7f5c', '#ffcf45', '#4faa86', '#6bb8ff'][i % 4], 0, poly(ctx, [t * W - 17, y], [t * W + 17, y], [t * W, y + 32])); }
+    ctx.restore();
+  }
+  // “我 + 你”开关：左边是主角，右边是伙伴，加号变成对勾
+  function linkSwitch(ctx, id, x, y, on) {
+    ctx.save(); ctx.translate(x, y); ctx.lineCap = ctx.lineJoin = 'round';
+    const pulse = on ? 1 : 1 + Math.sin(CP.time * 3 + x) * 0.02; ctx.scale(pulse, pulse);
+    const pill = () => ctx.roundRect ? ctx.roundRect(-104, -52, 208, 104, 52) : ctx.rect(-104, -52, 208, 104);
+    ctx.beginPath(); pill(); ctx.fillStyle = on ? '#fff0b3' : '#ffffffd9'; ctx.fill(); ctx.strokeStyle = on ? '#35b57c' : '#8ea3b5'; ctx.lineWidth = 8; ctx.stroke();
+    CP.hero.portrait(ctx, save.hero, -60, 0, 33, { happy: on });
+    ctx.save(); if (!on) ctx.globalAlpha = 0.6; CP.hero.portrait(ctx, id, 60, 0, 33, { happy: on }); ctx.restore();
+    shape(ctx, on ? '#35b57c' : '#5aa9ee', 0, () => ctx.arc(0, 0, 25, 0, TAU));
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 8; ctx.beginPath();
+    if (on) { ctx.moveTo(-11, 1); ctx.lineTo(-3, 10); ctx.lineTo(12, -9); } else { ctx.moveTo(-12, 0); ctx.lineTo(12, 0); ctx.moveTo(0, -12); ctx.lineTo(0, 12); }
+    ctx.stroke(); ctx.restore();
+  }
+  // 任务按钮：两个以内用大按钮，更多就一页三个，右边箭头换一批
+  function jobRow() {
+    const all = jobs(), n = pages(all, 3);
+    if (all.length < 3) return all.map((id, i) => ({ id, x: 640 + (i - (all.length - 1) / 2) * 340, y: 650, k: 1 }));
+    return pageOf(all, hg.jobs % n, 3).map((id, i) => ({ id, x: 330 + i * 290, y: 650, k: 0.86 }));
+  }
+  // 主角切换：立即存档，主角不会同时是伙伴
+  function choose(id) {
+    const old = save.hero;
+    if (id !== old) {
+      save.mates = save.mates.filter(k => k !== id);
+      save.hero = id; CP.persist(); CP.hero.warm(id);
+    }
+    hg.show = 0; hg.say = false; hg.jobs = 0;
+    CP.audio.sfx('transform');
+    const n = ++hg.pick, go = () => { if (hg.pick === n && !hg.say && CP.sceneName === 'hangar') { hg.say = true; talk(T.me, id); } };
+    CP.audio.stopSay();
+    Promise.resolve(loadVoice(id)).then(go, go); // 配音到了就开口，最多等一小会儿
+    setTimeout(go, 900);
+  }
+  scenes.hangar = {
+    enter() {
+      Object.assign(hg, { idle: 0, show: 9, hop: {}, pick: hg.pick + 1, page: Math.floor(HEROES.indexOf(save.hero) / 4), jobs: 0 });
+      for (const id of HEROES) { hg.m[id] = id === save.hero ? 1 : 0; CP.hero.warm(id); }
+      CP.audio.music('title'); talk(T.hangar);
+    },
+    update(dt) {
+      hg.idle += dt; hg.show += dt;
+      for (const id of HEROES) {
+        hg.m[id] = U.clamp(hg.m[id] + (id === save.hero ? dt : -dt) / 1.1, 0, 1);
+        hg.hop[id] = Math.max(0, (hg.hop[id] || 0) - dt);
+      }
+    },
+    draw(ctx) {
+      drawHangar(ctx);
+      const t = hg.show, sup = t < 4.4 ? U.clamp((t - 1.15) / 1.2, 0, 1) * (1 - U.clamp((t - 3.7) / 0.6, 0, 1)) : 0;
+      const list = row();
+      list.forEach((id, i) => {
+        const x = BAY(i), on = id === save.hero;
+        if (on) { // 聚光灯
+          ctx.save(); const g = ctx.createLinearGradient(0, 60, 0, BAY_Y); g.addColorStop(0, '#fff7c000'); g.addColorStop(1, '#fff3a0c0'); ctx.fillStyle = g;
+          ctx.beginPath(); ctx.moveTo(x - 50, 60); ctx.lineTo(x + 50, 60); ctx.lineTo(x + 146, BAY_Y); ctx.lineTo(x - 146, BAY_Y); ctx.fill(); ctx.restore();
+        }
+        CP.hero.pad(ctx, x, BAY_Y, 1.02, { wind: save.mates.includes(id) ? 0.4 : 0 });
+        text(ctx, INFO[id].name, x, BAY_Y + 48, 34, on ? '#ffe27a' : '#fff', on ? '#b0561c' : '#2f5f86');
+        if (on) { ctx.save(); ctx.translate(x, LINK_Y); ctx.rotate(Math.sin(CP.time * 2) * 0.08); CP.art.star(ctx, 0, 2, 46 + Math.sin(CP.time * 4) * 2, { glow: true, face: true }); ctx.restore(); }
+        // 头顶一侧的小图案：他最会做什么
+        const by = jobsOf(id)[0], ex = x + 112, ey = 128 + Math.sin(CP.time * 2 + i) * 4;
+        if (by) {
+        ctx.save(); ctx.strokeStyle = on ? '#ffb52e' : MISSIONS[by].color; shape(ctx, '#fffaf0', 0, () => ctx.arc(ex, ey, 34, 0, TAU)); ctx.lineWidth = 6; ctx.stroke(); ctx.restore();
+        emblem(ctx, by, ex, ey, 25);
+        }
+        if (!on) linkSwitch(ctx, id, x, LINK_Y, save.mates.includes(id));
+      });
+      // 主角最后画，展开飞甲时在最前面
+      list.map((id, i) => [id, i]).sort((p, q) => (p[0] === save.hero) - (q[0] === save.hero)).forEach(([id, i]) => {
+        const x = BAY(i), on = id === save.hero, mate = save.mates.includes(id), m = hg.m[id];
+        const up = Math.sin(Math.min(1, hg.hop[id] / 0.6) * Math.PI) * 45 + (mate ? 16 + Math.sin(CP.time * 3 + i) * 5 : 0) * (1 - m) + (on ? U.ease(sup) * 34 : 0);
+        stand(ctx, id, x, BAY_Y + 5 - up, U.lerp(0.9, 1.02, m), { morph: m, sup: on && m === 1 ? sup : 0, power: 0.7, happy: on || mate, paint: save.paint && on ? save.paint : '' });
+      });
+      jobRow().forEach(({ id, x, y, k: size }, i) => {
+        const k = size * (1 + Math.sin(CP.time * 3 + i * 2) * 0.015 + (i ? 0 : Math.sin(U.clamp(hg.show / 0.7, 0, 1) * Math.PI) * 0.16)); // 换主角时弹一下
+        ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+        ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(-150, -58, 300, 116, 58); else ctx.rect(-150, -58, 300, 116);
+        ctx.fillStyle = '#fffaf0'; ctx.fill(); ctx.strokeStyle = MISSIONS[id].color; ctx.lineWidth = 9; ctx.stroke();
+        missionFace(ctx, id, -80, 0, 0.86); text(ctx, MISSIONS[id].name, 52, 2, 36, '#fff', MISSIONS[id].color); ctx.restore();
+      });
+      CP.art.icon(ctx, 'back', 85, 648, 54);
+      flips(ctx, hg.page, pages(HEROES, 4));
+      if (jobs().length > 3) { ctx.save(); ctx.translate(1195, 648); ctx.scale(-1, 1); CP.art.icon(ctx, 'back', 0, 0, 42); ctx.restore(); }
+      if (hg.idle > 5) tapHand(ctx, BAY((list.indexOf(save.hero) + 1) % list.length) + 30, 330);
+    },
+    down(x, y) {
+      hg.idle = 0;
+      if (hit(x, y, 85, 648, 74)) return click('map');
+      if (jobs().length > 3 && hit(x, y, 1195, 648, 62)) { hg.jobs++; CP.audio.sfx('click'); return; }
+      const j = jobRow().find(q => Math.abs(x - q.x) < 155 * q.k && Math.abs(y - q.y) < 62);
+      if (j) return start(j.id);
+      const turn = flipHit(x, y, hg.page, pages(HEROES, 4));
+      if (turn) { hg.page += turn; CP.audio.sfx('whoosh'); return; }
+      const i = U.clamp(Math.round((x - 175) / 310), 0, 3), id = row()[i];
+      if (!id) { CP.audio.sfx('pop'); CP.fx.burst(x, y); return; }
+      if (id !== save.hero && Math.abs(x - BAY(i)) < 116 && Math.abs(y - LINK_Y) < 60) {
+        const on = !save.mates.includes(id);
+        save.mates = on ? [...save.mates.slice(-2), id] : save.mates.filter(k => k !== id);
+        CP.persist(); hg.pick++; hg.hop[id] = on ? 0.6 : 0;
+        CP.audio.sfx(on ? 'good' : 'drop'); if (on) { loadVoice(id); CP.fx.burst(BAY(i), LINK_Y - 30, INFO[id].color, 18); talk(T.join, id); }
+        return;
+      }
+      if (y > 90 && y < 462) { CP.fx.burst(BAY(i), 260, INFO[id].color, 24); return choose(id); }
+      CP.audio.sfx('pop'); CP.fx.burst(x, y);
+    },
+  };
+
   // ---------- 飞行 ----------
   const FLY = 23; // 秒
+  const TOP = () => INFO[save.hero].speed; // 超级形态的速度
   let f, haul = 0, lastSkip = '';
   const SHAPES = [
     i => [i * 120, 0], i => [i * 120, Math.sin(i * 1.3) * 90],
@@ -239,8 +501,8 @@
       const skip = U.pick(['storm', 'bird', 'balloon'].filter(k => k !== lastSkip));
       lastSkip = skip;
       f = { id, t: 0, x: -150, y: 360, tx: 330, ty: 360, vy: 0, items: [], spawn: 1.2, wave: Math.floor(Math.random() * 4), stars: 0, bump: 0, joy: 0,
-        touched: false, leaving: false, ev: null, plan: U.shuffle(['storm', 'bird', 'balloon'].filter(k => k !== skip)), pal: 0, gift: 0, bow: 0, trail: [], n: 0,
-        seed: null, seeds: 0, sup: null, k: 0, scroll: 0, combo: 0, roll: 0, press: null };
+        touched: false, leaving: false, ev: null, plan: U.shuffle(['storm', 'bird', 'balloon'].filter(k => k !== skip)), pal: 0, gift: 0, bow: 0, trail: [], n: 0, said: false, mates: mates().map((id, i) => ({ id, x: -260 - i * 120, y: 360, joy: 0 })),
+        seed: null, seeds: 0, sup: null, m: 0, k: 0, lean: 0, scroll: 0, pops: [], calm: 0, combo: 0, roll: 0, press: null };
       CP.audio.music(id === 'stars' ? 'night' : 'fly');
       voice('start', T.go);
     },
@@ -255,16 +517,19 @@
       const k = 1 - Math.exp(-dt * (ending ? 1.6 : 5)), oy = f.y;
       f.x = U.lerp(f.x, f.tx, k); f.y = U.lerp(f.y, f.ty, k);
       f.vy = U.lerp(f.vy, (f.y - oy) / Math.max(dt, 0.001), 0.2);
+      f.lean = U.lerp(f.lean, f.sup && f.sup.step === 'on' ? 0.42 : 0, 1 - Math.exp(-dt * 5));
+      this.follow(dt);
       for (const p of f.trail) p.x -= 300 * speed * dt;
       f.trail.push({ x: f.x - 90, y: f.y, n: f.n += 0.3 });
       if (f.trail.length > 60) f.trail.shift();
 
       // 偶遇：第 6.5、13.5 秒
-      if (!f.ev && !f.seed && !f.sup && f.plan.length && f.t > (f.plan.length === 2 ? 6.5 : 13.5)) {
+      if (!f.ev && !f.seed && !f.sup && f.plan.length && f.t > (f.plan.length === 2 ? 6.5 : 13.5) && (f.plan.length === 2 || !f.mates.length || (f.said && f.calm > 3.5))) {
         const kind = f.plan.shift();
         f.ev = { kind, t: 0, x: W + 200, y: U.rand(230, 420), p: 0, ok: 0 };
         talk(T[kind]);
       }
+      f.calm += dt;
       if (f.ev) this.meet(f.ev, dt);
 
       f.spawn -= dt;
@@ -283,10 +548,18 @@
           }
           continue;
         }
+        if (o.kind === 'star') { // 伙伴把近处的星星接住
+          const w = f.mates.find(q => U.dist(q.x, q.y, o.x, o.y) < (o.by === q.id ? 700 : 170));
+          if (w) {
+            o.by = w.id; const q = 1 - Math.exp(-dt * 8); o.x = U.lerp(o.x, w.x, q); o.y = U.lerp(o.y, w.y, q);
+            if (U.dist(o.x, o.y, w.x, w.y) < 62) { o.dead = true; w.joy = 0.7; this.gain(o.x, o.y, 1); continue; }
+          }
+        }
         const sup = f.sup && f.sup.step === 'on', d = U.dist(o.x, o.y, f.x, f.y);
         if (sup && o.kind === 'star' && d < 360) { const q = 1 - Math.exp(-dt * 9); o.x = U.lerp(o.x, f.x, q); o.y = U.lerp(o.y, f.y, q); } // 吸星星
         if (sup && o.kind === 'cloud' && d < 170) { // 撞开云朵，变成星星
-          o.dead = true; CP.audio.sfx('pop'); CP.fx.burst(o.x, o.y, '#ffffff', 18); this.gain(o.x, o.y, 1);
+          o.dead = true; CP.audio.sfx('pop'); CP.fx.burst(o.x, o.y, '#ffffff', 18); this.gain(o.x, o.y, INFO[save.hero].bump);
+          if (INFO[save.hero].bump > 1) f.pops.push({ x: o.x, y: o.y, t: 0 }); // 大力一撞，蹦出好几颗星星
           continue;
         }
         if (o.kind === 'star' && U.dist(o.x, o.y, f.x, f.y) < 125) { o.dead = true; this.gain(o.x, o.y, 1); }
@@ -299,7 +572,23 @@
       f.items = f.items.filter(o => !o.dead && o.x > -250);
       if (f.x > W + 130 && !f.leaving) { f.leaving = true; haul = f.stars; CP.go('arrive', { id: f.id, pal: f.pal }); }
     },
-    // 太阳种子与超级形态；返回世界的速度倍数
+    // 伙伴编队：跟在后上、后下和正后方；主角贴着左边时，挪到上下两侧
+    follow(dt) {
+      const q = 1 - Math.exp(-dt * 3.4);
+      const near = U.clamp((330 - f.x) / 200, 0, 1) * (f.t > 1 ? 1 : 0), low = f.y > 360 ? -1 : 1;
+      f.mates.forEach((w, i) => {
+        const [dx, dy] = [[-190, -105], [-195, 95], [-335, -8]][i];
+        let x = f.x + U.lerp(dx, [-20, 40, 215][i], near), y = f.y + U.lerp(dy, [200, 315, 190][i] * low, near);
+        if (!near && y < 95) y = 95;
+        w.x = U.lerp(w.x, f.t > 1 && f.t < FLY ? Math.max(80, x) : x, q); w.y = U.lerp(w.y, U.clamp(y, 95, 640), q);
+        w.joy = Math.max(0, w.joy - dt);
+      });
+      for (const o of f.pops) o.t += dt;
+      f.pops = f.pops.filter(o => o.t < 0.8);
+      // 第一场偶遇过后，伙伴说一句
+      if (!f.said && f.mates.length && f.plan.length < 2 && !f.ev && !f.sup && (f.calm > 1.8 || (f.calm > 0.4 && !CP.speaking))) { f.said = true; f.calm = 0; talk(T.mate, U.pick(f.mates).id); }
+    },
+    // 能量核与超级形态；返回世界的速度倍数
     boost(dt) {
       if (!f.sup) {
         if (!f.seed && !f.ev && f.seeds < 2 && f.t > (f.seeds ? 11 : 3.4) && f.t < 14) {
@@ -319,15 +608,15 @@
       const u = f.sup;
       u.t += dt;
       if (u.step === 'morph') {
-        f.k = U.clamp((u.t - 0.25) / 2.35, 0, 1);
+        f.m = U.clamp((u.t - 0.2) / 1.15, 0, 1); f.k = U.clamp((u.t - 1.35) / 1.4, 0, 1);
         f.tx = 470; f.ty = 370;
         // 每扣上一块装甲，响一声、亮一下
-        const marks = [0.14, 0.38, 0.6, 0.74, 0.92];
+        const marks = [0.12, 0.34, 0.5, 0.68, 0.86];
         if (u.mark < marks.length && f.k > marks[u.mark]) {
           CP.audio.sfx(['pop', 'pop', 'click', 'star', 'good'][u.mark++]);
-          CP.fx.burst(f.x, f.y, U.pick(['#ffd84d', '#a9dd5b', '#ffffff']), 12);
+          CP.fx.burst(f.x, f.y, U.pick(['#ffd84d', '#6ff2ff', '#ffffff']), 12);
         }
-        if (u.t > 2.9) { u.step = 'on'; u.t = 0; CP.audio.sfx('whoosh'); talk(T.superOn); }
+        if (u.t > 3) { u.step = 'on'; u.t = 0; CP.audio.sfx('whoosh'); talk(T.superOn); }
         return 0.2;
       }
       if (u.step === 'on') {
@@ -339,12 +628,12 @@
           for (let i = 0; i < 3; i++) f.items.push({ kind: 'star', x: W + 330 + i * 95, y: U.clamp(y + U.rand(-120, 120), 130, 600) });
           if (u.n % 2) f.items.push({ kind: 'cloud', x: W + 470, y: 360 + Math.sin((u.n + 0.5) * 1.25) * 170 });
         }
-        if (u.t > 9) { u.step = 'off'; u.t = 0; CP.audio.sfx('grow'); CP.fx.burst(f.x, f.y, save.petal, 34); talk(T.superOff); }
-        return U.lerp(1, 2.6, U.ease(u.t / 0.6));
+        if (u.t > 9) { u.step = 'off'; u.t = 0; CP.audio.sfx('grow'); CP.fx.burst(f.x, f.y, tint(), 34); talk(T.superOff); }
+        return U.lerp(1, TOP(), U.ease(u.t / 0.6));
       }
-      f.k = 1 - U.clamp(u.t / 1.1, 0, 1);
-      if (u.t > 1.1) { f.sup = null; f.k = 0; f.spawn = 0.6; }
-      return U.lerp(2.6, 1, U.ease(u.t / 1.1));
+      f.k = 1 - U.clamp(u.t / 0.6, 0, 1); f.m = 1 - U.clamp((u.t - 0.55) / 0.9, 0, 1);
+      if (u.t > 1.5) { f.sup = null; f.m = f.k = 0; f.spawn = 0.6; }
+      return U.lerp(TOP(), 1, U.ease(u.t / 1.5));
     },
     gain(x, y, n) {
       f.stars += n; f.joy = 0.6; CP.audio.sfx('star'); CP.fx.burst(x, y, '#ffd84d', 9 + n * 2);
@@ -372,14 +661,15 @@
           else { f.gift = 1; this.gain(e.x, e.y, 5); }
         }
       } else e.x -= 320 * dt;
-      if (e.ok > 1.6 || e.x < -250) { f.ev = null; f.spawn = 0.3; }
+      if (e.ok > 1.6 || e.x < -250) { f.ev = null; f.calm = 0; f.spawn = 0.3; }
     },
     draw(ctx) {
-      const SA = CP.superArt, morphing = f.sup && f.sup.step === 'morph', fast = f.sup && f.sup.step === 'on';
+      const morphing = f.sup && f.sup.step === 'morph', fast = f.sup && f.sup.step === 'on';
       CP.art.sky(ctx, f.id, f.scroll * 190);
-      // 变身特写：镜头推近，光束从团团身后散开
+      // 变身特写：镜头推近，光束从主角身后散开
       const zoom = morphing ? U.ease(f.sup.t / 0.5) * (1 - U.ease((f.sup.t - 2.4) / 0.5)) : 0;
       ctx.save();
+      this.gang(ctx, 1 - zoom);
       if (zoom) {
         const z = 1 + zoom * 0.5;
         ctx.translate(U.lerp(f.x, 640, zoom), U.lerp(f.y, 370, zoom)); ctx.scale(z, z); ctx.translate(-f.x, -f.y);
@@ -399,11 +689,12 @@
       }
       if (f.bow) CP.art.rainbow(ctx, 640, 520, 1.5, Math.min(1, f.bow, (6 - f.bow) * 1.5) * 0.8);
       for (const o of f.items) {
-        if (o.kind === 'hoop') SA.hoop(ctx, o.x, o.y, 1.15, false, o.lit);
+        if (o.kind === 'hoop') CP.hero.hoop(ctx, o.x, o.y, 1.15, false, o.lit);
         else if (o.kind === 'star') CP.art.star(ctx, o.x, o.y + Math.sin(CP.time * 4 + o.x / 90) * 5, 36, { glow: true, face: true });
         else CP.art.cloud(ctx, o.x, o.y, 1.15 + (o.hit ? Math.sin(o.hit * 18) * 0.12 * Math.max(0, 1 - o.hit) : 0), { face: true });
       }
       drawTrail(ctx, Math.min(save.trail, trailMax()), f.trail);
+      if (f.k > 0.5) this.flair(ctx, (f.k - 0.5) * 2);
       const e = f.ev;
       if (e) {
         const bob = Math.sin(CP.time * 3) * 10;
@@ -426,30 +717,30 @@
         if (!e.ok && e.t > 3 && e.t < 6.5 && !e.p) CP.art.hand(ctx, U.lerp(f.x, e.x, (CP.time * 0.7) % 1), U.lerp(f.y, e.y, (CP.time * 0.7) % 1), { press: true });
       }
       if (f.pal) {
-        f.px = U.lerp(f.px, f.x - 175, 0.07); f.py = U.lerp(f.py, f.y - 45, 0.07);
+        const over = f.mates.length > 0; // 有伙伴时，小鸟飞到前面带路
+        f.px = U.lerp(f.px, f.x + (over ? 165 : -175), 0.07); f.py = U.lerp(f.py, f.y - (over ? 120 : 45), 0.07);
         CP.art.bird(ctx, f.px, f.py + Math.sin(CP.time * 5) * 8, 0.8, { flap: CP.time * 3, happy: true });
       }
-      CP.art.parcel(ctx, f.x + (f.gift ? -28 : 4), f.y + 118, 0.5, f.id);
-      if (f.gift) CP.art.parcel(ctx, f.x + 38, f.y + 122, 0.42, 'stars');
+      const tuck = U.ease(f.m) * 34, ph = 1 - f.m * 0.25; // 变身后包裹换到身侧，不挡住身体
+      CP.art.parcel(ctx, f.x + (f.gift ? -28 : 4) + tuck * 2.6, f.y + 118 - tuck, 0.5 * ph, f.id);
+      if (f.gift) CP.art.parcel(ctx, f.x + 38 + tuck * 2.6, f.y + 122 - tuck * 0.6, 0.42 * ph, 'stars');
       if (f.seed) {
-        SA.sunSeed(ctx, f.seed.x, f.seed.y + Math.sin(CP.time * 3) * 12, 1.05);
+        CP.hero.energy(ctx, f.seed.x, f.seed.y + Math.sin(CP.time * 3) * 12, 1.05);
         if (f.seed.t > 3 && f.seed.t < 7) CP.art.hand(ctx, U.lerp(f.x, f.seed.x, (CP.time * 0.7) % 1), U.lerp(f.y, f.seed.y, (CP.time * 0.7) % 1), { press: true });
       }
       const tilt = U.clamp(f.vy / 1400, -0.25, 0.25) + (f.bump ? Math.sin(f.bump * 26) * 0.2 * f.bump : 0), hy = f.y + Math.sin(CP.time * 3) * 6;
-      if (f.sup) {
-        // 装甲扣合到最后，得意地翻一个跟头
-        const flip = morphing ? U.ease((f.sup.t - 1.75) / 0.75) * TAU : 0;
-        SA.superTuantuan(ctx, f.x, hy, 0.92, { k: f.k, power: fast ? 1 : f.k * 0.5, petal: save.petal, hat: save.hat, happy: morphing ? f.k > 0.6 : true, tilt: tilt - flip + (fast ? 0.08 : 0) });
-      } else hero(ctx, f.x, hy, 0.92, { mode: 'heli', happy: f.joy > 0 || f.roll > 0, tilt: tilt - U.ease(1 - f.roll) * TAU * (f.roll > 0) });
-      for (const o of f.items) if (o.kind === 'hoop') SA.hoop(ctx, o.x, o.y, 1.15, true, o.lit);
+      hero(ctx, f.x, hy - (morphing ? Math.sin(f.m * Math.PI) * 24 : 0), 0.92, { morph: f.m, sup: f.m === 1 ? f.k : 0, power: fast ? 1 : f.k * 0.5, happy: f.sup ? f.k > 0.6 : f.joy > 0 || f.roll > 0,
+        tilt: (tilt - U.ease(1 - f.roll) * TAU * (f.roll > 0)) * (1 - f.m * 0.6) + f.lean });
+      for (const o of f.items) if (o.kind === 'hoop') CP.hero.hoop(ctx, o.x, o.y, 1.15, true, o.lit);
+      for (const o of f.pops) for (let i = 0; i < 3; i++) { ctx.save(); ctx.globalAlpha = 1 - o.t / 0.8; CP.art.star(ctx, o.x + (i - 1) * o.t * 200, o.y - Math.sin(o.t * 3.6) * 110, 30, { glow: true }); ctx.restore(); }
       ctx.restore();
       CP.art.star(ctx, 62, 60, 32, { glow: true });
       text(ctx, String(f.stars), 128, 62, 48);
       const p = U.clamp(f.t / FLY, 0, 1);
-      if (fast) { // 花瓣一片片收起，看得出还能飞多久
+      if (fast) { // 能量格一格格用掉，看得出还能飞多久
         const left = Math.ceil((1 - f.sup.t / 9) * 8);
-        for (let i = 0; i < 8; i++) { ctx.save(); ctx.translate(235, 62); ctx.rotate(i * TAU / 8 - TAU / 4); ctx.fillStyle = i < left ? '#ffc63d' : '#ffffff66'; ctx.beginPath(); ctx.ellipse(24, 0, 13, 8, 0, 0, TAU); ctx.fill(); ctx.restore(); }
-        ctx.save(); ctx.fillStyle = '#ff8a4a'; ctx.beginPath(); ctx.arc(235, 62, 12, 0, TAU); ctx.fill(); ctx.restore();
+        for (let i = 0; i < 8; i++) { ctx.save(); ctx.translate(235, 62); ctx.rotate(i * TAU / 8 - TAU / 4); ctx.fillStyle = i < left ? '#ffc63d' : '#ffffff66'; ctx.fillRect(17, -6, 16, 12); ctx.restore(); }
+        ctx.save(); ctx.fillStyle = INFO[save.hero].color; ctx.beginPath(); ctx.arc(235, 62, 12, 0, TAU); ctx.fill(); ctx.restore();
       }
       ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = 16; ctx.strokeStyle = '#ffffff99';
       ctx.beginPath(); ctx.moveTo(390, 50); ctx.lineTo(890, 50); ctx.stroke();
@@ -458,16 +749,29 @@
       CP.art.icon(ctx, 'home', 1215, 62, 42);
       if (!f.touched && f.t > 2 && !e && !f.seed && !f.sup) CP.art.hand(ctx, 400, 380 + Math.sin(CP.time * 2.4) * 110, { press: true });
     },
+    // 伙伴们：平时是小直升机，主角变身时一起变
+    gang(ctx, alpha) {
+      if (!f.mates.length || alpha <= 0) return;
+      ctx.save(); ctx.globalAlpha = alpha;
+      f.mates.forEach((w, i) => buddy(ctx, w.id, w.x, w.y + Math.sin(CP.time * 2.6 + i * 2) * 7, 0.42, { morph: f.m, sup: f.m === 1 ? f.k : 0, power: 0.8, happy: w.joy > 0 || f.joy > 0.3, tilt: U.clamp((f.y - w.y) / 1500, -0.1, 0.1) + f.lean }));
+      ctx.restore();
+    },
+    // 超级飞行时，每位各有一点自己的味道（只是好看），画法在角色文件里
+    flair(ctx, k) {
+      const draw = INFO[save.hero].flair;
+      if (!draw) return;
+      ctx.save(); ctx.globalAlpha = k; draw(ctx, f, k); ctx.restore();
+    },
     down(x, y) {
       if (homeHit(x, y)) return click('map');
       f.press = hit(x, y, f.x, f.y, 115) ? { x, y, t: CP.time } : null;
       this.move(x, y);
     },
-    // 轻点团团：翻跟头
+    // 轻点主角：翻跟头
     up(x, y) {
       const q = f.press; f.press = null;
       if (q && !f.sup && !f.roll && CP.time - q.t < 0.35 && U.dist(x, y, q.x, q.y) < 25) {
-        f.roll = 1; CP.audio.sfx('whoosh'); CP.fx.burst(f.x, f.y, save.petal, 16);
+        f.roll = 1; CP.audio.sfx('whoosh'); CP.fx.burst(f.x, f.y, tint(), 16);
       }
     },
     move(x, y) {
@@ -480,13 +784,14 @@
   // ---------- 降落、变身、和居民打招呼 ----------
   // step：0 手动降落 1 等孩子点变身 2 变身中 3 打招呼
   let a;
-  const PX = 400, PY = 430; // 团团落地后的中心
+  const PX = 400, PY = 430; // 主角变成机器人后的中心
+  const PAD = PY + 162; // 停机坪坪面
   const friends = id => IDS.filter(k => k !== id && save.stickers[k]);
   scenes.arrive = {
     enter({ id, pal }) {
       const fr = friends(id);
       a = { id, pal, t: 0, s: 0, step: 0, x: -150, y: 170, tx: PX + 40, ty: 180, idle: 0, held: false, auto: false, host: actor(), guest: actor(),
-        who: fr.length && Math.random() < 0.6 ? U.pick(fr) : '', met: false, line: '' };
+        who: fr.length && Math.random() < 0.6 ? U.pick(fr) : '', met: false, line: '', gy: PAD - PY - INFO[save.hero].gear * 1.2, mates: mates(), n: 0 };
       CP.audio.music('play');
       talk(T.land);
     },
@@ -497,18 +802,19 @@
       if (a.step === 0) {
         if (!a.held) a.idle += dt;
         if (a.idle > 5) a.auto = true;
-        if (a.auto) { a.tx = PX; a.ty = PY; }
+        if (a.auto) { a.tx = PX; a.ty = PY + a.gy; }
         const k = 1 - Math.exp(-dt * (a.auto ? 2.5 : 5));
         a.x = U.lerp(a.x, a.tx, k); a.y = U.lerp(a.y, a.ty, k);
-        if (a.t > 0.8 && U.dist(a.x, a.y, PX, PY) < (a.auto ? 12 : 130)) {
+        if (a.t > 0.8 && U.dist(a.x, a.y, PX, PY + a.gy) < (a.auto ? 12 : 130)) {
           this.next(1); a.held = false;
-          CP.audio.sfx('drop'); CP.fx.burst(PX, PY + 130, save.petal, 26); talk(T.landed);
+          CP.audio.sfx('drop'); CP.fx.burst(PX, PAD, tint(), 26); talk(T.landed);
         }
       } else {
-        a.x = U.lerp(a.x, PX, 0.2); a.y = U.lerp(a.y, PY, 0.2);
+        a.x = U.lerp(a.x, PX, 0.2); a.y = U.lerp(a.y, PY + a.gy * (1 - U.ease(a.step === 2 ? a.s / 2 : a.step - 1)), 0.2);
         if (a.step === 1 && a.s > 6) this.morph();
         else if (a.step === 2 && a.s > 2.1) { this.next(3); CP.audio.sfx('good'); this.ask(); }
         else if (a.step === 3 && a.who && !a.met && a.s > 6) { a.met = true; poke(a.guest); talk(ISLANDS[a.who].visit); }
+        else if (a.step === 3 && !a.who && a.mates.length && !a.met && a.s > 6) { a.met = true; talk(T.join, a.mates[0]); }
       }
     },
     morph() { this.next(2); CP.audio.sfx('transform'); talk(T.morph); },
@@ -517,7 +823,7 @@
       const m = a.step < 2 ? 0 : a.step === 2 ? U.clamp(a.s / 2, 0, 1) : 1;
       const wind = a.step === 0 ? U.clamp(1 - U.dist(a.x, a.y, PX, PY) / 420, 0, 1) : a.step === 1 ? 0.25 : 0;
       CP.art.ground(ctx, a.id);
-      CP.art.pad(ctx, PX, PY + 165, 1.25, { wind, glow: a.step === 0 });
+      CP.hero.pad(ctx, PX, PAD - 4, 1.25, { wind, glow: a.step === 0 });
       if (a.step === 2) {
         ctx.save(); ctx.translate(PX, PY - 10); ctx.rotate(CP.time * 0.7); ctx.fillStyle = '#fff6b066';
         for (let k = 0; k < 12; k++) { ctx.rotate(TAU / 12); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-45, -600); ctx.lineTo(45, -600); ctx.fill(); }
@@ -525,11 +831,17 @@
       }
       if (a.who) CP.art.resident(ctx, a.who, 1150, 600, 0.9, acted(a.guest, { happy: true, wave: a.step < 3 }));
       CP.art.resident(ctx, a.id, 880, 620, 1.3, acted(a.host, { wave: a.step < 3, talk: a.step === 3 && a.s < 3.5, happy: a.step < 3 }));
+      // 伙伴：第一位落在旁边，其余在空中等着
+      a.mates.forEach((id, i) => {
+        const k = U.ease((a.t - 0.5 - i * 0.3) / 1.6);
+        if (i) buddy(ctx, id, U.lerp(-140, i === 1 ? 110 : 330, k), (i === 1 ? 215 : 120) + Math.sin(CP.time * 2 + i * 2) * 10, 0.5, { mode: 'heli', happy: true });
+        else stand(ctx, id, 112, U.lerp(330, 640, U.ease((a.t - 1.4) / 1.4)), 0.62, { morph: m, happy: true });
+      });
       if (a.pal) CP.art.bird(ctx, 640 + Math.sin(CP.time) * 60, 330 + Math.sin(CP.time * 3) * 18, 0.8, { flap: CP.time * 3, happy: true });
-      hero(ctx, a.x, a.y - Math.sin(m * Math.PI) * 60, 1.2, { morph: m, happy: a.step > 0, tilt: a.step ? 0 : U.clamp((a.tx - a.x) / 900, -0.15, 0.15) });
+      hero(ctx, a.x, a.y - (a.step === 2 ? Math.sin(m * Math.PI) * 40 : 0), 1.2, { morph: m, happy: a.step > 0, tilt: a.step ? 0 : U.clamp((a.tx - a.x) / 900, -0.15, 0.15) });
       if (a.step === 0 && a.idle > 1.8 && !a.auto) {
         const k = U.ease((CP.time * 0.7) % 1 * 1.3);
-        CP.art.hand(ctx, U.lerp(a.x, PX, k), U.lerp(a.y, PY, k), { press: true });
+        CP.art.hand(ctx, U.lerp(a.x, PX, k), U.lerp(a.y, PY + a.gy, k), { press: true });
       }
       if (a.step === 1 && a.s > 1.5) tapHand(ctx, PX + 30, PY + 20);
       if (a.step === 3) {
@@ -548,17 +860,46 @@
       if (a.who && hit(x, y, 1150, 510, 95)) { poke(a.guest); talk(ISLANDS[a.who].poke); }
       else if (hit(x, y, 880, 480, 150)) { poke(a.host); talk(ISLANDS[a.id].poke); }
       else if (hit(x, y, 830, 190, 200)) this.ask();
-      else if (hit(x, y, PX, PY, 180)) { CP.audio.sfx('pop'); CP.fx.burst(x, y, save.petal); talk(T.tickle); }
+      else if (hit(x, y, PX, PY, 180)) { CP.audio.sfx('pop'); CP.fx.burst(x, y, tint()); talk(T.tickle); }
       else { CP.audio.sfx('pop'); CP.fx.burst(x, y); }
     },
     move(x, y) {
       if (a.step || a.auto || !a.held) return;
-      a.idle = 0; a.tx = U.clamp(x, 130, 1150); a.ty = U.clamp(y, 120, PY + 20);
+      a.idle = 0; a.tx = U.clamp(x, 130, 1150); a.ty = U.clamp(y, 120, PY + a.gy);
     },
     up() { a.held = false; },
   };
 
-  // ---------- 小游戏外壳 ----------
+  // ---------- 任务前的亮相：约 2 秒，点一下就跳过 ----------
+  let r = null;
+  scenes.ready = {
+    enter({ id }) {
+      r = { id, t: 0, mark: 0, gone: false, all: MISSIONS[id].crew };
+      if (r.all) r.all.forEach(loadVoice); // 都要开口；加载不了就用系统语音
+      CP.audio.stopSay(); CP.audio.music(MISSIONS[id].music); CP.audio.sfx('transform');
+    },
+    update(dt) {
+      r.t += dt;
+      if (r.t > [0.75, 1.15, 1.6][r.mark]) { r.mark++; CP.audio.sfx(['pop', 'click', 'good'][r.mark - 1]); CP.fx.burst(640, 380, tint(), 14); }
+      if (r.t > 2.3) this.go();
+    },
+    go() { if (!r.gone) { r.gone = true; CP.go('game', { id: r.id }); } },
+    draw(ctx) {
+      const c = MISSIONS[r.id].color, m = U.clamp(r.t / 0.95, 0, 1), k = U.clamp((r.t - 0.95) / 0.95, 0, 1);
+      const g = ctx.createRadialGradient(640, 380, 60, 640, 380, 800); g.addColorStop(0, '#fff8d8'); g.addColorStop(1, c); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.save(); ctx.translate(640, 380); ctx.rotate(CP.time * 0.3); ctx.fillStyle = '#ffffff55';
+      for (let i = 0; i < 14; i++) { ctx.rotate(TAU / 14); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-75, -950); ctx.lineTo(75, -950); ctx.fill(); }
+      ctx.restore();
+      const o = { morph: m, sup: m === 1 ? k : 0, power: k, happy: true };
+      if (r.all) r.all.slice(0, 4).forEach((id, i, all) => buddy(ctx, id, 640 + (i - (all.length - 1) / 2) * 300, 420 + Math.sin(CP.time * 3 + i) * 10 + (i % 3 ? -40 : 30), 0.88, o));
+      else hero(ctx, 640, 400, 1.5, o);
+      const q = U.ease(r.t * 2.5);
+      ctx.save(); ctx.translate(r.all ? 640 : 230, r.all ? 100 : 200); ctx.scale(q, q); shape(ctx, '#fffaf0', 0, () => ctx.arc(0, 0, 82, 0, TAU)); ctx.strokeStyle = c; ctx.lineWidth = 9; ctx.stroke(); emblem(ctx, r.id, 0, 0, 60); ctx.restore();
+    },
+    down() { if (r.t > 0.4) this.go(); },
+  };
+
+  // ---------- 小游戏与任务外壳 ----------
   let g = null;
   // 悄悄调难度：连续两次很顺才升，连续两次不顺就降
   function adapt(id, smooth) {
@@ -570,11 +911,11 @@
   scenes.game = {
     enter({ id }) {
       CP.audio.stopSay();
-      CP.audio.music(id === 'stars' ? 'night' : 'play');
+      CP.audio.music(MISSIONS[id] ? MISSIONS[id].music : id === 'stars' ? 'night' : 'play');
       let done = false;
       g = CP.minigames[id].create({
-        level: save.skill[id] || 0, times: save.stickers[id] || 0, two,
-        say: (t, who = 'tuantuan') => CP.audio.say(t, { who }),
+        level: save.skill[id] || 0, times: (MISSIONS[id] ? save.medals : save.stickers)[id] || 0, two,
+        say: (t, who = 'hero') => CP.audio.say(t, { who }),
         done(r) {
           if (done || CP.sceneName !== 'game') return;
           done = true;
@@ -594,24 +935,28 @@
   let p, deliveries = 0;
   scenes.party = {
     enter({ id }) {
-      const fresh = !save.stickers[id], before = trailMax(), from = save.stars;
-      save.stickers[id] = (save.stickers[id] || 0) + 1;
+      const job = MISSIONS[id], before = trailMax(), from = save.stars, fresh = !job && !save.stickers[id];
+      const box = job ? save.medals : save.stickers;
+      box[id] = (box[id] || 0) + 1;
+      if (job) haul = 0; // 任务没有飞行路上的星星
       save.stars += haul;
       const unlock = trailMax() > before;
       if (unlock) save.trail = trailMax();
       CP.persist();
       deliveries++;
-      const fr = friends(id);
-      p = { id, t: 0, next: 0, all: fresh && total() === IDS.length, from, got: haul, fed: 0, unlock, rest: save.rest > 0 && deliveries % save.rest === 0,
-        host: actor(), guest: actor(), who: a && a.id === id ? a.who : fr.length ? U.pick(fr) : '' };
+      const fr = job ? [] : friends(id), team = !!(job && job.crew);
+      p = { id, job, team, t: 0, next: 0, all: fresh && total() === IDS.length, from, got: haul, fed: 0, unlock, rest: save.rest > 0 && deliveries % save.rest === 0,
+        host: actor(), guest: actor(), mates: team ? job.crew.filter(k => k !== save.hero).slice(0, 3) : mates(),
+        who: job ? '' : a && a.id === id ? a.who : fr.length ? U.pick(fr) : '' };
       haul = 0;
       CP.audio.music('party'); CP.audio.sfx('win');
       const mine = p, alive = () => CP.sceneName === 'party' && p === mine;
       (async () => {
-        await talk(ISLANDS[id].thanks);
-        if (alive()) await voice('cheer', T.cheer);
+        await talk((job || ISLANDS[id]).thanks);
+        if (alive()) await voice('cheer', Math.random() < 0.6 ? T.praise : job ? T.medal : T.cheer);
         if (alive() && mine.unlock) await talk(T.unlock);
         if (alive() && mine.all) await talk(T.all);
+        if (alive() && mine.mates.length) await talk(T.praise, U.pick(mine.mates));
       })();
     },
     update(dt) {
@@ -622,17 +967,20 @@
       if (n > p.fed) { p.fed = n; if (n % 2) CP.audio.sfx('star'); }
     },
     draw(ctx) {
-      CP.art.ground(ctx, p.id);
-      const hop = o => -Math.abs(Math.sin(CP.time * 4 + o)) * 34;
-      const buddy = p.all ? 'boss' : p.who;
-      if (buddy) CP.art.resident(ctx, buddy, 820, 640 + hop(2), 0.85, acted(p.guest, { happy: true, wave: true }));
-      CP.art.resident(ctx, p.id, 1040, 635 + hop(1), 1.25, acted(p.host, { happy: true, wave: true }));
-      hero(ctx, 330, 450 + hop(0), 1.15, { morph: 1, happy: true });
-      const s = U.clamp((p.t - 0.5) * 2, 0, 1), r = 120 * U.ease(s) * (1 + Math.sin(s * Math.PI) * 0.35);
-      if (r > 1) CP.art.sticker(ctx, p.id, 640, 235, r, {});
+      CP.art.ground(ctx, p.job ? p.job.ground : p.id);
+      const hop = o => -Math.abs(Math.sin(CP.time * 4 + o)) * 34, bot = { morph: 1, happy: true };
+      const guest = p.all ? 'boss' : p.who, n = p.mates.length;
+      if (guest) CP.art.resident(ctx, guest, 820, 640 + hop(2), 0.85, acted(p.guest, { happy: true, wave: true }));
+      CP.art.resident(ctx, p.job ? p.job.host : p.id, 1060, 635 + hop(1), 1.2, acted(p.host, { happy: true, wave: true }));
+      if (p.team) p.mates.forEach((id, i) => stand(ctx, id, [105, 495, 775][i], 640 + hop(i + 1), 0.86, bot));
+      else p.mates.forEach((id, i) => i < 2 ? stand(ctx, id, [108, 505][i], 640 + hop(i + 1), 0.7, bot) // 第三位在空中绕一绕
+        : buddy(ctx, id, 900 + Math.sin(CP.time) * 40, 170 + Math.sin(CP.time * 2.2) * 14, 0.6, { mode: 'heli', happy: true }));
+      stand(ctx, save.hero, n ? 310 : 330, 610 + hop(0), n ? 1.05 : 1.15, bot);
+      const s = U.clamp((p.t - 0.5) * 2, 0, 1), r = (p.job ? 112 : 120) * U.ease(s) * (1 + Math.sin(s * Math.PI) * 0.35);
+      if (r > 1) { if (p.job) medal(ctx, p.id, 640, 165, r); else CP.art.sticker(ctx, p.id, 640, 235, r, {}); }
       // 星星一颗颗飞进罐子
       const sum = p.from + p.fed, full = sum >= TRAIL_STEP * 4;
-      CP.art.jar(ctx, 105, 130, 0.9, { fill: full ? 1 : (sum % TRAIL_STEP) / TRAIL_STEP });
+      if (!p.job) CP.art.jar(ctx, 105, 130, 0.9, { fill: full ? 1 : (sum % TRAIL_STEP) / TRAIL_STEP });
       for (let i = 0; i < p.got; i++) {
         const k = (p.t - 1 - i / 9) / 0.6;
         if (k > 0 && k < 1) CP.art.star(ctx, U.lerp(330, 105, k), U.lerp(380, 80, k) - Math.sin(k * Math.PI) * 90, 24, { glow: true });
@@ -642,13 +990,13 @@
     },
     down(x, y) {
       if (p.t > 2.5 && hit(x, y, 600, 630, 95)) return click(p.rest ? 'rest' : 'map');
-      if (hit(x, y, 1040, 500, 140)) { poke(p.host); return; }
+      if (hit(x, y, 1060, 500, 140)) { poke(p.host); return; }
       if ((p.who || p.all) && hit(x, y, 820, 560, 90)) { poke(p.guest); return; }
       CP.audio.sfx('pop'); CP.fx.burst(x, y);
     },
   };
 
-  // ---------- 休息：天黑了，团团打哈欠；不强制退出 ----------
+  // ---------- 休息：天黑了，大家打哈欠；不强制退出 ----------
   let restT = 0;
   scenes.rest = {
     enter() { restT = 0; CP.audio.music('night'); talk(T.rest); },
@@ -656,6 +1004,10 @@
     draw(ctx) {
       CP.art.sky(ctx, 'stars', CP.time * 5);
       CP.art.cloud(ctx, 640, 520, 3.2, {});
+      mates().forEach((id, i) => {
+        const x = [230, 1040, 235][i], y = [500, 430, 200][i];
+        CP.art.cloud(ctx, x, y + 62, 1.7, {}); buddy(ctx, id, x, y + Math.sin(CP.time * 1.1 + i) * 5, 0.62, { mode: 'heli', sleepy: true });
+      });
       hero(ctx, 640, 385 + Math.sin(CP.time * 1.2) * 6, 1.3, { mode: 'heli', sleepy: true });
       for (let i = 0; i < 3; i++) {
         const k = (CP.time * 0.35 + i / 3) % 1;
@@ -670,31 +1022,47 @@
   };
 
   // ---------- 贴纸册 ----------
-  const slot = i => ({ x: 250 + (i % 3) * 390 + (i > 2 ? 195 : 0), y: i > 2 ? 530 : 270 });
+  const SX = i => 160 + i * 240, SY = 250, MY = 500; // 上排贴纸，下排任务奖章，一页五枚
+  const BFLIP = [[42, 500, 1], [1238, 500, -1]];
+  let bookPage = 0;
+  const count = (ctx, n, x, y) => { if (n > 0) text(ctx, '×' + n, x, y, 36); };
   scenes.book = {
-    enter() { talk(total() ? T.book : T.bookEmpty); },
+    enter() { bookPage = 0; talk(total() || MIDS.some(k => save.medals[k]) ? T.book : T.bookEmpty); },
     draw(ctx) {
       CP.art.sky(ctx, 'map', CP.time * 6);
       text(ctx, save.name ? save.name + '的贴纸册' : '贴纸册', 640, 80, 64);
       IDS.forEach((id, i) => {
-        const s = slot(i), n = save.stickers[id] || 0;
-        CP.art.sticker(ctx, id, s.x, s.y, 105, { locked: !n });
-        if (n > 1) text(ctx, '×' + n, s.x + 95, s.y + 85, 38);
+        const n = save.stickers[id] || 0;
+        CP.art.sticker(ctx, id, SX(i), SY, 98, { locked: !n });
+        count(ctx, n, SX(i) + 84, SY + 98);
+      });
+      flips(ctx, bookPage, pages(MIDS, 5), BFLIP);
+      pageOf(MIDS, bookPage, 5).forEach((id, i) => {
+        medal(ctx, id, SX(i), MY, 82, { locked: !save.medals[id] });
+        count(ctx, save.medals[id] || 0, SX(i) + 84, MY + 82);
       });
       CP.art.icon(ctx, 'back', 75, 75, 48);
-      CP.art.icon(ctx, 'album', 1195, 640, 55);
+      CP.art.icon(ctx, 'album', 1210, 75, 48);
     },
     down(x, y) {
       if (hit(x, y, 75, 75, 72)) return click('map');
-      if (hit(x, y, 1195, 640, 70)) return click('toys');
-      const i = IDS.findIndex((id, k) => hit(x, y, slot(k).x, slot(k).y, 120));
+      if (hit(x, y, 1210, 75, 70)) return click('toys');
+      const turn = flipHit(x, y, bookPage, pages(MIDS, 5), BFLIP);
+      if (turn) { bookPage += turn; CP.audio.sfx('whoosh'); return; }
+      const j = pageOf(MIDS, bookPage, 5).find((id, k) => hit(x, y, SX(k), MY + 20, 112));
+      if (j) {
+        if (save.medals[j]) { CP.audio.sfx('star'); CP.fx.burst(x, y, MISSIONS[j].color); talk(MISSIONS[j].thanks); }
+        else { CP.audio.sfx('pop'); talk(T.medalLocked); }
+        return;
+      }
+      const i = IDS.findIndex((id, k) => hit(x, y, SX(k), SY, 118));
       if (i < 0) return;
       if (save.stickers[IDS[i]]) { CP.audio.sfx('star'); CP.fx.burst(x, y); talk(ISLANDS[IDS[i]].thanks); }
       else { CP.audio.sfx('pop'); talk(T.locked); }
     },
   };
 
-  // ---------- 打扮团团：花瓣颜色、帽子、拖尾 ----------
+  // ---------- 打扮主角：桨叶颜色、帽子、拖尾 ----------
   const HATS = ['', ...IDS];
   const hatAt = i => [100 + (i % 2) * 135, 215 + Math.floor(i / 2) * 135];
   const trailAt = i => [1165, 175 + i * 120];
@@ -711,13 +1079,19 @@
         drawTrail(ctx, Math.min(save.trail, trailMax()), pts);
       }
       hero(ctx, 660, y, 1.45, { morph: dress.robot ? k : 1 - k, happy: true });
-      PETALS.forEach((c, i) => disc(ctx, 215 + i * 170, 638, c === save.petal ? 58 : 50, c, c === save.petal));
+      BLADES.forEach((c, i) => { // 小桨叶慢慢转
+        const x = 215 + i * 170, on = c === save.paint;
+        disc(ctx, x, 638, on ? 60 : 55, on ? '#fff0b3' : '#fffaf0', on);
+        ctx.save(); ctx.translate(x, 638); ctx.rotate(CP.time * (on ? 1.6 : 0.4) + i); ctx.lineJoin = 'round';
+        for (let j = 0; j < 3; j++) { ctx.rotate(TAU / 3); shape(ctx, c || INFO[save.hero].blade, 4, poly(ctx, [6, -7], [43, -12], [43, 9], [6, 5])); if (!c) shape(ctx, INFO[save.hero].tip, 0, poly(ctx, [33, -9], [41, -10], [41, 7], [33, 6.5])); }
+        shape(ctx, '#ffffff', 4, () => ctx.arc(0, 0, 9, 0, TAU)); ctx.restore();
+      });
       HATS.forEach((id, i) => {
         const [x, hy] = hatAt(i);
         if (id && !save.stickers[id]) return CP.art.sticker(ctx, id, x, hy, 50, { locked: true });
         disc(ctx, x, hy, 56, '#fffaf0', save.hat === id);
         ctx.save(); ctx.beginPath(); ctx.arc(x, hy, 53, 0, TAU); ctx.clip(); // 只露出头顶，帽子看得更清楚
-        CP.art.tuantuan(ctx, x, hy + 34, 0.52, { morph: 1, petal: save.petal, hat: id }); ctx.restore();
+        hero(ctx, x, hy + 74, 0.7, { morph: 1, hat: id }); ctx.restore();
       });
       for (let i = 0; i < 4; i++) {
         const [x, ty] = trailAt(i), open = i < trailMax();
@@ -732,27 +1106,31 @@
     },
     down(x, y) {
       if (hit(x, y, 75, 75, 66)) return click('map');
-      const wear = (k, v) => { save[k] = v; CP.persist(); CP.audio.sfx('good'); CP.fx.burst(660, 200, save.petal, 24); talk(T.pretty); };
+      const wear = (k, v) => { save[k] = v; CP.persist(); CP.audio.sfx('good'); CP.fx.burst(660, 200, tint(), 24); talk(T.pretty); };
       const h = HATS.findIndex((id, i) => hit(x, y, ...hatAt(i), 64));
       if (h >= 0) { if (h && !save.stickers[HATS[h]]) { CP.audio.sfx('pop'); talk(T.hatLocked); } else wear('hat', HATS[h]); return; }
       const r = [0, 1, 2, 3].findIndex(i => hit(x, y, ...trailAt(i), 60));
       if (r >= 0) { if (r >= trailMax()) { CP.audio.sfx('pop'); talk(T.trailLocked); } else wear('trail', save.trail === r + 1 ? 0 : r + 1); return; }
-      const c = PETALS.findIndex((_, i) => hit(x, y, 215 + i * 170, 638, 78));
-      if (c >= 0) return wear('petal', PETALS[c]);
+      const c = BLADES.findIndex((_, i) => hit(x, y, 215 + i * 170, 638, 78));
+      if (c >= 0) return wear('paint', BLADES[c]);
       if (hit(x, y, 660, 335, 210) && dress.t > 1.9) { dress.robot = !dress.robot; dress.t = 0; CP.audio.sfx('transform'); talk(T.morph); }
     },
   };
 
   // ---------- 贴贴乐园：自由摆放，没有对错 ----------
-  const KINDS = ['tuantuan', ...IDS, 'boss', 'bird', 'star', 'cloud', 'balloon'];
+  const KINDS = [...HEROES, 'boss', ...IDS, 'bird', 'star', 'cloud', 'balloon'];
+  const PAGES = Array.from({ length: pages(KINDS, 10) }, (_, i) => pageOf(KINDS, i, 10)); // 托盘一页十个，最右边是翻页箭头
   const TRAY = 596, trayX = i => 62 + i * 115.5;
   const isOpen = k => !ISLANDS[k] || !!save.stickers[k];
-  const toy = { list: [], drag: null, from: null, brush: '', moved: false, idle: 0 };
+  const toy = { list: [], drag: null, from: null, brush: '', moved: false, idle: 0, page: 0 };
   // cy：角色脚底定位，抓取点取身体中央
   const midY = o => o.y - (ISLANDS[o.kind] || o.kind === 'boss' ? 75 : 0);
   function drawToy(ctx, o, s) {
     const act = o.act || actor(), k = act.trick ? Math.sin(act.t * Math.PI) : 0, t = CP.time * 2 + o.x;
-    if (o.kind === 'tuantuan') hero(ctx, o.x, o.y - k * 50, 0.75 * s, { morph: act.n % 2, happy: true });
+    if (HEROES.includes(o.kind)) {
+      const m = act.trick ? U.clamp(act.t * 1.6, 0, 1) : 1; // 点一下变身，再点变回来
+      buddy(ctx, o.kind, o.x, o.y - k * 50, 0.7 * s, { morph: act.n % 2 ? m : act.n ? 1 - m : 0, happy: true });
+    }
     else if (o.kind === 'bird') CP.art.bird(ctx, o.x, o.y - k * 50, s, { flap: CP.time * 2, happy: true });
     else if (o.kind === 'star') CP.art.star(ctx, o.x, o.y, (44 + k * 22) * s, { glow: true, face: true });
     else if (o.kind === 'cloud') CP.art.cloud(ctx, o.x + Math.sin(t / 2) * 6 * s, o.y, s, { face: true, rain: act.n % 2 === 1 });
@@ -768,9 +1146,10 @@
   }
   scenes.toys = {
     enter() {
-      toy.list = save.toys.filter(o => KINDS.includes(o.kind)).map(o => ({ ...o, act: actor() }));
+      // 旧存档里的老朋友换成安安
+      toy.list = save.toys.map(o => ({ ...o, kind: o.kind === 'tuantuan' ? HEROES[0] : o.kind, act: actor() })).filter(o => KINDS.includes(o.kind));
       if (!ISLANDS[save.ground]) save.ground = 'rain';
-      Object.assign(toy, { drag: null, brush: '', idle: 0 });
+      Object.assign(toy, { drag: null, brush: '', idle: 0, page: 0 });
       CP.audio.music('title'); talk(T.toys);
     },
     exit: keepToys,
@@ -779,11 +1158,13 @@
       CP.art.ground(ctx, save.ground);
       for (const o of toy.list.slice().sort((m, n) => m.y - n.y)) if (o !== toy.drag) drawToy(ctx, o, 1);
       ctx.fillStyle = '#fffaf0ee'; ctx.fillRect(0, TRAY, W, H - TRAY);
-      KINDS.forEach((k, i) => {
+      CP.art.icon(ctx, 'play', trayX(10), 658, 46);
+      PAGES.forEach((_, i) => { ctx.fillStyle = i === toy.page ? '#ff9447' : '#d8cdb8'; ctx.beginPath(); ctx.arc(trayX(10) + (i - (PAGES.length - 1) / 2) * 18, 710, 5, 0, TAU); ctx.fill(); });
+      PAGES[toy.page].forEach((k, i) => {
         const x = trayX(i);
         if (toy.brush === k) disc(ctx, x, 658, 50, '#ffe9a8', true);
         if (!isOpen(k)) CP.art.sticker(ctx, k, x, 658, 42, { locked: true });
-        else drawToy(ctx, { kind: k, x, y: ISLANDS[k] || k === 'boss' ? 700 : 660 }, 0.5);
+        else drawToy(ctx, { kind: k, x, y: ISLANDS[k] || k === 'boss' ? 700 : 660 }, HEROES.includes(k) ? 0.45 : 0.5);
       });
       if (toy.drag) drawToy(ctx, toy.drag, 1.12);
       CP.art.icon(ctx, 'back', 75, 75, 48);
@@ -798,7 +1179,9 @@
       if (hit(x, y, 75, 75, 70)) return click('map');
       if (hit(x, y, 1190, 80, 80)) { save.ground = IDS[(IDS.indexOf(save.ground) + 1) % 5]; CP.audio.sfx('whoosh'); keepToys(); return; }
       if (y > TRAY) {
-        const k = KINDS[U.clamp(Math.round((x - 62) / 115.5), 0, KINDS.length - 1)];
+        const at = U.clamp(Math.round((x - 62) / 115.5), 0, 10), k = PAGES[toy.page][at];
+        if (at === 10) { toy.page = (toy.page + 1) % PAGES.length; toy.brush = toy.fresh = ''; CP.audio.sfx('click'); return; }
+        if (!k) return;
         if (!isOpen(k)) { CP.audio.sfx('pop'); talk(T.locked); return; }
         CP.audio.sfx('tap'); toy.brush = k; toy.fresh = k;
         return;
@@ -829,7 +1212,7 @@
         poke(o.act);
         if (ISLANDS[o.kind]) talk(ISLANDS[o.kind].poke);
         else if (o.kind === 'boss') talk(BOSS);
-        else if (o.kind === 'tuantuan') talk(T.tickle);
+        else if (HEROES.includes(o.kind)) { CP.audio.sfx('transform'); talk(T.tickle, o.kind); }
         else CP.fx.burst(o.x, o.y);
       }
       keepToys();
@@ -838,7 +1221,7 @@
 
   // ---------- 家长设置（长按齿轮打开） ----------
   const $ = id => document.getElementById(id);
-  const HINT = '录下家人的声音，团团会替你播放。录音只保存在这台设备上。';
+  const HINT = '录下家人的声音，小飞机会替你播放。录音只保存在这台设备上。';
   let recording = null;
   const recRows = [...document.querySelectorAll('[data-slot]')];
   async function refreshRec() {

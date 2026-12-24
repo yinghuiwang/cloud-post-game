@@ -6,7 +6,7 @@
   CP.minigames = CP.minigames || {};
 
   // ---------- 台词（固定文本，加载时登记给配音工具） ----------
-  const T = (...a) => a.map(t => ['tuantuan', t]);
+  const T = (...a) => a.map(t => ['hero', t]);
   const R = (id, ...a) => a.map(t => [id, t]);
   const LINES = {
     'turn.kid': T('轮到宝贝啦！'),
@@ -63,7 +63,11 @@
     'bridge.heart': T('爱心，找爱心洞洞！', '爱心积木想回家啦！'), 'bridge.plus': T('小十字，找十字洞洞！', '十字积木想回家啦！')
   };
   CP.lines = CP.lines || [];
-  for (const k in LINES) for (const [who, text] of LINES[k]) CP.lines.push({ who, text });
+  // 登记一批台词：{ 键: [[who, text], ...] }；who 为 hero 时四架直升机都会配音
+  function lines(table) {
+    for (const k in table) { LINES[k] = table[k]; for (const [who, text] of table[k]) CP.lines.push({ who, text }); }
+  }
+  lines(LINES);
   const lastLine = {}; // 同一类台词不连续重复
   function pickLine(key) {
     const list = LINES[key];
@@ -146,25 +150,11 @@
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.restore();
     CP.art.hand(ctx, a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e, { press: k < 1 });
   }
-  function tuantuan(ctx, x, y, s, o) {
-    const sv = CP.save || {}, base = {};
-    if (sv.petal) base.petal = sv.petal;
-    if (sv.hat) base.hat = sv.hat;
-    CP.art.tuantuan(ctx, x, y, s, Object.assign(base, o));
+  // 当前主角
+  function pilot(ctx, x, y, s, o) {
+    CP.hero.draw(ctx, CP.save.hero, x, y, s, Object.assign({ hat: CP.save.hat, paint: CP.save.paint }, o));
   }
-  // 弹簧长手臂；美术函数不在时画一根简单的弹簧
-  function arm(ctx, x1, y1, x2, y2, grab) {
-    if (CP.art.armTo) { CP.art.armTo(ctx, x1, y1, x2, y2, { grab }); return; }
-    const d = dist(x1, y1, x2, y2), a = Math.atan2(y2 - y1, x2 - x1), n = 12;
-    ctx.save(); ctx.translate(x1, y1); ctx.rotate(a);
-    ctx.beginPath(); ctx.moveTo(0, 0);
-    for (let i = 1; i < n; i++) ctx.lineTo(d * i / n, i % 2 ? 9 : -9);
-    ctx.lineTo(d, 0); ctx.lineJoin = ctx.lineCap = 'round';
-    ctx.strokeStyle = '#237f6b'; ctx.lineWidth = 12; ctx.stroke();
-    ctx.strokeStyle = '#d6f7ea'; ctx.lineWidth = 6; ctx.stroke();
-    ctx.beginPath(); ctx.arc(d, 0, 20, 0, TAU); blob(ctx, '#fff3d6');
-    ctx.restore();
-  }
+  const arm = (ctx, x1, y1, x2, y2, grab) => CP.hero.reach(ctx, CP.save.hero, x1, y1, x2, y2, grab);
   // 两人模式：现在轮到谁
   function turnBadge(ctx, kid) {
     ctx.save(); ctx.translate(34, 88);
@@ -277,6 +267,19 @@
     };
   }
 
+  // ---------- 任务登记：js/missions/<id>.js 调用，加新任务见 docs/EXTEND.md ----------
+  // by：擅长它的主角 id；写成数组就是合作任务，谁当主角都能去。thanks 由 host 来说
+  // emblem(ctx, { shape, poly })：画在以原点为中心、100×100 的格子里，不写就用星星
+  const missions = CP.missions = {};
+  function mission(id, meta, setup) {
+    const crew = Array.isArray(meta.by) ? meta.by : null;
+    missions[id] = { color: '#4c86ee', music: 'play', ground: 'rain', host: 'rain', ...meta, crew, by: crew ? '' : meta.by || '' };
+    define(id, setup);
+  }
+
+  // 给 js/missions/*.js 共用
+  CP.kit = { mission, define, lines, say: (who, ...a) => a.map(t => [who, t]), pilot, arm, blob, rr, face, dots, handTap, handDrag, hop, near, clamp, dist, sfx, burst, INK, FONT, TAU };
+
   // ==================== 1. 萝卜岛：浇水、拔萝卜 ====================
   define('rain', g => {
     const need = [2.4, 3, 3.4][g.level], reach = [135, 122, 115][g.level];
@@ -290,7 +293,7 @@
       big: i === big, need: need * (i === big ? 1.4 : 1),
       w: 0, step: 0, pop: 0, lift: 0, st: 'dry', tm: 0 // dry → ripe → fly → home
     }));
-    const TX = 135, TY = 455, BX = 135, BY = 645; // 团团、菜筐
+    const TX = 135, TY = 455, BX = 135, BY = 645; // 主角、菜筐
     const cloud = { x: 1085, y: 200, tx: 1085, ty: 200 };
     const drops = [];
     let dropT = 0, splashT = 0, count = 0, raining = false, morph = 0, press = '', pull = null, py = 0;
@@ -433,7 +436,7 @@
         for (const d of drops) { ctx.moveTo(d.x, d.y); ctx.lineTo(d.x, d.y + 15); }
         ctx.stroke(); ctx.restore();
         CP.art.cloud(ctx, cloud.x, cloud.y + Math.sin(g.t * 2) * 5, 1.25, { face: true });
-        tuantuan(ctx, TX, TY + Math.sin(g.t * 2.4) * 5 * (1 - morph) - (g.over ? hop(g.t) : 0), 0.78, { morph, happy: count > 0 || !!pull, look: { x: 0.6, y: 0.3 },
+        pilot(ctx, TX, TY + Math.sin(g.t * 2.4) * 5 * (1 - morph) - (g.over ? hop(g.t) : 0), 0.78, { morph, happy: count > 0 || !!pull,
           noArm: !!pull || carrots.some(c => c.st === 'fly' && flyPos(c).k < 0.95) });
         // 菜筐
         ctx.save(); ctx.beginPath(); ctx.ellipse(BX, BY - 22, 88, 20, 0, 0, TAU); blob(ctx, '#b57d45');
@@ -650,9 +653,9 @@
         basket(ctx, b, false);
         for (const c of riders) CP.art.chick(ctx, c.x, c.y, c.off ? 0.78 : 0.95, { happy: true });
         basket(ctx, b, true);
-        tuantuan(ctx, heli.x, FLY_Y + Math.sin(g.t * 2.4) * 4, 0.9, {
+        pilot(ctx, heli.x, FLY_Y + Math.sin(g.t * 2.4) * 4, 0.9, {
           mode: 'heli', tilt: clamp(heli.vx / 760, -1, 1) * 0.2,
-          happy: loaded() || g.over, look: { x: 0, y: flying() ? 0.3 : 1 }
+          happy: loaded() || g.over
         });
         dots(ctx, home, all.length, '#ffb13b');
       },
@@ -801,7 +804,7 @@
       draw(ctx) {
         CP.art.ground(ctx, 'stars');
         CP.art.resident(ctx, 'stars', 1120, 665 - (show ? hop(g.t) : 0), 0.95, { happy: lit > 0, wave: !!show });
-        tuantuan(ctx, TX, TY - (show ? hop(g.t) : 0), 0.85, { mode: 'robot', happy: lit > 0, noArm: !!reachTo });
+        pilot(ctx, TX, TY - (show ? hop(g.t) : 0), 0.85, { mode: 'robot', happy: lit > 0, noArm: !!reachTo });
         if (show) picture(ctx, clamp(show * 1.5, 0, 1));
         // 连线
         ctx.save(); ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 11; ctx.lineCap = 'round';
@@ -822,7 +825,7 @@
           ctx.fillStyle = INK; ctx.fillText(s.n, 0, 5);
           ctx.restore();
         }
-        if (reachTo) { // 团团伸长手臂点灯
+        if (reachTo) { // 主角伸长手臂点灯
           const k = Math.min(1, Math.sin(clamp(reachTo.t / 0.6, 0, 1) * Math.PI) * 1.35), sx = TX + 52, sy = TY + 10;
           arm(ctx, sx, sy, sx + (reachTo.x - 34 - sx) * k, sy + (reachTo.y + 26 - sy) * k, false);
         }
@@ -1053,7 +1056,7 @@
           const tx = p.done ? p.hole.x : p.hx, ty = p.done ? p.hole.y : p.hy;
           p.x += (tx - p.x) * f; p.y += (ty - p.y) * f;
         }
-        // 团团在积木上方跟着飞；没有积木时停在空中等
+        // 主角在积木上方跟着飞；没有积木时停在空中等
         const gx = drag ? drag.x : 640 + Math.sin(g.t * 0.8) * 40;
         const gy = drag ? clamp(drag.y - 205, 120, 250) : 165;
         const q = 1 - Math.exp(-dt * (drag ? 11 : 3)), x0 = heli.x;
@@ -1104,7 +1107,7 @@
           ctx.restore(); drawPiece(ctx, drag);
           ctx.save(); ctx.beginPath(); ctx.arc(x1, y1, 13, 0, TAU); blob(ctx, '#ffb13b'); ctx.restore();
         }
-        tuantuan(ctx, heli.x, hy, 0.7, { mode: 'heli', tilt: clamp(heli.vx / 900, -0.2, 0.2), happy: placed > 0 || !!drag, look: { x: 0, y: 0.7 } });
+        pilot(ctx, heli.x, hy, 0.7, { mode: 'heli', tilt: clamp(heli.vx / 900, -0.2, 0.2), happy: placed > 0 || !!drag });
         dots(ctx, placed, 4, '#6db7ee');
       },
       hand(ctx, p) {

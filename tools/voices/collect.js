@@ -1,4 +1,4 @@
-// 用桩环境加载游戏脚本，输出去重后的 CP.lines（JSON）
+// 用桩环境加载游戏脚本，输出去重后的 CP.lines（JSON）；who 为 'hero' 的台词展开为每位主角各一句
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const root = path.resolve(__dirname, '../..');
 // 万能桩：任意取值、调用、构造都返回自己
@@ -16,13 +16,20 @@ vm.createContext(win);
 
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 for (const [, src] of html.matchAll(/<script src="([^"]+)"/g)) {
-  if (src.endsWith('voices.js')) continue;
+  if (/voices(-\w+)?\.js$/.test(src)) continue;
   try { vm.runInContext(fs.readFileSync(path.join(root, src), 'utf8'), win, { filename: src }); }
   catch (e) { process.stderr.write(`加载失败 ${src}: ${e.stack}\n`); process.exitCode = 1; }
 }
+const heroes = win.CP.heroIds;
+if (!Array.isArray(heroes) || !heroes.length) { process.stderr.write('没有取到 CP.heroIds\n'); process.exit(1); }
 const seen = new Map();
 for (const l of win.CP.lines || []) {
-  const text = String(l.text || '').trim(), who = l.who || 'tuantuan';
-  if (text) seen.set(`${who}|${text}`, { who, text, emo: l.emo });
+  const text = String(l.text || '').trim();
+  if (!text) continue;
+  for (const who of !l.who || l.who === 'hero' ? heroes : [l.who]) {
+    const key = `${who}|${text}`, old = seen.get(key);
+    // own：这位主角的配音单独成文件
+    seen.set(key, { who, text, emo: l.emo || (old && old.emo), own: heroes.includes(who) && !win.CP.hero.info[who].main });
+  }
 }
 process.stdout.write(JSON.stringify([...seen.values()]));

@@ -466,6 +466,7 @@
   const Utter = window.SpeechSynthesisUtterance;
   let speech = null;   // 当前占用「说话」通道的任务 {finish}，朗读和家人录音共用
   let voiceSeq = 0;
+  CP.speaking = '';    // 正在说话的角色 id，画面据此动嘴
   let cancelledAt = -1e9;
 
   function cancelSynth() {
@@ -473,9 +474,8 @@
     synth.cancel();
   }
 
-  // 角色声线：cue 是开口前的提示音 [音高...]，用不同乐器区分
+  // 声线：cue 是开口前的提示音 [音高...]，用不同乐器区分；主角的声线由 js/heroes/<id>.js 登记
   const VOICES = {
-    tuantuan: { pitch: 1.4, rate: 0.98, cue: [79, 84], by: 'whistle' },
     rain: { pitch: 1.6, rate: 1.0, cue: [76, 76, 81], by: 'xylo' },
     hoist: { pitch: 1.25, rate: 0.92, cue: [74, 71], by: 'marimba' },
     stars: { pitch: 0.95, rate: 0.82, cue: [67, 64], by: 'flute' },
@@ -483,6 +483,13 @@
     bridge: { pitch: 0.65, rate: 0.82, cue: [48, 55], by: 'horn' },
     boss: { pitch: 0.78, rate: 0.88, cue: [55, 52], by: 'horn' }
   };
+  const own = new Set(); // 配音单独成文件、按需加载的主角
+  let first = 'rain'; // 不认识的角色用第一位登记的主角
+  function addVoice(id, v, file) {
+    if (first === 'rain') first = id;
+    VOICES[id] = { pitch: 1.2, rate: 1, cue: [76, 83], by: 'pluck', ...v };
+    if (file) own.add(id);
+  }
   let cueWho = '', cueAt = -1e9;
 
   // 换人说话或隔了一阵才响，免得连着几句都「叮」；返回要等待的秒数
@@ -530,7 +537,7 @@
   }
 
   // 占用说话通道，返回 {promise, finish, onStop}；新任务会先结束旧任务
-  function claimVoice() {
+  function claimVoice(role) {
     stopSay();
     const id = ++voiceSeq;
     let resolve;
@@ -541,10 +548,11 @@
       const stop = job.onStop;
       job.onStop = null;
       if (stop) { try { stop(); } catch (e) {} }
-      if (speech === job) { speech = null; updateDuck(); }
+      if (speech === job) { speech = null; CP.speaking = ''; updateDuck(); }
       resolve(ok);
     };
     speech = job;
+    CP.speaking = role || '';
     updateDuck();
     return job;
   }
@@ -556,20 +564,50 @@
     const o = opts || {};
     const str = String(text == null ? '' : text).trim();
     if (!str || recording || document.hidden) { stopSay(); return Promise.resolve(false); }
-    const job = claimVoice();
-    voiceOver(job, str, o).catch(() => false)
-      .then(ok => { if (!ok && !job.done) return speak(job, str, o); })
+    const role = roleOf(o.who); // 一开口就定下是谁，中途换主角不影响这一句
+    const job = claimVoice(role);
+    voiceOver(job, str, role).catch(() => false)
+      .then(ok => { if (!ok && !job.done) return speak(job, str, o, role); })
       .catch(() => job.finish(false));
     return job.promise;
   }
 
-  const roleOf = who => Object.prototype.hasOwnProperty.call(VOICES, who) ? who : 'tuantuan';
+  const has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
+  // 'hero' 是当前主角；不认识的算第一位主角
+  const roleOf = who => {
+    if (who === 'hero') who = CP.save && CP.save.hero;
+    return has(VOICES, who) ? who : first;
+  };
 
-  // 预生成配音（voices.js）：放出来了返回 true，没有或解码失败返回 false，由系统语音接手
+  // 按需加载主角配音，加载好得到 true，失败得到 false；居民和安安在 voices.js 里，不用加载
+  const loads = {};
+  function loadVoice(id) {
+    if (!own.has(id)) return Promise.resolve(has(VOICES, id));
+    if (!loads[id]) loads[id] = new Promise(ok => {
+      if (CP.voiceFiles && !has(CP.voiceFiles, id)) return ok(false); // 打包时就没有配音，直接用系统语音
+      const el = document.createElement('script');
+      el.async = true;
+      el.onload = () => ok(true);
+      el.onerror = () => { // 过一阵才允许重试，免得每句话都去请求
+        el.remove(); ok(false);
+        setTimeout(() => { delete loads[id]; }, 20000);
+      };
+      el.src = has(CP.voiceFiles, id) ? CP.voiceFiles[id] : 'js/voices-' + id + '.js';
+      document.head.appendChild(el);
+    });
+    return loads[id];
+  }
+
+  // 预生成配音：放出来了返回 true，没有或解码失败返回 false，由系统语音接手
   const clips = new Map();
-  async function voiceOver(job, str, o) {
-    const key = roleOf(o.who) + '|' + str, data = CP.voiceData;
-    if (!data || !Object.prototype.hasOwnProperty.call(data, key) || !ctx || vol.voice <= 0) return false;
+  async function voiceOver(job, str, role) {
+    if (!ctx || vol.voice <= 0) return false;
+    const key = role + '|' + str;
+    // 配音还在路上就稍等一下，太久则先用系统语音
+    if (!has(CP.voiceData, key)) await Promise.race([loadVoice(role), wait(1500)]);
+    if (job.done) return true;
+    const data = CP.voiceData;
+    if (!has(data, key)) return false;
     let buf = clips.get(key);
     if (!buf) {
       const bin = atob(data[key]), bytes = new Uint8Array(bin.length);
@@ -582,8 +620,7 @@
     return job.done || playDecoded(job, buf, 1);
   }
 
-  async function speak(job, str, o) {
-    const role = roleOf(o.who);
+  async function speak(job, str, o, role) {
     // 没有可用语音时停留片刻，让画面上的手势指引有时间展示
     const silent = () => {
       const id = setTimeout(() => job.finish(false), Math.min(2500, 500 + str.length * 120));
@@ -839,5 +876,5 @@
     window.addEventListener(e, () => { if (!ctx || ctx.state !== 'running') unlock(); }, { passive: true });
   }
 
-  CP.audio = { unlock, music, stopMusic, sfx, note, say, stopSay, setVolumes, rec };
+  CP.audio = { unlock, music, stopMusic, sfx, note, say, stopSay, addVoice, loadVoice, setVolumes, rec };
 })();

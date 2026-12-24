@@ -1,0 +1,97 @@
+# 怎么加新角色、新任务
+
+加一个文件，再在 `index.html` 里加一行引用，就会自动出现在机库、地图、贴纸册和乐园里，不用改场景代码。数量多了会自动翻页。
+
+新内容也请保持原创：自己起名字、设计造型、写台词。面向 3~6 岁的孩子，不设失败、倒计时和扣分。
+
+## 加新角色
+
+1. 新建 `js/heroes/<id>.js`（id 用小写字母和数字，例如 `xiaohong`）。
+2. 在 `index.html` 里，把它的 `<script>` 加在其他 `js/heroes/*.js` 后面。
+
+最简单的写法是借用已有角色的机身，再换颜色：
+
+```js
+CP.hero.add('xiaohong', {
+  like: 'dali',                        // 借用谁的机身
+  name: '小红',
+  color: '#e0523f',                    // 代表色
+  bg: '#ffe3c9',                       // 头像底色
+  sup: '红岩飞甲',                      // 超级形态的名字
+  swap: { '#4faa86': '#e0523f' },      // 原色: 新色，颜色统一写 6 位小写
+  voice: { pitch: 1.1, rate: 1, cue: [72, 76], by: 'pluck' },
+  lines: { me: ['小队长好，我是小红！'] },
+});
+```
+
+想要全新造型，就用 `part` 提供自己的零件。画法参考 `js/heroes/anan.js`，绘图工具在 `CP.hero.svg` 里。和 `like` 一起用时，`part` 只写要改的零件。
+
+| 字段 | 作用 | 不写时 |
+|---|---|---|
+| `lines` | 台词：`hello me join mate tickle go superGo morph praise`，每项是一组句子 | 用通用句 |
+| `voice` | 系统语音的音高、语速，以及开口前的提示音 | 用默认声线 |
+| `speed` | 超级飞行的速度 | 2.6 |
+| `bump` | 撞开一朵云得到几颗星星 | 1 |
+| `flair(ctx, f, k)` | 超级飞行的特效 | 没有特效 |
+| `gear` | 机身中心到起落架底的距离，落地时脚悬空或陷进地面就调它 | 100，或跟随 `like` |
+| `heli` `head` | 飞机、机器人的表情位置：`[x, y, 眼距, 大小]` | 跟随 `like` |
+| `rotor` | 桨叶：`[[x, y, 叶数, 长, 宽, 转向]]` | 跟随 `like` |
+
+## 加新任务
+
+1. 新建 `js/missions/<id>.js`。
+2. 在 `index.html` 里，把它的 `<script>` 加在其他 `js/missions/*.js` 后面，并保持在 `scenes.js` 之前。
+
+```js
+(function () {
+  const { mission, lines, say, blob, handTap, TAU } = CP.kit;
+  lines({
+    'lamp.hello': say('anan', '小队长，点亮三盏灯吧！'),
+    'lamp.hint': say('anan', '点一点，灯就亮啦！'),
+    'lamp.end': say('anan', '全都亮啦！'),
+  });
+  mission('lamp', {
+    name: '点灯笼',
+    by: 'anan',                        // 谁的专长；写成 ['anan', 'dali'] 就是合作任务，谁当主角都能去
+    host: 'rain', ground: 'rain',      // 庆祝时的居民和场景
+    color: '#ff9f6e', music: 'play',
+    thanks: ['好亮呀，谢谢你们！'],      // 由 host 来说
+    // emblem(ctx, { shape, poly }) {}  奖章图案，画在 100×100 的格子里；不写就是星星
+  }, g => {
+    const on = [0, 0, 0], X = i => 340 + i * 300;
+    return {
+      hello: 'lamp.hello',
+      hint: () => 'lamp.hint',         // 孩子停下来时说的提示
+      tick(dt) {},
+      draw(c) {
+        CP.art.sky(c, 'map', 0);
+        on.forEach((v, i) => { c.beginPath(); c.arc(X(i), 360, 90, 0, TAU); blob(c, v ? '#ffe04f' : '#8ea3b5', 6); });
+      },
+      down(x, y) {
+        const i = on.findIndex((v, k) => Math.hypot(x - X(k), y - 360) < 100);
+        if (i >= 0) on[i] = 1;
+        if (on.every(Boolean)) g.finish('lamp.end');   // 完成，自动去庆祝并发奖章
+      },
+      hand(c, p) { handTap(c, X(on.indexOf(0)), 360, p); },   // 停下约 5 秒后出现的手势
+    };
+  });
+})();
+```
+
+常用的 `g`：`g.level` 是难度 0~2，`g.times` 是玩过几次（可用来换内容），`g.say(key)` 说一句台词，`g.miss()` 记一次不顺，用来悄悄调难度。
+
+新角色暂时没有专长任务也可以，照样能送包裹、参加合作任务。「一起出动」的四道难题固定由最初四位解决。
+
+## 配音
+
+不生成配音也能玩，会先用系统语音。要生成的话：
+
+1. 在 `tools/voices/voices.json` 的 `roles` 里写一段声线描述，不要模仿真人或现有角色。
+2. 按 `tools/voices/build.py` 开头的说明，依次运行 `refs <id>` 和 `build <id>`。新任务只要运行 `build`，会自动补齐缺的台词。
+
+## 检查一遍
+
+- 机库里能选到新角色，刷新后还在。
+- 变身、超级形态、戴帽子都正常，落地时脚贴着停机坪。
+- 任务用乱点的方式也能完成，然后得到奖章、回到地图。
+- `npm run build` 后打开 `dist/index.html` 再试一次。

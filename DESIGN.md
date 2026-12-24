@@ -87,5 +87,40 @@ title、map、fly、arrive、game、party、book、paint、parent 场景。
 ## scenes.js 追加
 飞行约 20 秒加互动事件（吹乌云、悬停陪小鸟、气球吊运）、亲手降落、星星罐与桨叶拖尾、地图彩蛋、小岛等级、贴贴乐园（toys）、串门、两人模式、睡前式休息。
 
-## 太阳花飞甲（超级形态，原创）
-由茶壶、叶片和向日葵演变：接住太阳种子 → 叶片机翼展开 → 种子喷射舱弹出 → 胸甲合拢、太阳核心点亮 → 叶芽头冠 → 双层花瓣桨叶绽放。持续 9 秒，不占路程时间；没接到会再来一次。美术在 `js/super.js`（`CP.superArt`），流程在 `scenes.fly.boost`。
+---
+# v3：四架直升机（与上文冲突时以本节为准）
+
+孩子选谁当主角都可以，默认安安；也能带伙伴一起飞。旧主角团团及花瓣、茶壶元素已移除。四位主角是机械角色，台词和画面不提花瓣、动植物身体部位。全部原创，不模仿任何现有动画、机甲、口号、旋律。
+
+| id | 名字 | 机型 | 性格 | 超级形态 | 专长任务 |
+|---|---|---|---|---|---|
+| anan | 安安 | 白橙救援机 | 沉稳可靠、温暖，像队长 | 晨光飞甲 | sea 雾海寻人 |
+| paopao | 泡泡 | 黄色玻璃泡轻型机 | 活泼好奇、爱笑 | 穹顶飞甲 | paint 天空画画 |
+| dali | 大力 | 绿色双旋翼运输机 | 憨厚、力气大、慢悠悠 | 双环飞甲 | tower 盖高楼 |
+| jifeng | 疾风 | 蓝色共轴高速机 | 爽快、爱冒险 | 疾风飞甲 | chase 追风筝 |
+
+另有 team「一起出动」：四架一起上。五座岛的小游戏所有主角都能玩。
+
+## 可扩展约定
+- 一个角色一个文件 `js/heroes/<id>.js`（造型、台词、声线、飞行特效），一个任务一个文件 `js/missions/<id>.js`（名字、主持居民、颜色、奖章图案、玩法），登记后各场景自动读取。写法见 `docs/EXTEND.md`。
+- 场景里不写死角色或任务 id。机库一页 4 位，任务按钮一页 3 个，贴纸册一页 5 枚奖章，多了自动翻页；地图推荐做得最少的任务。
+- 缺台词用通用句，缺配音用系统语音；存档里不认识的角色回到第一位。
+
+## 任务玩法
+- **sea**：夜晚起雾的海面。手指拖动探照灯，照住小船约 0.8 秒就点亮它（船上是岛民），找到 3/4/5 艘后小船跟着安安回到灯塔。没找到的船会偶尔闪一下灯。
+- **paint**：沿虚线拖动泡泡，喷出彩色烟画线；只能顺着往前走，松手不清空。一共三幅：彩虹（三道弧）、爱心等，画完图案活过来。
+- **tower**：大力吊着一层楼左右慢慢飞，点一下放下去；歪一点会自动扶正，差太远会弹回来重放。盖 4/5/6 层再加屋顶，每层住进一位岛民。
+- **chase**：疾风在天上追被风吹走的风筝，拖动上下左右飞；靠近就抓住，风筝排队跟在后面；穿过灯环会加速。抓 5/6/7 只，没抓到的会再飞回来。
+- **team**：依次出现 4 个难题（顺序随机），孩子点底部头像选谁来帮忙：石头挡路→大力，乌云遮天→疾风，天黑找不到小船→安安，天空灰灰的→泡泡。选错时那位试一下、摇摇头，说找别人。选对后孩子连点几下帮忙。最后四架变成超级形态，一起把大星星灯托上天。
+
+## 接口
+- `CP.save`：`hero`、`mates`（伙伴 id 数组，不含主角）、`paint`（桨叶颜色，`''` 为原色）、`medals:{任务id:次数}`。
+- `CP.heroIds`；`CP.hero.info[id]`：`{name,color,bg,sup,...}`。
+- `CP.hero.draw(ctx,id,x,y,s,o)`：中心点，s=1 时直升机约 300 宽、220 高，机器人约 280 高。`o={mode:'heli'|'robot', morph:0..1, sup:0..1（需 morph:1）, power:0..1 喷焰, tilt, happy, sleepy, talk, hat, paint, noArm}`。直升机机头朝右；超级形态正面朝前，向右飞时 tilt 约 0.45。正在说话的角色会自动动嘴（`CP.speaking`）。
+- `CP.hero.portrait(ctx,id,x,y,r,{on,happy})` 圆头像；`reach(ctx,id,x1,y1,x2,y2,grab)` 机械臂；`energy(ctx,x,y,s)` 能量核；`hoop(ctx,x,y,s,front,lit)` 灯环；`pad(ctx,x,y,s,{wind,glow})` 停机坪；`warm(id)` 预热贴图。
+- `CP.kit`（minigames.js）：`mission(id, 信息, g => ({hello, hint(), busy?(), tick(dt), draw(ctx), down, move, up, hand(ctx,p)}))`、`lines({键:[...]})`、`say(who, ...文本)`（生成 lines 的值）、`pilot, dots, handTap, handDrag, hop, near, blob, rr, clamp, dist, sfx, burst…`。define 已负责单指过滤、闲置提示、两人轮流、`g.finish(键)` 和难度 `g.level`，请参照 minigames.js 里现有五个游戏的写法。
+- 任务文件：`js/missions/<id>.js`，每个一个 IIFE，各自登记台词，只用 `CP.kit`、`CP.art`、`CP.hero`、`CP.fx`、`CP.util`。
+- 台词 who：`hero` 表示当前主角（四架都会配音）；也可写具体 id。`CP.audio.say(text,{who})`。`js/voices.js` 含安安和居民，`js/voices-<id>.js` 按需加载：`CP.audio.loadVoice(id)`。
+
+## 文件分工（并行开发时只改自己的文件）
+heroes/core/minigames/index.html/DESIGN：主程；scenes：流程；missions/sea+paint、missions/tower+chase、missions/team：任务；audio+tools：声音与打包。

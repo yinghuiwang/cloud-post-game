@@ -7,7 +7,7 @@ const opts = { minify: true, charset: 'utf8', target: 'es2020', legalComments: '
 
 let html = read('index.html');
 const all = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]);
-const app = all.filter(f => f !== 'js/voices.js');
+const app = all.filter(f => !/^js\/voices(-\w+)?\.js$/.test(f));
 if (app.length < 5) throw new Error('index.html 里的脚本数量不对');
 
 fs.rmSync(out, { recursive: true, force: true });
@@ -26,7 +26,14 @@ function put(file, text) {
 }
 
 const js = app.map(f => esbuild.transformSync(read(f), opts).code.trim()).join('\n');
-const tags = [`<script src="${emit('game', js)}"></script>`];
+// 主角配音各自成文件，选到谁才加载；这里只告诉游戏带指纹的文件名
+const heroVoices = {};
+for (const f of fs.readdirSync(path.join(root, 'js')).sort()) {
+  const m = /^voices-(\w+)\.js$/.exec(f);
+  if (m) heroVoices[m[1]] = emit('voices-' + m[1], esbuild.transformSync(read('js/' + f), opts).code.trim());
+}
+const tags = [`<script>(window.CP=window.CP||{}).voiceFiles=${JSON.stringify(heroVoices)}</script>`,
+  `<script src="${emit('game', js)}"></script>`];
 // 配音较大，异步加载，不挡住开始画面
 if (fs.existsSync(path.join(root, 'js/voices.js'))) {
   tags.push(`<script async src="${emit('voices', esbuild.transformSync(read('js/voices.js'), opts).code.trim())}"></script>`);

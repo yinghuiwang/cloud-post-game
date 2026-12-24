@@ -2,11 +2,13 @@
 
 用法（VENV=~/.cache/cloudpost-tts/venv）：
   $VENV/bin/python tools/voices/build.py refs      设计各角色、各情绪的参考音
-  $VENV/bin/python tools/voices/build.py samples   试听样音 -> ~/.cache/cloudpost-tts/samples
-  $VENV/bin/python tools/voices/build.py build     补齐缺失台词并写出 js/voices.js
+  $VENV/bin/python tools/voices/build.py samples   试听样音 -> ~/.cache/cloudpost-tts/samples（主角在 samples-heroes）
+  $VENV/bin/python tools/voices/build.py build     补齐缺失台词并写出 js/voices.js（居民和安安）与 js/voices-<主角>.js
+  $VENV/bin/python tools/voices/build.py write     不生成，只把已有台词写出
+后面可跟角色 id，只处理这些角色，例如 build paopao dali。中断后重跑会接着做，但不要同时开两个 build。
 环境变量 WHISPER_PY 可指定装有 mlx-whisper 的 Python。
 """
-import base64, difflib, gc, hashlib, json, os, re, shutil, subprocess, sys
+import base64, difflib, gc, hashlib, json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 
 WORK = Path.home() / ".cache/cloudpost-tts"
@@ -22,7 +24,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 CFG = json.loads((HERE / "voices.json").read_text("utf-8"))
 REFS, LINES, SAMPLES = WORK / "refs", WORK / "lines", WORK / "samples"
-SR, TARGET, PASS, TRIES = 24000, -18.0, 0.86, 5
+SR, TARGET, PASS, TRIES, CHUNK = 24000, -18.0, 0.86, 5, 40
 
 
 def digest(*parts):
@@ -109,8 +111,8 @@ def ref_path(who, emo):
     return REFS / f"{who}-{emo}-{key}.wav"
 
 
-def make_refs(clone=None):
-    todo = [w for w in CFG["roles"] if any(not ref_path(w, e).exists() for e in CFG["emotions"])]
+def make_refs(clone=None, roles=None):
+    todo = [w for w in roles or CFG["roles"] if any(not ref_path(w, e).exists() for e in CFG["emotions"])]
     if not todo:
         return
     REFS.mkdir(parents=True, exist_ok=True)
@@ -162,7 +164,7 @@ def mood_of(text):
 
 
 def norm(line):
-    who = line["who"] if line["who"] in CFG["roles"] else "tuantuan"
+    who = line["who"]
     emo = line.get("emo") or CFG.get("line_emotions", {}).get(line["text"])
     if emo not in CFG["emotions"]:
         emo = mood_of(line["text"])
@@ -173,44 +175,53 @@ def line_path(who, emo, text):
     return LINES / f"{who}-{digest(CFG['clone_model'], ref_path(who, emo).name, text)}.wav"
 
 
+def synth_chunk(model, todo):
+    """回听不合格就换随机种子重来，保留得分最高的一版"""
+    best, made = {}, []
+    for n in range(TRIES):
+        batch = [it for it in todo if best.get(it, (-1,))[0] < PASS]
+        if not batch:
+            break
+        tmp = []
+        for it in batch:
+            who, emo, text = it
+            chars = max(3, len(hanzi(text)))
+            mx.random.seed(int(digest(*it, n), 16) % 2**31)
+            r = list(model.generate(text=text, lang_code="chinese", ref_audio=str(ref_path(who, emo)),
+                                    ref_text=CFG["refs"][emo], max_tokens=int(chars * 7 + 40)))
+            x = polish(np.concatenate([np.array(y.audio) for y in r]))
+            p = line_path(*it).with_suffix(f".{n}.tmp.wav")
+            sf.write(p, x, SR)
+            made.append(p)
+            tmp.append((p, len(x) / SR / chars))
+        for it, (p, pace), h in zip(batch, tmp, transcribe([p for p, _ in tmp])):
+            s = score(it[2], h)
+            if not 0.11 <= pace <= 0.65:  # 每字秒数异常：吞字或拖长
+                s = min(s, 0.5)
+            if s > best.get(it, (-1,))[0]:
+                best[it] = (s, p, h)
+        print(f"第 {n + 1} 轮生成 {len(batch)} 句，仍不合格 {sum(best[i][0] < PASS for i in todo)} 句", flush=True)
+    for it in todo:
+        s, p, h = best[it]
+        meta = {"who": it[0], "emo": it[1], "text": it[2], "heard": h, "score": round(s, 3)}
+        line_path(*it).with_suffix(".json").write_text(json.dumps(meta, ensure_ascii=False), "utf-8")
+        shutil.copy(p, line_path(*it))
+    for p in made:
+        p.unlink()
+
+
 def synth(items):
-    """生成缺失台词；回听不合格就换随机种子重来，保留得分最高的一版"""
+    """生成缺失台词，返回每句的回听结果"""
     LINES.mkdir(parents=True, exist_ok=True)
     todo = [it for it in items if not line_path(*it).exists()]
     print(f"共 {len(items)} 句，需生成 {len(todo)} 句", flush=True)
     if todo:
-        make_refs()
-        model = load(CFG["clone_model"])
-        best = {}
-        for n in range(TRIES):
-            batch = [it for it in todo if best.get(it, (-1,))[0] < PASS]
-            if not batch:
-                break
-            tmp = []
-            for it in batch:
-                who, emo, text = it
-                chars = max(3, len(hanzi(text)))
-                mx.random.seed(int(digest(*it, n), 16) % 2**31)
-                r = list(model.generate(text=text, lang_code="chinese", ref_audio=str(ref_path(who, emo)),
-                                        ref_text=CFG["refs"][emo], max_tokens=int(chars * 7 + 40)))
-                x = polish(np.concatenate([np.array(y.audio) for y in r]))
-                p = line_path(*it).with_suffix(f".{n}.tmp.wav")
-                sf.write(p, x, SR)
-                tmp.append((p, len(x) / SR / chars))
-            for it, (p, pace), h in zip(batch, tmp, transcribe([p for p, _ in tmp])):
-                s = score(it[2], h)
-                if not 0.11 <= pace <= 0.65:  # 每字秒数异常：吞字或拖长
-                    s = min(s, 0.5)
-                if s > best.get(it, (-1,))[0]:
-                    best[it] = (s, p, h)
-            print(f"第 {n + 1} 轮生成 {len(batch)} 句，仍不合格 {sum(best[i][0] < PASS for i in todo)} 句", flush=True)
-        for it in todo:
-            s, p, h = best[it]
-            meta = {"who": it[0], "emo": it[1], "text": it[2], "heard": h, "score": round(s, 3)}
-            shutil.copy(p, line_path(*it))
-            line_path(*it).with_suffix(".json").write_text(json.dumps(meta, ensure_ascii=False), "utf-8")
-        for p in LINES.glob("*.tmp.wav"):
-            p.unlink()
+        make_refs(roles=list(dict.fromkeys(it[0] for it in todo)))
+        model, t0 = load(CFG["clone_model"]), time.time()
+        for i in range(0, len(todo), CHUNK):  # 分批存盘，中断了不用从头来
+            synth_chunk(model, todo[i:i + CHUNK])
+            n = min(i + CHUNK, len(todo))
+            print(f"进度 {n}/{len(todo)}，平均每句 {(time.time() - t0) / n:.1f} 秒", flush=True)
     metas = [json.loads(line_path(*it).with_suffix(".json").read_text("utf-8")) for it in items]
     for m in metas:
         if m["score"] < PASS:
@@ -218,36 +229,68 @@ def synth(items):
     return metas
 
 
-def samples():
-    SAMPLES.mkdir(parents=True, exist_ok=True)
-    items = [tuple(s) for s in CFG["samples"]]
+def samples(roles):
+    items = [tuple(s) for s in CFG["samples"] if not roles or s[0] in roles]
     for i, (it, m) in enumerate(zip(items, synth(items)), 1):
-        mp3 = SAMPLES / f"{i:02d}-{it[0]}-{it[1]}.mp3"
+        hero = (ROOT / "js/heroes" / f"{it[0]}.js").exists()
+        mp3 = WORK / "samples-heroes" / f"{it[0]}-{it[1]}.mp3" if hero else SAMPLES / f"{i:02d}-{it[0]}-{it[1]}.mp3"
+        mp3.parent.mkdir(parents=True, exist_ok=True)
         write_mp3(line_path(*it), mp3)
         x = sf.read(line_path(*it))[0]
-        print(f"{mp3.name} {len(x) / SR:.1f}s 响度{loudness(x):.1f} 得分{m['score']} 原文：{it[2]} 回听：{m['heard']}")
+        print(f"{mp3.name} {len(x) / SR:.1f}s {len(hanzi(it[2])) * SR / len(x):.1f}字/秒 响度{loudness(x):.1f} 得分{m['score']} 原文：{it[2]} 回听：{m['heard']}")
 
 
-def build():
+def collect():
+    """登记过的台词：{文件名: {"角色|台词": (角色, 情绪, 台词)}}"""
     r = subprocess.run(["node", str(HERE / "collect.js")], stdout=subprocess.PIPE, text=True)
     if r.returncode:
         sys.exit("台词收集失败")
-    src = json.loads(r.stdout)
-    if not src:
+    files, skip = {"voices.js": {}}, set()
+    for l in json.loads(r.stdout):
+        if l["who"] not in CFG["roles"]:
+            skip.add(l["who"])
+            continue
+        it = norm(l)
+        files.setdefault(f"voices-{it[0]}.js" if l.get("own") else "voices.js", {})[f"{it[0]}|{l['text']}"] = it
+    if skip:
+        print("voices.json 里还没有这些角色的声线，先用系统语音：" + "、".join(sorted(skip)))
+    if not any(files.values()):
         sys.exit("没有登记任何台词（CP.lines 为空）")
-    items = {f"{norm(l)[0]}|{l['text']}": norm(l) for l in src}
-    synth(list(items.values()))
-    out = []
-    for key, it in sorted(items.items()):
-        mp3 = line_path(*it).with_suffix(".mp3")
-        if not mp3.exists():
-            write_mp3(line_path(*it), mp3)
-        out.append(f"{json.dumps(key, ensure_ascii=False)}:\"{base64.b64encode(mp3.read_bytes()).decode()}\"")
-    js = "// 生成物，请勿手改：tools/voices/build.py\n(window.CP = window.CP || {}).voiceData = {\n" + ",\n".join(out) + "\n};\n"
-    (ROOT / "js/voices.js").write_text(js, "utf-8")
-    print(f"js/voices.js：{len(out)} 句，{len(js) / 1e6:.2f} MB")
+    return files
+
+
+def write(roles, files=None):
+    """写出 js/voices*.js；缺的台词跳过（游戏里会用系统语音代替）"""
+    for name, items in (files or collect()).items():
+        if roles and not any(it[0] in roles for it in items.values()):
+            continue
+        out = []
+        for key, it in sorted(items.items()):
+            wav = line_path(*it)
+            if not wav.exists():
+                continue
+            mp3 = wav.with_suffix(".mp3")
+            if not mp3.exists():
+                write_mp3(wav, mp3)
+            out.append(f"{json.dumps(key, ensure_ascii=False)}:\"{base64.b64encode(mp3.read_bytes()).decode()}\"")
+        js = ("// 生成物，请勿手改：tools/voices/build.py\nwindow.CP = window.CP || {};\n"
+              "CP.voiceData = Object.assign(CP.voiceData || {}, {\n" + ",\n".join(out) + "\n});\n")
+        (ROOT / "js" / name).write_text(js, "utf-8")
+        lack = len(items) - len(out)
+        print(f"js/{name}：{len(out)} 句，{len(js) / 1e6:.2f} MB" + (f"，还缺 {lack} 句" if lack else ""), flush=True)
+
+
+def build(roles):
+    files = collect()
+    synth([it for items in files.values() for it in items.values() if not roles or it[0] in roles])
+    write(roles, files)
 
 
 if __name__ == "__main__":
-    cmds = {"refs": make_refs, "samples": samples, "build": build}
-    cmds.get(sys.argv[1] if len(sys.argv) > 1 else "", lambda: sys.exit(__doc__))()
+    cmds = {"refs": lambda roles: make_refs(roles=roles), "samples": samples, "build": build, "write": write}
+    cmd, roles = (sys.argv[1:2] or [""])[0], sys.argv[2:]
+    if cmd not in cmds:
+        sys.exit(__doc__)
+    if bad := [r for r in roles if r not in CFG["roles"]]:
+        sys.exit(f"没有这个角色：{' '.join(bad)}")
+    cmds[cmd](roles)

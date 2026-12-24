@@ -1,0 +1,317 @@
+// 直升机引擎：登记角色、画直升机 / 机器人 / 超级形态、头像、机械臂和场地道具
+// 每个角色在 js/heroes/<id>.js 里登记，加新角色见 docs/EXTEND.md
+// 机身零件用 SVG 描述，首次使用时画进离屏画布；桨叶、表情、火焰实时绘制
+(function () {
+  'use strict';
+  const CP = window.CP = window.CP || {};
+  const TAU = Math.PI * 2;
+  let bare = false; // 为真时不画静态风扇，改由实时转动的风扇代替
+
+  // ───────── SVG 绘图工具 ─────────
+  let uid = 0, INK = '#17564d', swap = null; // swap：派生角色的换色表
+  const tone = c => swap && swap[c] || c;
+  const f = n => Math.round(n * 10) / 10, D2R = Math.PI / 180;
+  const mix = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+  const lite = (c, k) => mix(c, '#ffffff', k), dark = (c, k) => mix(c, INK, k);
+  const G = (s, x = 0, y = 0, r = 0, k = 1, ky = k) => `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(r)}) scale(${k} ${ky})">${s}</g>`;
+  const M = s => s + `<g transform="scale(-1 1)">${s}</g>`;
+  const P = (d, fill = 'none', w = 5, ink = INK, extra = '') => `<path d="${d}" fill="${tone(fill)}" stroke="${w ? ink : 'none'}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" ${extra}/>`;
+  const E = (x, y, rx, ry, fill, w = 5, extra = '') => `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(rx)}" ry="${f(ry)}" fill="${tone(fill)}" stroke="${w ? INK : 'none'}" stroke-width="${w}" ${extra}/>`;
+  const eD = (x, y, rx, ry) => `M${f(x - rx)} ${f(y)}A${rx} ${ry} 0 1 1 ${f(x + rx)} ${f(y)}A${rx} ${ry} 0 1 1 ${f(x - rx)} ${f(y)}Z`;
+  // 有体积的部件：暗部 + 主色渐变 + 高光边 + 描边；inner 会被裁在形状内
+  function S(d, c, o = {}) {
+    c = tone(c);
+    const i = 's' + (++uid), t = o.t ?? 9, w = o.w ?? 5;
+    return `<clipPath id="${i}"><path d="${d}"/></clipPath><linearGradient id="${i}g" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="${lite(c, .38)}"/><stop offset=".55" stop-color="${c}"/><stop offset="1" stop-color="${dark(c, .1)}"/></linearGradient>
+    <g clip-path="url(#${i})"><path d="${d}" fill="${dark(c, .34)}"/><path d="${d}" fill="url(#${i}g)" transform="translate(${-t * .7} ${-t})"/>${o.inner || ''}<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="${t * .55}" transform="translate(${t * .55} ${t * .7})" stroke-dasharray="${o.dash || '70 900'}" stroke-linecap="round"/></g>` + P(d, 'none', w);
+  }
+  function cap(x1, y1, x2, y2, r1, r2, c, o) {                       // 上下粗细不同的胶囊
+    const a = Math.atan2(y2 - y1, x2 - x1), nx = -Math.sin(a), ny = Math.cos(a);
+    return S(`M${f(x1 + nx * r1)} ${f(y1 + ny * r1)}A${r1} ${r1} 0 0 1 ${f(x1 - nx * r1)} ${f(y1 - ny * r1)}L${f(x2 - nx * r2)} ${f(y2 - ny * r2)}A${r2} ${r2} 0 0 1 ${f(x2 + nx * r2)} ${f(y2 + ny * r2)}Z`, c, { t: 6, ...o });
+  }
+  const glow = (x, y, r, c, a = .8) => { const i = 'w' + (++uid); c = tone(c); return `<radialGradient id="${i}"><stop offset="0" stop-color="${c}" stop-opacity="${a}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient><circle cx="${x}" cy="${y}" r="${r}" fill="url(#${i})"/>`; };
+  const core = (r, c) => glow(0, 0, r * 2.4, c, .7) + E(0, 0, r, r, '#fff8e2') + E(0, 0, r * .66, r * .66, c, 3) + E(-r * .22, -r * .25, r * .2, r * .16, '#fff', 0);
+  const seam = (d, w = 3) => P(d, 'none', w, INK, 'stroke-opacity=".45"');
+
+  // ───────── 零件 ─────────
+  function R(p, r = 10) {                                            // 圆角多边形
+    let d = ''; const n = p.length;
+    p.forEach((b, i) => { const a = p[(i + n - 1) % n], c = p[(i + 1) % n], q = b[2] ?? r;
+      const go = t => { const l = Math.hypot(t[0] - b[0], t[1] - b[1]), k = Math.min(q, l / 2) / l; return f(b[0] + (t[0] - b[0]) * k) + ' ' + f(b[1] + (t[1] - b[1]) * k); };
+      d += (i ? 'L' : 'M') + go(a) + `Q${f(b[0])} ${f(b[1])} ${go(c)}`; });
+    return d + 'Z';
+  }
+  const box = (x, y, w, h, r) => R([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], r);
+  const ST = '#b8c5d1', GL = '#26405f';
+  const glass = (d, inner = '', c = GL) => S(d, c, { t: 5, dash: '60 900', inner: P('M-300 260L40 -260H86L-254 260ZM-230 260L110 -260H124L-216 260Z', '#fff', 0, INK, 'opacity=".13"') + inner });
+  const mast = (x, y, h) => cap(x, y, x, y - h, 9, 7, ST) + P(`M${x - 18} ${y - h * .35}H${x + 18}`, 'none', 7) + P(`M${x - 14} ${y - h * .35}L${x - 12} ${y - h}M${x + 14} ${y - h * .35}L${x + 12} ${y - h}`, 'none', 4);
+  const prop = (n, L, c, a0 = 20) => bare ? '' : E(0, 0, L, L, c, 0, 'opacity=".16"') + Array.from({ length: n }, (_, i) => G(S(box(0, -6, L, 12, 5), c, { t: 3, w: 4 }), 0, 0, a0 + i * 360 / n)).join('') + E(0, 0, 9, 9, ST, 4);
+  const wheel = (x, y, r) => E(x, y, r, r, '#46536a') + E(x, y, r * .48, r * .48, ST, 4);
+  const ring = (r, w, c) => `<circle r="${r}" fill="none" stroke="${INK}" stroke-width="${w + 9}"/><circle r="${r}" fill="none" stroke="${tone(c)}" stroke-width="${w}"/><circle r="${r + w * .22}" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="3"/>`;
+  const wingBlade = (L, w, c, tip) => S(R([[0, -w * .45], [L * .3, -w], [L * .92, -w * .8], [L, w * .3], [L * .3, w * .75], [0, w * .45]], 9), c, { t: 7, inner: P(`M${L * .8} -90H${L + 20}V90H${L * .74}Z`, tip, 4) + seam(`M${L * .1} 0H${L * .74}M${L * .34} ${-w}V${w}`, 4) });
+  const truss = (x1, y1, x2, y2, h1, h2, n, c) => { let z = ''; for (let i = 0; i <= n; i++) { const k = i / n, x = x1 + (x2 - x1) * k, y = y1 + (y2 - y1) * k, h = (h1 + (h2 - h1) * k) * (i % 2 ? 1 : -1); z += (i ? 'L' : 'M') + f(x) + ' ' + f(y + h); } const d = z + `M${x1} ${y1 - h1}L${x2} ${y2 - h2}M${x1} ${y1 + h1}L${x2} ${y2 + h2}`; return P(d, 'none', 14) + P(d, 'none', 6, c); };
+  const bolts = a => a.map(([x, y]) => E(x, y, 4, 4, '#fff', 3)).join('');
+
+  const fist = c => G(S(box(-19, 0, 38, 34, 11), c, { t: 5 }) + seam('M-7 14V32M6 14V32') + S(box(-27, 4, 16, 22, 7), c, { t: 3, w: 4 }), 0, 62);
+
+  // ───────── 角色表 ─────────
+  // face：[x,y,眼距,大小]；rotor：[x,y,叶数,长,宽,转向]；fans：超级形态的风扇 [x,y,半径,叶数]；hat：[x,y,角度,大小]
+  // gear：中心到起落架底的距离；main：配音放在 voices.js 里、随游戏一起加载的默认主角
+  const HEROES = {}, IDS = [];
+  // 登记角色。def.like 借用已有角色的机身，def.swap 换颜色 { 原色: 新色 }，def.part 只写要改的零件
+  function add(id, def) {
+    const base = HEROES[def.like] || {};
+    if (def.like && !HEROES[def.like]) throw new Error('角色 ' + id + ' 借用的 ' + def.like + ' 还没登记');
+    const h = { gear: 100, bump: 1, speed: 2.6, ...base, main: false, flair: null, lines: {}, voice: null, ...def };
+    h.swap = { ...base.swap, ...def.swap };
+    const c = v => def.swap && def.swap[v] || v;
+    if (def.like) {
+      h.part = { ...base.part, main: c(base.part.main), sec: c(base.part.sec), light: c(base.part.light), ...def.part };
+      for (const k of ['color', 'blade', 'blade2', 'tip', 'fan']) if (!def[k] && base[k]) h[k] = c(base[k]);
+      if (base.tail && !def.tail) h.tail = [...base.tail.slice(0, 4), c(base.tail[4])];
+    }
+    if (!HEROES[id]) IDS.push(id);
+    HEROES[id] = h;
+    CP.audio.addVoice(id, h.voice, !h.main); // 没写声线就用默认的系统语音参数
+  }
+  const known = id => HEROES[id] ? id : IDS[0]; // 不认识的一律用第一位
+  const K = 0.56, PX = 1.5; // 设计稿尺寸 → 游戏尺寸；离屏画布的像素密度
+
+  // ───────── 分层贴图 ─────────
+  // 每层：[内容, 取景框 x, y, 宽, 高]
+  const arm1 = (o, s) => cap(0, 0, 0, 58, 15, 13, ST) + E(0, 60, 13, 13, ST, 4) + o.shoulder(s);
+  const LAYERS = {
+    heli: o => [o.heli(), -290, -225, 580, 440],
+    back: o => [o.back(), -230, -290, 460, 420],
+    wings: o => { bare = true; const s = o.wings(!!o.isLate); bare = false; return [s, -350, -300, 700, 440]; },
+    wingsTop: o => { bare = true; const s = o.wings(true); bare = false; return [s, -350, -300, 700, 440]; },
+    leg0: o => [cap(o.lx - 10, 62, o.lx, 122, 19, 17, ST) + G(o.shin(false), o.lx + 4, 122), 0, 36, 150, 224],
+    leg1: o => [cap(o.lx - 10, 62, o.lx, 122, 19, 17, ST) + G(o.shin(true), o.lx + 4, 122, -5), 0, 36, 170, 224],
+    upper0: o => [arm1(o, 0), -60, -70, 130, 156],
+    upper1: o => [arm1(o, 1), -70, -90, 180, 180],
+    fore0: o => [o.fist(1) + o.fore(0), -56, -24, 112, 138],
+    fore1: o => [o.fist(1) + o.fore(1), -60, -90, 140, 204],
+    hips: o => [S(R([[-46, 30], [46, 30], [38, 72], [16, 92], [-16, 92], [-38, 72]], 9), o.sec, { t: 6 }), -60, 20, 120, 84],
+    chest0: o => [cap(0, -92, 0, -112, 17, 15, ST) + o.chest(false), -125, -140, 250, 200],
+    chest1: o => [cap(0, -92, 0, -112, 17, 15, ST) + o.chest(true), -125, -140, 250, 210],
+    head0: o => [o.head(false, false), -110, -125, 220, 200],
+    head1: o => [o.head(true, true), -140, -180, 280, 260]
+  };
+  const cache = {};
+  function layer(id, name) {
+    const key = id + name;
+    if (cache[key]) return cache[key];
+    INK = HEROES[id].ink; swap = HEROES[id].swap;
+    const [svg, x, y, w, h] = LAYERS[name](HEROES[id].part), l = cache[key] = { x, y, w, h, img: null };
+    const im = new Image(), pw = Math.round(w * PX), ph = Math.round(h * PX);
+    im.onload = () => {
+      const c = document.createElement('canvas'); c.width = pw; c.height = ph;
+      c.getContext('2d').drawImage(im, 0, 0, pw, ph); l.img = c; // 之后只画位图，保证流畅
+    };
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${pw}" height="${ph}" viewBox="${x} ${y} ${w} ${h}">${svg}</svg>`);
+    return l;
+  }
+  const put = (c, id, name) => { const l = layer(id, name); if (l.img) c.drawImage(l.img, l.x, l.y, l.w, l.h); };
+  function warm(id) { for (const n in LAYERS) layer(id, n); }
+
+  // ───────── 实时部分 ─────────
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const seg = (k, a, b) => clamp((k - a) / (b - a), 0, 1);
+  const ease = t => t * t * (3 - 2 * t);
+  const snap = t => { const u = t - 1; return t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.9 * u * u * u + 1.9 * u * u; };
+  function fillS(c, fill, ink, w) { if (fill) { c.fillStyle = fill; c.fill(); } if (ink) { c.strokeStyle = ink; c.lineWidth = w; c.stroke(); } }
+
+  function drawRotor(c, h, r, i, k, paint) {
+    const [x, y, n, L0, w0, dir] = r, L = L0 * k, sq = 0.2, base = paint || (i && h.blade2) || h.blade;
+    if (L < 20) return;
+    c.save(); c.translate(x, y); c.lineJoin = 'round';
+    c.globalAlpha *= 0.16; c.beginPath(); c.ellipse(0, 0, L, L * sq, 0, 0, TAU); fillS(c, base); c.globalAlpha /= 0.16;
+    const w = Math.max(w0, 15), list = [];
+    for (let j = 0; j < n; j++) list.push(CP.time * 11 * dir + j * TAU / n + i);
+    list.sort((p, q) => Math.sin(p) - Math.sin(q));
+    for (const a of list) {
+      const C = Math.cos(a), Z = Math.sin(a);
+      const part = (t0, t1, a0, a1, col) => {
+        const q = (t, v) => [C * L * t - Z * v, (Z * L * t + C * v) * sq - 10 * t * (1 - t)];
+        c.beginPath(); c.moveTo(...q(t0, a0)); c.lineTo(...q(t1, a1)); c.lineTo(...q(t1, -a1)); c.lineTo(...q(t0, -a0)); c.closePath(); fillS(c, col, h.ink, 4);
+      };
+      part(0.06, 0.2, 7, 9, ST); part(0.18, 0.86, w, w, base); part(0.86, 1, w, w * 0.8, h.tip);
+    }
+    c.beginPath(); c.roundRect ? c.roundRect(-20, -14, 40, 20, 8) : c.rect(-20, -14, 40, 20); fillS(c, ST, h.ink, 5);
+    c.beginPath(); c.ellipse(0, -15, 10, 6, 0, 0, TAU); fillS(c, h.tip, h.ink, 4);
+    c.restore();
+  }
+  function drawFan(c, h, x, y, r, n, col, speed) {
+    c.save(); c.translate(x, y); c.rotate(CP.time * (speed || 12));
+    c.globalAlpha *= 0.2; c.beginPath(); c.arc(0, 0, r, 0, TAU); fillS(c, col); c.globalAlpha /= 0.2;
+    for (let i = 0; i < n; i++) { c.rotate(TAU / n); c.beginPath(); c.moveTo(0, -5); c.lineTo(r, -7); c.lineTo(r, 5); c.lineTo(0, 4); c.closePath(); fillS(c, col, h.ink, 4); }
+    c.beginPath(); c.arc(0, 0, Math.min(10, r * 0.3), 0, TAU); fillS(c, ST, h.ink, 4); c.restore();
+  }
+  // 灯光表情：眨眼、笑、困、说话
+  function drawFace(c, h, spot, o) {
+    const [x, y, gap, k] = spot, t = CP.time;
+    c.save(); c.translate(x, y); c.scale(k, k); c.lineCap = c.lineJoin = 'round';
+    const g = c.createRadialGradient(0, 4, 2, 0, 4, gap * 2.1); g.addColorStop(0, h.led + '59'); g.addColorStop(1, h.led + '00');
+    c.fillStyle = g; c.fillRect(-gap * 2.1, 4 - gap * 2.1, gap * 4.2, gap * 4.2);
+    const p = (t + h.name.charCodeAt(0) % 5) % 3.9, open = p < 0.16 ? 1 - Math.sin(p / 0.16 * Math.PI) : 1;
+    for (const s of [-1, 1]) {
+      c.save(); c.translate(s * gap, 0); c.beginPath();
+      if (o.sleepy) { c.arc(0, -4, 12, 0.15 * Math.PI, 0.85 * Math.PI); fillS(c, null, h.led, 6); }
+      else if (o.happy && !o.bold) { c.arc(0, 8, 13, 1.12 * Math.PI, 1.88 * Math.PI); fillS(c, null, h.led, 8); }
+      else {
+        c.scale(1, Math.max(0.12, open));
+        if (o.bold) { c.scale(-s, 1); c.moveTo(-13, -15); c.quadraticCurveTo(0, -14, 12, -7); c.lineTo(12, 7); c.quadraticCurveTo(12, 17, 0, 17); c.quadraticCurveTo(-13, 17, -13, 6); c.closePath(); }
+        else c.ellipse(0, 0, 11, 17, 0, 0, TAU);
+        fillS(c, h.led); c.beginPath(); c.ellipse(-3, -7, 4, 5, 0, 0, TAU); fillS(c, '#fff');
+      }
+      c.restore();
+    }
+    c.beginPath();
+    if (o.talk) { c.ellipse(0, 28, 11, 3 + 9 * Math.abs(Math.sin(t * 9) * Math.cos(t * 3.7)), 0, 0, TAU); fillS(c, h.led); }
+    else if (o.sleepy) { c.arc(0, 26, 5, 0, TAU); fillS(c, null, h.led, 5); }
+    else { const d = o.happy ? 17 : 14; c.moveTo(-d, 21); c.quadraticCurveTo(0, o.happy ? 43 : 37, d, 21); if (o.happy) { c.closePath(); fillS(c, h.led, h.led, 5); } else fillS(c, null, h.led, 6); }
+    c.restore();
+  }
+  function drawHat(c, id, x, y, a, k) { c.save(); c.translate(x, y); c.rotate(a + Math.sin(CP.time * 3.4) * 0.03); c.scale(k, k); CP.art.hat(c, id); c.restore(); }
+
+  function drawHeli(c, id, h, o, fold) {
+    if (h.side) { // 侧面看过去的尾部推进桨
+      const [x, y, L] = h.side, q = Math.abs(Math.sin(CP.time * 13)) * 0.8 + 0.2;
+      c.beginPath(); c.ellipse(x, y, 13, L, 0, 0, TAU); c.globalAlpha *= 0.25; fillS(c, h.color); c.globalAlpha /= 0.25;
+      for (const s of [-1, 1]) { c.beginPath(); c.moveTo(x - 8, y); c.lineTo(x - 6, y + s * L * q); c.lineTo(x + 6, y + s * L * q); c.lineTo(x + 8, y); c.closePath(); fillS(c, h.tip, h.ink, 5); }
+      c.beginPath(); c.moveTo(x - 22, y); c.lineTo(x + 8, y - 16); c.lineTo(x + 8, y + 16); c.closePath(); fillS(c, ST, h.ink, 5);
+    }
+    put(c, id, 'heli');
+    if (h.tail) drawFan(c, h, h.tail[0], h.tail[1], h.tail[2], h.tail[3], h.tail[4], 15);
+    drawFace(c, h, h.heli, o);
+    if (o.hat) drawHat(c, o.hat, ...h.hat);
+    h.rotor.forEach((r, i) => drawRotor(c, h, r, i, fold, o.paint));
+  }
+  // s 为 ±1；a、b 是上臂、前臂角度
+  function drawArm(c, id, o, s, a, b, armor) {
+    c.save(); c.scale(s, 1); c.translate(o.sx, o.sy === undefined ? -62 : o.sy); c.rotate(a);
+    c.save(); c.translate(0, 62); c.rotate(b); put(c, id, 'fore' + armor); c.restore();
+    put(c, id, 'upper' + armor); c.restore();
+  }
+  function flames(c, h, o, power) {
+    for (const s of [-1, 1]) {
+      const L = (70 + Math.sin(CP.time * 38 + s) * 12) * power + 14;
+      c.save(); c.translate(s * (o.lx + 12), 236);
+      for (const [w, q, col] of [[19, 1, o.fire[0]], [11, 0.66, o.fire[1]]]) {
+        c.beginPath(); c.moveTo(-w, 0); c.bezierCurveTo(-w * 1.5, L * 0.4 * q, -w * 0.3, L * 0.6 * q, 0, L * q); c.bezierCurveTo(w * 0.3, L * 0.6 * q, w * 1.5, L * 0.4 * q, w, 0); c.closePath(); fillS(c, col);
+      }
+      c.restore();
+    }
+  }
+  // p：0..1 组装进度，零件从四周飞来扣上；k：0..1 装甲进度
+  function drawRobot(c, id, h, o, p, k) {
+    const q = h.part, t = CP.time;
+    const from = (a, b, dx, dy, draw) => { const e = snap(seg(p, a, b)); if (e <= 0) return; c.save(); c.globalAlpha *= clamp(e * 1.5, 0, 1); c.translate(dx * (1 - e), dy * (1 - e)); draw(); c.restore(); };
+    const pop = (v, draw) => { c.save(); const e = 1 + 0.18 * Math.sin(seg(v, 0, 1) * Math.PI); c.scale(e, e); draw(); c.restore(); };
+    const w = snap(seg(k, 0.1, 0.42)), body = seg(k, 0.44, 0.6), leg = seg(k, 0.6, 0.76), top = seg(k, 0.78, 0.94);
+    if (k > 0) {
+      const g = c.createRadialGradient(0, -50, 20, 0, -50, 285); g.addColorStop(0, q.light + 'cc'); g.addColorStop(1, q.light + '00');
+      c.save(); c.globalAlpha *= k; c.fillStyle = g; c.fillRect(-285, -335, 570, 570); c.restore();
+    }
+    if (w < 1) from(0.55, 0.85, 0, -160, () => { c.globalAlpha *= 1 - w; put(c, id, 'back'); });
+    if (w > 0) {
+      const late = top > 0 && h.late, flap = Math.sin(t * 4) * 0.02;
+      c.save(); c.translate(0, -40); c.scale(w * (1 + flap), w * (1 - flap)); c.translate(0, 40);
+      put(c, id, top > 0 ? 'wingsTop' : 'wings');
+      if (h.fans && (late || !h.late)) for (const [x, y, r, n] of h.fans) for (const s of [-1, 1]) drawFan(c, h, s * x, y, r, n, h.fan, s * 10);
+      c.restore();
+    }
+    if (leg > 0) flames(c, q, q, (o.power || 0) * leg);
+    from(0.15, 0.5, 0, 190, () => { for (const s of [-1, 1]) { c.save(); c.scale(s, 1); pop(leg, () => put(c, id, leg > 0 ? 'leg1' : 'leg0')); c.restore(); } put(c, id, 'hips'); });
+    const e = ease(seg(k, 0.2, 0.5)), mix = (a, b) => a + (b - a) * e, wave = o.happy ? Math.sin(t * 7) * 0.22 : Math.sin(t * 2) * 0.05, ar = body > 0 ? 1 : 0;
+    from(0.3, 0.65, -220, 0, () => drawArm(c, id, q, -1, mix(-0.28 + Math.sin(t * 2) * 0.03, -0.6), mix(-0.24, -1.95), ar));
+    if (!o.noArm) from(0.38, 0.72, 220, 0, () => drawArm(c, id, q, 1, mix(o.happy ? -1.19 : -0.3, -0.6), mix(o.happy ? -1.26 + wave : -0.3 + wave, -1.95), ar));
+    from(0, 0.35, 0, 0, () => pop(body, () => put(c, id, body > 0 ? 'chest1' : 'chest0')));
+    from(0.5, 0.85, 0, -210, () => {
+      c.save(); c.translate(0, -154 + Math.sin(t * 2.2) * 2); pop(top, () => put(c, id, top > 0 ? 'head1' : 'head0')); c.restore();
+      drawFace(c, h, h.head, { ...o, bold: k > 0.3 });
+      if (o.hat && k <= 0.02) drawHat(c, o.hat, 0, h.top, 0.08, 1.45);
+    });
+  }
+
+  // o={mode:'heli'|'robot', morph:0..1, sup:0..1, power, tilt, happy, sleepy, talk, hat, paint, noArm}
+  function draw(ctx, id, x, y, s, o) {
+    id = known(id);
+    const h = HEROES[id], sup = clamp(o.sup || 0, 0, 1);
+    const m = clamp(typeof o.morph === 'number' ? o.morph : o.mode === 'robot' ? 1 : 0, 0, 1);
+    o = { ...o, talk: o.talk || CP.speaking === id };
+    ctx.save(); ctx.translate(x, y); ctx.rotate(o.tilt || 0); ctx.scale(s * K, s * K); ctx.lineJoin = ctx.lineCap = 'round';
+    if (m < 0.5) { // 桨叶收拢，机头抬起，缩进光里
+      const e = ease(seg(m, 0.08, 0.5));
+      ctx.save(); ctx.rotate(-e * 1.35); ctx.scale(1 - e * 0.55, 1 - e * 0.55); ctx.globalAlpha *= 1 - ease(seg(m, 0.36, 0.5));
+      drawHeli(ctx, id, h, o, 1 - ease(seg(m, 0, 0.28))); ctx.restore();
+    }
+    if (m > 0.34) drawRobot(ctx, id, h, o, seg(m, 0.34, 1), sup);
+    if (m > 0.2 && m < 0.75) {
+      const a = Math.sin(seg(m, 0.2, 0.75) * Math.PI), g = ctx.createRadialGradient(0, -20, 5, 0, -20, 260);
+      g.addColorStop(0, `rgba(255,255,255,${0.95 * a})`); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fillRect(-260, -280, 520, 520);
+    }
+    ctx.restore();
+  }
+
+  // 圆形头像
+  function portrait(ctx, id, x, y, r, o) {
+    id = known(id); o = o || {};
+    const h = HEROES[id];
+    ctx.save(); ctx.translate(x, y); ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); fillS(ctx, h.bg, o.on ? '#ffb52e' : '#fff', o.on ? r * 0.17 : r * 0.1);
+    ctx.save(); ctx.beginPath(); ctx.arc(0, 0, r * 0.95, 0, TAU); ctx.clip(); ctx.scale(r / 100, r / 100); ctx.translate(0, 168);
+    put(ctx, id, 'chest0'); ctx.save(); ctx.translate(0, -154); put(ctx, id, 'head0'); ctx.restore(); drawFace(ctx, h, h.head, o); ctx.restore(); ctx.restore();
+  }
+  // 伸缩机械臂：肩 → 手；grab 握紧
+  function reach(ctx, id, x1, y1, x2, y2, grab) {
+    const h = HEROES[known(id)], a = Math.atan2(y2 - y1, x2 - x1), d = Math.max(20, Math.hypot(x2 - x1, y2 - y1)), n = 4;
+    ctx.save(); ctx.translate(x1, y1); ctx.rotate(a); ctx.lineJoin = 'round';
+    for (let i = 0; i < n; i++) { const w = 13 - i * 1.8; ctx.beginPath(); ctx.rect(d * i / n - 3, -w, d / n + 3, w * 2); fillS(ctx, i % 2 ? '#e3eaf0' : ST, h.ink, 3.5); }
+    ctx.beginPath(); ctx.arc(0, 0, 17, 0, TAU); fillS(ctx, h.color, h.ink, 4);
+    ctx.translate(d, 0); ctx.beginPath(); ctx.arc(0, 0, 14, 0, TAU); fillS(ctx, h.part.sec, h.ink, 4); // 手掌与三根手指
+    for (const s of [-1, 0, 1]) { ctx.save(); ctx.rotate(s * (grab ? 0.45 : 0.8)); ctx.beginPath(); ctx.rect(9, -5, grab ? 14 : 20, 10); fillS(ctx, h.part.sec, h.ink, 3.5); ctx.restore(); }
+    ctx.restore();
+  }
+
+  // ───────── 道具与场地 ─────────
+  // 能量核：接住后变身
+  function energy(ctx, x, y, s) {
+    const t = CP.time;
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round';
+    const g = ctx.createRadialGradient(0, 0, 10, 0, 0, 110); g.addColorStop(0, 'rgba(255,240,150,.95)'); g.addColorStop(1, 'rgba(120,230,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(-110, -110, 220, 220);
+    for (const [r, v, c] of [[62, 1.4, '#ffb52e'], [50, -2, '#45c8f0']]) {
+      ctx.save(); ctx.rotate(t * v);
+      for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(0, 0, r, i * TAU / 3, i * TAU / 3 + 1.5); ctx.lineCap = 'round'; ctx.strokeStyle = '#22304d'; ctx.lineWidth = 14; ctx.stroke(); ctx.strokeStyle = c; ctx.lineWidth = 7; ctx.stroke(); }
+      ctx.restore();
+    }
+    const k = 1 + Math.sin(t * 5) * 0.07; ctx.scale(k, k);
+    ctx.beginPath(); ctx.moveTo(10, -34); ctx.lineTo(-20, 6); ctx.lineTo(-2, 6); ctx.lineTo(-10, 34); ctx.lineTo(20, -8); ctx.lineTo(2, -8); ctx.closePath(); fillS(ctx, '#fff', '#22304d', 6); fillS(ctx, '#ffd84d');
+    ctx.restore();
+  }
+  // 灯环：前后两半分开画，直升机从中间穿过
+  function hoop(ctx, x, y, s, front, lit) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+    const a0 = front ? -Math.PI / 2 : Math.PI / 2;
+    for (const [w, c] of [[24, '#22304d'], [15, lit ? '#fff3a8' : '#ff8a4a']]) { ctx.beginPath(); ctx.ellipse(0, 0, 42, 118, 0, a0, a0 + Math.PI); ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke(); }
+    for (let i = 0; i < 6; i++) { const a = a0 + (i + 0.5) * Math.PI / 6; ctx.beginPath(); ctx.arc(Math.cos(a) * 42, Math.sin(a) * 118, 5.5, 0, TAU); fillS(ctx, (Math.floor(CP.time * 6) + i) % 2 || lit ? '#fff' : '#ffd84d'); }
+    ctx.restore();
+  }
+  // 停机坪：圆形、H 标志、一圈指示灯
+  function pad(ctx, x, y, s, o) {
+    const t = CP.time, w = o.wind || 0;
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.ellipse(0, 14, 140, 42, 0, 0, TAU); fillS(ctx, '#55657a', '#33415a', 7);
+    ctx.beginPath(); ctx.ellipse(0, 0, 140, 42, 0, 0, TAU); fillS(ctx, '#8796aa', '#33415a', 7);
+    ctx.beginPath(); ctx.ellipse(0, 0, 104, 30, 0, 0, TAU); fillS(ctx, null, '#ffcf45', 7);
+    ctx.save(); ctx.scale(1, 0.3); ctx.beginPath(); ctx.moveTo(-32, -50); ctx.lineTo(-32, 50); ctx.moveTo(32, -50); ctx.lineTo(32, 50); ctx.moveTo(-32, 0); ctx.lineTo(32, 0); fillS(ctx, null, '#fff', 20); ctx.restore();
+    if (o.glow) { const g = ctx.createLinearGradient(0, -130, 0, 10); g.addColorStop(0, 'rgba(255,240,150,0)'); g.addColorStop(1, 'rgba(255,240,150,.55)'); ctx.beginPath(); ctx.moveTo(-138, -130); ctx.lineTo(-104, 0); ctx.lineTo(104, 0); ctx.lineTo(138, -130); ctx.closePath(); fillS(ctx, g); }
+    for (let i = 0; i < 12; i++) { const a = i * TAU / 12; ctx.beginPath(); ctx.arc(Math.cos(a) * 124, Math.sin(a) * 36, 6, 0, TAU); fillS(ctx, (Math.floor(t * 5) + i) % 3 ? '#fff2b0' : '#ff8a4a', '#33415a', 2.5); }
+    if (w > 0.05) for (let i = 0; i < 3; i++) { const p = (t * 1.1 + i / 3) % 1, r = 50 + p * 105; ctx.beginPath(); for (const d of [0, Math.PI]) { ctx.moveTo(Math.cos(d - 0.55) * r, Math.sin(d - 0.55) * r * 0.3); ctx.ellipse(0, 0, r, r * 0.3, 0, d - 0.55, d + 0.55); } fillS(ctx, null, `rgba(255,255,255,${0.8 * w * Math.sin(p * Math.PI)})`, 5); }
+    ctx.restore();
+  }
+
+  CP.heroIds = IDS;
+  CP.hero = { add, info: HEROES, svg: { G, M, P, E, eD, S, cap, glow, core, seam, R, box, ST, GL, glass, mast, prop, wheel, ring, wingBlade, truss, bolts, fist },
+    draw, portrait, reach, energy, hoop, pad, warm };
+})();

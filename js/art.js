@@ -131,33 +131,6 @@
   }
   const blush = (c, x, y, r) => ell(c, x, y, r * 1.25, r * .8, 'rgba(255,120,120,.42)');
 
-  // ───────── 团团 ─────────
-  const T = { line: '#2a7a6a', mint: '#5fd3b5', cream: '#fff3d6' };
-
-  function coil(c, x0, y0, cx, cy, x1, y1, r, n) {               // 弹簧手臂/腿
-    for (let pass = 0; pass < 2; pass++) {
-      c.beginPath();
-      for (let i = 0; i <= n; i++) {
-        const t = i / n, u = 1 - t;
-        const x = u * u * x0 + 2 * u * t * cx + t * t * x1, y = u * u * y0 + 2 * u * t * cy + t * t * y1;
-        const a = Math.atan2(u * (cy - y0) + t * (y1 - cy), u * (cx - x0) + t * (x1 - cx));
-        c.moveTo(x + Math.cos(a) * r * .42, y + Math.sin(a) * r * .42);
-        c.ellipse(x, y, r * .42, r, a, 0, TAU);
-      }
-      paint(c, null, pass ? '#d9f5ec' : T.line, pass ? 3 : 7.5);
-    }
-  }
-
-  function petal(c, a, squish, from, len, w, col, line) {
-    c.save(); c.scale(1, squish); c.rotate(a);
-    c.beginPath(); petalPath(c, from, len, w);
-    c.restore();                                                 // 路径已变形，描边粗细保持均匀
-    paint(c, col, line, 4.5);
-    c.save(); c.scale(1, squish); c.rotate(a);
-    c.beginPath(); c.moveTo(from + len * .3, 0); c.lineTo(from + len * .68, 0); c.restore();
-    paint(c, null, 'rgba(255,255,255,.55)', 4);
-  }
-
   // 帽子：底边中点为原点，约 64 宽 56 高
   function hatArt(c, id) {
     if (id === 'rain') {                                         // 萝卜帽
@@ -187,229 +160,6 @@
       circ(c, -15, -9, 4, '#d6ecff'); circ(c, 15, -9, 4, '#d6ecff'); circ(c, 0, -9, 4, '#d6ecff');
     }
   }
-  const HATS = { rain: 1, hoist: 1, stars: 1, shells: 1, bridge: 1 };
-
-  // 弹簧手套：g=0 张开，1 握紧；原点在手腕上方，指尖朝 -y
-  function mitten(c, d, g, pc, pl) {
-    if (g < 1) for (const f of [-1, 0, 1]) { c.save(); c.translate(f * 9, -16); c.rotate(f * .45 * (1 - g)); ell(c, 0, -9 * (1 - g), 6, 9, T.cream, T.line, 4.5); c.restore(); }
-    if (g < .5) ell(c, -d * 14, -5, 6, 10, T.cream, T.line, 4.5, -d * .7);
-    circ(c, 0, -9, 16, ballGrad(c, 0, -9, 16, T.cream), T.line, 5);
-    if (g >= .5) { ell(c, -d * 3, -7, 10, 5.5, T.cream, T.line, 4, d * .2); line(c, [d * 5, -19, d * 5, -14], T.line, 3.5); }
-    box(c, -12, 3, 24, 10, 5, pc, pl, 4);
-  }
-  // 弹簧长手臂：(x1,y1) 肩膀 → (x2,y2) 手心。o={grab:0..1, petal, s:粗细比例}
-  function armTo(ctx, x1, y1, x2, y2, o) {
-    o = o || {};
-    const c = ctx, k = o.s || 1, pc = o.petal || '#ffb13b', g = clamp(num(o.grab, 0), 0, 1);
-    const dx = (x2 - x1) / k, dy = (y2 - y1) / k, len = Math.hypot(dx, dy) || 1, d = dx < 0 ? -1 : 1;
-    // 越短越松弛下垂，拉长后绷直，并带一点颤动
-    const sag = clamp(1 - len / 520, .06, 1) * Math.min(len, 160) * .32 + Math.sin(now() * 7) * 2.5;
-    const mx = dx / 2, my = dy / 2 + sag, a = Math.atan2(dy - my, dx - mx);
-    c.save(); c.translate(x1, y1); c.scale(k, k); c.lineJoin = c.lineCap = 'round';
-    const wx = dx - Math.cos(a) * 14, wy = dy - Math.sin(a) * 14;
-    coil(c, 0, 0, mx, my, wx, wy, 8.5, clamp(Math.round(len / 12), 4, 60));
-    circ(c, 0, 0, 10, T.mint, T.line, 4.5);
-    c.translate(wx, wy); c.rotate(a + Math.PI / 2); c.translate(0, -5);
-    mitten(c, d, g, pc, shade(pc, -.38)); c.restore();
-  }
-
-  function tuantuan(ctx, x, y, s, o) {
-    o = o || {};
-    const c = ctx, t = now();
-    const m = o.morph !== undefined ? clamp(num(o.morph, 0), 0, 1) : (o.mode === 'robot' ? 1 : 0);
-    const sleepy = clamp(num(o.sleepy, o.sleepy ? 1 : 0), 0, 1), hat = HATS[o.hat] ? o.hat : '';
-    const yp = (t % 4.2) / 4.2, yawn = sleepy ? sleepy * smooth(seg(yp, .08, .3)) * (1 - smooth(seg(yp, .55, .72))) : 0;   // 每 4.2 秒一个哈欠
-    const pc = o.petal || '#ffb13b', pl = shade(pc, -.38), happy = !!o.happy && !sleepy;
-    // 变身分镜：花瓣收成花苞 → 转圈 → 太阳花绽放 → 靴子、手臂弹出
-    const fold = smooth(seg(m, 0, .3)), bloom = spring(seg(m, .42, .9));
-    const boots = spring(seg(m, .34, .78)), arms = spring(seg(m, .5, 1));
-    const tuck = smooth(seg(m, .05, .42)), turn = smooth(seg(m, .12, .72)), mv = smooth(m);
-    const mid = Math.sin(m * Math.PI);
-
-    c.save();
-    c.translate(x, y); c.scale(s || 1, s || 1); c.rotate(num(o.tilt, 0));
-    c.lineJoin = c.lineCap = 'round';
-
-    // 变身光环与飞散的小花星
-    if (m > .02 && m < .98) {
-      const g = c.createRadialGradient(0, 0, 20, 0, 0, 170);
-      g.addColorStop(0, 'rgba(255,246,190,' + .95 * mid + ')'); g.addColorStop(1, 'rgba(255,246,190,0)');
-      circ(c, 0, 0, 170, g);
-      const e = seg(m, .25, .95);
-      if (e > 0 && e < 1) for (let i = 0; i < 12; i++) {
-        const a = i * TAU / 12 + e * 1.6, r = 75 + 95 * smooth(e) + (i % 3) * 8, q = 13 * Math.sin(e * Math.PI);
-        if (i % 2) starShape(c, Math.cos(a) * r, Math.sin(a) * r, q, '#fff6b8', '#f0b93a', 2.5, a);
-        else flower(c, Math.cos(a) * r, Math.sin(a) * r, q * 1.15, i % 4 ? '#ff9f8a' : pc, '#fff', a);
-      }
-    }
-
-    // 蹲下 → 弹起的挤压拉伸，以及平时的呼吸
-    const squash = -.16 * Math.sin(seg(m, 0, .32) * Math.PI) + .13 * Math.sin(seg(m, .3, .7) * Math.PI)
-      + Math.sin(t * 3) * .012 + (happy ? Math.sin(t * 9) * .02 : 0) + yawn * .06;
-    const hop = -22 * Math.sin(seg(m, .28, .8) * Math.PI);
-    const B = { x: lerp(16, 0, mv), y: lerp(16, -6, mv) + hop, rx: 72 * (1 - squash * .8), ry: 64 * (1 + squash) };
-    const yaw = lerp(.2, 0, mv) + turn * TAU;                    // 圆壶身绕竖轴转一整圈
-
-    // 1) 太阳花头冠（身体后面）
-    if (bloom > .01) for (const i of [0, 4, 1, 3, 2]) {
-      const a = -Math.PI / 2 + (i - 2) * .66 * lerp(.35, 1, Math.min(bloom, 1.15)) + Math.sin(t * 2.2 + i) * .025;
-      c.save(); c.translate(B.x, B.y);
-      petal(c, a, 1, 34, 80 * bloom, 50 * Math.min(bloom, 1.1), i % 2 ? shade(pc, .16) : pc, pl);
-      c.restore();
-    }
-
-    // 2) 壶嘴尾巴与尾花（变身时缩回）
-    const tail = 1 - tuck;
-    if (tail > .02) {
-      c.save(); c.translate(B.x - 52, B.y + 14); c.scale(tail, tail);
-      const wag = Math.sin(t * 4) * .03; c.rotate(wag);
-      for (let i = 0; i < 3; i++) {                              // 壶嘴冒出的小热气
-        const p = (t * .55 + i / 3) % 1;
-        circ(c, -72 - p * 34, -46 - p * 20 + Math.sin(p * 7 + i) * 3, 4 + p * 8, 'rgba(255,255,255,' + .75 * (1 - p) + ')');
-      }
-      c.beginPath(); c.moveTo(8, -26);
-      c.bezierCurveTo(-26, -20, -24, -44, -50, -52);
-      c.lineTo(-74, -36);
-      c.bezierCurveTo(-50, 2, -36, 30, 10, 34); c.closePath();
-      paint(c, vgrad(c, -50, 34, '#7fe3c8', '#46b99c'), T.line, 5);
-      ell(c, -62, -44, 15, 7.5, '#ffe2a6', T.line, 4.5, -.6);
-      c.save(); c.translate(-38, -12);                           // 尾部小花螺旋桨
-      const sp = t * 11;
-      for (let i = 0; i < 3; i++) petal(c, sp + i * TAU / 3, 1, 2, 21, 13, pc, pl);
-      circ(c, 0, 0, 5.5, T.cream, pl, 3);
-      c.restore(); c.restore();
-    }
-    // 3) 壶把（在右侧，变身时缩进去换成手臂）
-    if (tail > .02) {
-      const hx = B.x + B.rx - 10, hw = 30 * tail;
-      for (const q of [[T.line, 17], ['#4fc3a5', 8]]) {
-        c.beginPath(); c.moveTo(hx, B.y - 24 * tail);
-        c.bezierCurveTo(hx + hw * 1.35, B.y - 34 * tail, hx + hw * 1.35, B.y + 34 * tail, hx - 4, B.y + 26 * tail);
-        paint(c, null, q[0], q[1]);
-      }
-    }
-    // 4) 滑橇 ↔ 弹簧短腿 + 靴子
-    if (tail > .02) {
-      const k = B.y + B.ry - 6, d = 22 * tail;
-      line(c, [B.x - 28, k - 6, B.x - 34 * tail, k + d], T.line, 7); line(c, [B.x + 28, k - 6, B.x + 34 * tail, k + d], T.line, 7);
-      c.beginPath(); c.moveTo(B.x - 56 * tail, k + d); c.lineTo(B.x + 50 * tail, k + d);
-      c.quadraticCurveTo(B.x + 64 * tail, k + d, B.x + 66 * tail, k + d - 12 * tail);
-      paint(c, null, pl, 14 * tail + 1); paint(c, null, pc, 6 * tail);
-    }
-    if (boots > .02) for (const d of [-1, 1]) {
-      const y0 = B.y + B.ry - 10, lift = happy ? Math.max(0, Math.sin(t * 9 + d)) * 5 : 0;
-      const by = lerp(y0, 88 + hop * .7, boots) - lift, bx = d * lerp(20, 31, boots);
-      coil(c, d * 26, y0, d * 28, (y0 + by) / 2, bx, by - 6, 9, 4);
-      c.save(); c.translate(bx, by); c.scale(d * boots, boots);
-      c.beginPath(); c.moveTo(-15, -12); c.lineTo(13, -12); c.lineTo(14, -1);
-      c.bezierCurveTo(38, -2, 38, 21, 28, 21); c.lineTo(-12, 21); c.quadraticCurveTo(-18, 21, -17, 10); c.closePath();
-      paint(c, vgrad(c, -12, 21, shade(pc, .25), pc), pl, 5);
-      box(c, -19, -18, 37, 12, 6, T.cream, pl, 4);
-      line(c, [-9, 14, 25, 14], 'rgba(255,255,255,.6)', 4);
-      c.restore();
-    }
-    // 5) 弹簧手臂
-    if (arms > .02) for (const d of (o && o.noArm) ? [-1] : [-1, 1]) { // noArm：右臂正由 armTo 画
-      const up = happy ? 1 : d > 0 ? .8 : 0;                     // 平时也抬着一只手打招呼
-      const wv = Math.sin(t * (happy ? 9 : 3) + d) * (happy ? 7 : 3);
-      const sx = d * (B.rx - 8), sy = B.y + 16;
-      const hx = lerp(sx, d * (lerp(100, 113, up) + wv * .6), arms), hy = lerp(sy, B.y + lerp(46, -44, up) + (happy ? 0 : wv), arms);
-      coil(c, sx, sy, d * lerp(70, lerp(100, 122, up), arms), sy + lerp(16, 10, up) * arms, hx, hy + 6 * up, 8, 7);
-      c.save(); c.translate(hx, hy); c.rotate(d * (lerp(2.4, .35, up) + wv * .02)); c.scale(arms, arms);
-      ell(c, -d * 13, -5, 6, 10, T.cream, T.line, 4.5, -d * .7);  // 拇指
-      circ(c, 0, -9, 16, ballGrad(c, 0, -9, 16, T.cream), T.line, 5);
-      box(c, -12, 3, 24, 10, 5, pc, pl, 4);
-      c.restore();
-    }
-
-    // 6) 壶身
-    c.beginPath(); c.ellipse(B.x, B.y, B.rx, B.ry, 0, 0, TAU);
-    paint(c, ballGrad(c, B.x, B.y, 70, T.mint), null);
-    c.save(); c.clip();
-    // 贴在球面上的零件：lon 经度，转到背面自动隐藏
-    const on = (lon, dy, fn) => {
-      const a = lon + yaw, k = Math.cos(a);
-      if (k < .04) return;
-      c.save(); c.translate(B.x + Math.sin(a) * B.rx * Math.sqrt(Math.max(.1, 1 - dy * dy / 4900)), B.y + dy * B.ry / 64); c.scale(k, 1); fn(); c.restore();
-    };
-    on(0, 34, () => ell(c, 0, 0, 58, 37, vgrad(c, -37, 37, '#fffaf0', '#ffe9bd')));
-    on(Math.PI, 6, () => { flower(c, 0, 0, 34, pc, T.cream, t); });               // 背后的小花徽章
-    const lk = o.look || {}, ll = Math.max(1, Math.hypot(num(lk.x, 0), num(lk.y, 0)));
-    const lx = num(lk.x, .15 * Math.sin(t * .7)) / ll, ly = num(lk.y, 0) / ll;
-    const bl = sleepy ? 1 : 1 - autoBlink(o, 0);
-    for (const d of [-1, 1]) on(d * .37, -10, () => {
-      if (happy) { curveArc(c, 0, 6, 14, '#244b50', 6.5); return; }
-      if (bl < .22 || yawn > .35) { curve(c, -13, 0, 0, yawn > .35 ? -6 : 8, 13, 0, '#244b50', 6); return; }
-      ell(c, 0, 0, 17, 20 * bl, '#fff', T.line, 3.5);
-      c.save(); c.beginPath(); c.ellipse(0, 0, 15.5, 18.5 * bl, 0, 0, TAU); c.clip();
-      const px = lx * 5, py = ly * 6 + 1;
-      ell(c, px, py, 12, 14.5, vgrad(c, -13, 15, '#1f3b48', '#3f7f86'));
-      circ(c, px + 4, py - 6, 5, '#fff'); circ(c, px - 5, py + 6, 2.6, 'rgba(255,255,255,.85)');
-      if (sleepy) {                                              // 半垂的眼皮
-        const ly2 = -20 + 21 * sleepy; c.fillStyle = '#7cdcc1'; c.fillRect(-20, -26, 40, ly2 + 26); line(c, [-18, ly2, 18, ly2], T.line, 4);
-      }
-      c.restore();
-      curve(c, d * 16, -9 * bl, d * 21, -10 * bl, d * 23, -15 * bl, T.line, 4);   // 外眼角小睫毛
-    });
-    for (const d of [-1, 1]) on(d * .74, 14, () => blush(c, 0, 0, 11));
-    on(0, 19, () => {
-      if (yawn > .05) { ell(c, 0, 5, 7 + 5 * yawn, 3 + 13 * yawn, '#a83e4c', '#6d2f3d', 4); ell(c, 0, 5 + 8 * yawn, 6 * yawn, 5 * yawn, '#ff8f8f'); }
-      else if (sleepy) curve(c, -8, 2, 0, 7, 8, 2, '#5b3a45', 4.5);
-      else mouth(c, 0, 0, happy ? 15 : 11, o);
-    });
-    if (yawn > .5) on(.68, 0, () => ell(c, 0, 0, 4, 6, '#8fd6f7', '#4b9fd0', 2.5));   // 困出的小泪花
-    c.restore();
-    // 壶盖弧线与高光
-    c.save(); c.beginPath(); c.ellipse(B.x, B.y, B.rx, B.ry, 0, 0, TAU); c.clip();
-    c.beginPath(); c.ellipse(B.x, B.y - B.ry * 1.02, B.rx * .74, B.ry * .47, 0, 0, TAU);
-    paint(c, '#48bfa0', T.line, 4.5);
-    c.beginPath(); c.ellipse(B.x, B.y - B.ry * 1.08, B.rx * .72, B.ry * .46, 0, 0, TAU);
-    c.fillStyle = '#7ce2c7'; c.fill();
-    ell(c, B.x - 25, B.y - B.ry * .8, 11, 4.5, 'rgba(255,255,255,.75)', null, 0, -.4);
-    c.restore();
-    ell(c, B.x, B.y, B.rx, B.ry, null, T.line, 5.5);
-
-    // 7) 桨叶：转动 → 收拢成花苞
-    const mast = hat ? 20 * (1 - smooth(seg(m, .3, .5))) : 0;       // 戴帽时桨轴加高，给帽子让位
-    const top = B.y - B.ry, hubY = top - 15 - mast;
-    const open = 1 - fold, vis = 1 - smooth(seg(m, .3, .46));
-    line(c, [B.x, top + 3, B.x, hat ? lerp(top + 3, hubY, vis) : hubY], T.line, 10);
-    if (vis > .01) {
-      c.save(); c.translate(B.x, hubY); c.scale(lerp(.4, 1, vis), vis);
-      const sp = t * (happy ? 12 : 8.5) + m * 6, sq = .27;
-      if (open > .3) ell(c, 0, 0, 98 * open, 98 * sq * open, 'rgba(255,240,190,' + .32 * open + ')');
-      const list = [0, 1, 2, 3, 4].map(i => sp + i * TAU / 5).sort((a, b) => Math.sin(a) - Math.sin(b));
-      let hub = false;
-      const drawHub = () => { circ(c, 0, -2, 11, ballGrad(c, 0, -2, 11, '#ff8f6b'), '#a94f3a', 4); hub = true; };
-      for (const a of list) {
-        if (!hub && Math.sin(a) > 0) drawHub();
-        // 收拢时花瓣尖被向上提起，变成合拢的花苞
-        // 用两个基向量（长度方向 u、宽度方向 v）描述花瓣，平转与收拢是同一个连续变形
-        const ca = Math.cos(a), sa = Math.sin(a);
-        const ux = ca * lerp(1, .13, fold), uy = lerp(sa * sq, -.56, fold), ul = Math.hypot(ux, uy) || 1;
-        const vx = lerp(-sa, -uy / ul * .62, fold), vy = lerp(ca * sq, ux / ul * .62, fold);
-        const basis = fn => { c.save(); c.transform(ux, uy, vx, vy, 0, 0); c.beginPath(); fn(); c.restore(); };
-        basis(() => petalPath(c, 8 * open, 90 + 6 * fold, 46)); paint(c, sa < 0 ? shade(pc, -.07) : pc, pl, 4.5);
-        basis(() => { c.moveTo(35, 0); c.lineTo(69, 0); }); paint(c, null, 'rgba(255,255,255,.55)', 4);
-      }
-      if (!hub) drawHub();
-      c.restore();
-    }
-    if (hat) {                                                   // 直升机歪戴在壶盖侧面 → 机器人戴到正头顶
-      const e = smooth(seg(m, .42, .85)), a = lerp(.74, .1, e), k = lerp(.66, 1.02, e), bob = Math.sin(t * 3.4) * .03;
-      c.save(); c.translate(B.x + Math.sin(a) * (B.rx - 1), B.y - Math.cos(a) * (B.ry - 5)); c.rotate(a * .95 + bob); c.scale(k, k);
-      hatArt(c, hat); c.restore();
-    }
-    if (sleepy) for (let i = 0; i < 2; i++) {                    // 飘起的小呼噜
-      const q = (t * .32 + i * .5) % 1, z = 5 + q * 7, zx = B.x + 88 + q * 24, zy = B.y - 38 - q * 50;
-      c.save(); c.globalAlpha *= sleepy * Math.sin(q * Math.PI);
-      for (const w of [[T.line, 8], ['#fff', 3.5]]) line(c, [zx - z, zy - z, zx + z, zy - z, zx - z, zy + z, zx + z, zy + z], w[0], w[1]);
-      c.restore();
-    }
-    if (vis < 1 && !hat) circ(c, B.x, hubY + 4, 11 * (1 - vis), ballGrad(c, B.x, hubY + 4, 11, '#ff8f6b'), '#a94f3a', 4);
-    c.restore();
-  }
-
   // ───────── 岛民 ─────────
   // 手臂：从肩部伸出的圆胳膊；up 0 下垂 1 举起
   function limb(c, x, y, d, len, w, up, col, ln) {
@@ -775,7 +525,7 @@
     c.lineTo(-35, 70); c.bezierCurveTo(-42, 56, -26, 50, -18, 60); c.lineTo(-13, 66); c.closePath();
     paint(c, 'rgba(40,40,80,.18)', 'rgba(40,40,80,.18)', 12); paint(c, F, L, 5.5);
     line(c, [34, 52, 34, 68], '#c9c3d6', 4.5); line(c, [52, 60, 52, 73], '#c9c3d6', 4.5);
-    box(c, -2, 114, 54, 20, 8, '#5fd3b5', T.line, 5);
+    box(c, -2, 114, 54, 20, 8, '#5fd3b5', '#2a7a6a', 5);
     c.restore();
   }
 
@@ -1089,34 +839,6 @@
     c.restore();
   }
 
-  // 花形停机坪：原点在坪面中心，s=1 坪面约 230 宽，连花草约 310 宽
-  function pad(ctx, x, y, s, o) {
-    o = o || {};
-    const c = ctx, t = now(), w = clamp(num(o.wind, 0), 0, 1), gl = o.glow === true ? 1 : clamp(num(o.glow, 0), 0, 1);
-    c.save(); c.translate(x, y); c.scale(s || 1, s || 1); c.lineJoin = c.lineCap = 'round';
-    ell(c, 0, 12, 152, 46, '#8fce72');
-    // 花草沿坪边生长；风越大越向外倒伏并抖动
-    const plant = i => {
-      const a = (i + .5) * TAU / 18, px = Math.cos(a) * 134, py = 8 + Math.sin(a) * 38, d = Math.cos(a) < 0 ? -1 : 1;
-      const len = 27 + i * 7 % 13, lean = d * (w * 1.4 + .07 * Math.sin(t * 2 + i) * (1 - w)) + Math.sin(t * 19 + i * 2) * .13 * w;
-      const hx = px + Math.sin(lean) * len, hy = py - Math.cos(lean) * len + w * 3;
-      for (const g of [-7, 7]) curve(c, px + g, py, px + g, py - 10 * (1 - w), px + g + Math.sin(lean) * 18, py - Math.cos(lean) * 16, '#5aa544', 4);
-      curve(c, px, py, px, py - len * .55 * (1 - w * .6), hx, hy, '#4c8a3b', 4.5);
-      if (i % 2) { c.save(); c.translate(hx, hy); c.rotate(lean); c.scale(1, 1 - w * .3); flower(c, 0, 0, 11, ['#ff9f8a', '#fff', '#ffd2dc', '#ffe27a'][(i >> 1) % 4], '#ffb13b', i); c.restore(); }
-    };
-    for (let i = 9; i < 18; i++) plant(i);
-    if (gl > 0) { const q = gl * (.7 + .3 * Math.sin(t * 5)), g = c.createLinearGradient(0, -130, 0, 10); g.addColorStop(0, 'rgba(255,240,150,0)'); g.addColorStop(1, 'rgba(255,240,150,' + .7 * q + ')'); c.beginPath(); c.moveTo(-128, -130); c.lineTo(-96, 0); c.lineTo(96, 0); c.lineTo(128, -130); c.closePath(); c.fillStyle = g; c.fill(); }
-    const shape = (k, dy) => { c.beginPath(); for (let i = 0; i < 10; i++) { const a = i * TAU / 10, px = Math.cos(a) * 82 * k, py = dy + Math.sin(a) * 25 * k; c.moveTo(px + 34 * k, py); c.ellipse(px, py, 34 * k, 13 * k, 0, 0, TAU); } c.moveTo(84 * k, dy); c.ellipse(0, dy, 84 * k, 26 * k, 0, 0, TAU); };
-    shape(1, 9); paint(c, null, '#a86a1c', 9); shape(1, 9); paint(c, '#d98f2c');
-    shape(1, 0); paint(c, null, '#a86a1c', 9); shape(1, 0); paint(c, gl ? '#ffd06a' : '#ffbf55');
-    ell(c, 0, 0, 74, 23, '#fff3d6', '#a86a1c', 4.5); ell(c, 0, 0, 55, 16.5, null, '#5fd3b5', 6);
-    c.save(); c.scale(1, .32); flower(c, 0, 0, 31, '#ff9f6e', '#fff'); c.restore();
-    if (gl > 0) for (let i = 0; i < 10; i++) { const a = i * TAU / 10; circ(c, Math.cos(a) * 92, Math.sin(a) * 28, 5.5, 'rgba(255,255,220,' + gl * (.5 + .5 * Math.sin(t * 6 - i)) + ')'); }
-    if (w > .05) for (let i = 0; i < 3; i++) { const p = (t * 1.1 + i / 3) % 1; c.beginPath(); for (const d of [0, Math.PI]) { const a0 = d - .55, r = 50 + p * 105; c.moveTo(Math.cos(a0) * r, Math.sin(a0) * r * .3); c.ellipse(0, 0, r, r * .3, 0, a0, d + .55); } paint(c, null, 'rgba(255,255,255,' + .8 * w * Math.sin(p * Math.PI) + ')', 5); }
-    for (let i = 0; i < 9; i++) plant(i);
-    c.restore();
-  }
-
   // 星星罐：中心点，s=1 约 116 宽 150 高
   const JAR = [[-27, 45], [1, 48], [28, 44], [-14, 24], [15, 25], [-32, 16], [34, 14], [0, 4], [-20, -6], [21, -7], [-33, -24], [2, -20], [32, -26], [-12, -38], [15, -40]];
   function jar(ctx, x, y, s, o) {
@@ -1128,7 +850,7 @@
     body(); paint(c, 'rgba(235,250,255,.62)');
     JAR.forEach((p, i) => { const k = clamp(n - i, 0, 1); if (k > .02) { c.save(); c.translate(p[0], p[1] + (full ? Math.sin(t * 6 + i) * 2.5 : 0)); c.rotate((i % 5 - 2) * .22); star(c, 0, 0, 16 * spring(k), { color: ['#ffd84f', '#ffd84f', '#ffb98a', '#9fe0c8'][i % 4], face: i % 4 === 1 }); c.restore(); } });
     body(); paint(c, null, '#6fa9c4', 5.5); curve(c, -45, -22, -48, 6, -44, 34, 'rgba(255,255,255,.85)', 7); circ(c, -42, 48, 3.5, 'rgba(255,255,255,.85)');
-    box(c, -40, -72, 80, 23, 9, '#5fd3b5', T.line, 5); flower(c, 0, -61, 11, '#ffb13b', '#fff3d6');
+    box(c, -40, -72, 80, 23, 9, '#5fd3b5', '#2a7a6a', 5); flower(c, 0, -61, 11, '#ffb13b', '#fff3d6');
     c.restore();
   }
 
@@ -1204,7 +926,9 @@
     c.save();
     c.drawImage(L.bg, 0, 0, W, H);
     if (d.night) for (let i = 0; i < 16; i++) { const a = Math.max(0, Math.sin(t * 1.7 + i * 2.1)); if (a > .05) starShape(c, (i * 379 + 60) % W, (i * 167 + 40) % 480, 3 + 5 * a, 'rgba(255,246,190,' + a + ')', null, 0, i); }
-    const roll = (img, sp) => { let off = (scroll * sp) % W; if (off < 0) off += W; c.drawImage(img, -off, 0, W, H); if (off > 0) c.drawImage(img, W - off, 0, W, H); };
+    // 拼接处对齐到屏幕像素，避免露出细缝
+    const px = c.getTransform().a || 1, snapPx = v => Math.round(v * px) / px;
+    const roll = (img, sp) => { let off = (scroll * sp) % W; if (off < 0) off += W; const x = snapPx(-off), w = snapPx(W); c.drawImage(img, x, 0, w, H); if (off > 0) c.drawImage(img, x + w, 0, w, H); };
     roll(L.far, .15);
     if (d.waves) for (let k = 0; k < 3; k++) {
       c.beginPath(); c.moveTo(0, H); const off = scroll * (.25 + k * .2) + t * 18 * (k + 1);
@@ -1280,5 +1004,5 @@
     c.restore();
   }
 
-  CP.art = { tuantuan, resident, chick, sky, ground, island, cloud, star, parcel, sticker, hand, icon, bubble, bird, balloon, pad, jar, rainbow, armTo, FONT };
+  CP.art = { hat: hatArt, resident, chick, sky, ground, island, cloud, star, parcel, sticker, hand, icon, bubble, bird, balloon, jar, rainbow, FONT };
 })();
