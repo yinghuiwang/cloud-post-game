@@ -89,7 +89,7 @@ npm run build
 | `js/heroes.js` | 直升机引擎：三种形态、变身、停机坪、能量核 |
 | `js/heroes/` | 每位主角一个文件：造型、台词、声线、飞行特效 |
 | `js/audio.js` | 音乐、音效、配音播放和家人录音 |
-| `js/voices*.js` | 角色配音，主角各一份、按需加载（由工具生成，请勿手改） |
+| `js/voices*.js` | 角色配音，主角各一份（由工具生成，请勿手改）；打包时拆成一句一个小文件，用到才下载 |
 | `tools/new.js`、`tools/check.js` | 新建角色和任务、自动检查 |
 | `.claude/skills/cloudpost-extend/` | 给 Claude Code 用的扩展流程 |
 | `tools/voices/` | 配音生成工具 |

@@ -77,6 +77,7 @@ title、map、fly、arrive、game、party、book、paint、parent 场景。
 - 所有台词必须是**固定文本**（不拼接名字、数量），孩子统一称“小队长”。
 - 台词登记：`CP.lines = CP.lines || []`，每个文件在加载时 `CP.lines.push({ who, text })`；配音工具据此批量生成。
 - `js/voices.js`（生成物）：`CP.voiceData = { 'who|text': 'base64 音频' }`，加载在 audio.js 之后。`say(text,{who})` 先找配音，没有才用系统语音。
+- 打包后每句配音是一个小文件（`dist/voice-<指纹>/`，约 16 KB），用到才下载；`CP.audio.preload([[who, text]])` 提前下载，标题页下常用句，飞行和亮相时下这一关的台词（`CP.linesOf(id)`）。
 - 台词短、有情绪、有语气词，一句只讲一个动作。
 
 ## 存档追加（core.js）

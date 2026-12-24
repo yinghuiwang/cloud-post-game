@@ -138,6 +138,10 @@
   const stand = (ctx, id, x, foot, s, o) => buddy(ctx, id, x, foot - legs(id, o.morph) * s, s, o);
   // 配音按需加载；没网、加载失败都不影响流程
   const loadVoice = id => { try { return Promise.resolve(CP.audio.loadVoice && CP.audio.loadVoice(id)).catch(() => {}); } catch { return Promise.resolve(); } };
+  // 提前下载：set 是一组 L() 台词，by 的取某位主角那一套
+  const wordsOf = (id, ...sets) => sets.flatMap(q => { if (q && q.by) q = q.by[id]; return q && q.list ? q.list.map(t => [q.who === 'hero' ? id : q.who, t]) : []; });
+  const readyHero = () => CP.audio.preload(wordsOf(save.hero, T.hello, T.pick, T.go, T.land, T.landed, T.morph, T.praise, T.cheer, T.seed, T.superGo, T.superOn, T.superOff, T.medal, ...Object.values(T)));
+  const readyGame = id => CP.audio.preload([...CP.linesOf(id), ...wordsOf(save.hero, ...Object.values(ISLANDS[id] || MISSIONS[id] || {}))]);
   const tapHand = (ctx, x, y) => CP.art.hand(ctx, x, y, { press: CP.time % 1 < 0.5 });
   const click = (scene, params) => { CP.audio.sfx('click'); CP.go(scene, params); };
   // 去做任务；任务还没准备好时只响一声
@@ -248,13 +252,13 @@
     warmed = true;
     CP.hero.warm(save.hero);
     HEROES.filter(k => k !== save.hero).forEach((k, i) => setTimeout(() => CP.hero.warm(k), 500 + i * 450));
-    [save.hero, ...mates()].forEach(loadVoice);
+    [save.hero, ...mates()].forEach(loadVoice); readyHero();
   }
   // 换主角：立即存档，主角不会同时是伙伴
   function setHero(id) {
     if (id === save.hero) return;
     save.mates = save.mates.filter(k => k !== id);
-    save.hero = id; CP.persist(); CP.hero.warm(id);
+    save.hero = id; CP.persist(); CP.hero.warm(id); readyHero();
   }
   const WING = [[215, 330, 0.62], [1085, 300, 0.62], [1010, 545, 0.52]];
   let wing = [], picked = 0; // 标题页的三位伙伴，点谁谁当主角；picked 是点中后过了多久
@@ -523,6 +527,7 @@
   ];
   scenes.fly = {
     enter({ id }) {
+      readyGame(id); // 飞行时把下一关的台词先下好
       // 三种偶遇里每趟出两种，轮流缺席
       const skip = U.pick(['storm', 'bird', 'balloon'].filter(k => k !== lastSkip));
       lastSkip = skip;
@@ -901,6 +906,7 @@
   scenes.ready = {
     enter({ id }) {
       r = { id, t: 0, mark: 0, gone: false, all: MISSIONS[id].crew };
+      readyGame(id);
       if (r.all) r.all.forEach(loadVoice); // 都要开口；加载不了就用系统语音
       CP.audio.stopSay(); CP.audio.music(MISSIONS[id].music); CP.audio.sfx('transform');
     },

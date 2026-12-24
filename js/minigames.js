@@ -76,6 +76,8 @@
     for (const k in table) { LINES[k] = table[k]; for (const [who, text] of table[k]) CP.lines.push({ who, text }); }
   }
   lines(LINES);
+  // 某个小游戏或任务会用到的台词，给提前下载用
+  CP.linesOf = id => Object.keys(LINES).filter(k => k.startsWith(id + '.') || id === 'rain' && k.startsWith('feast.')).flatMap(k => LINES[k]);
   const lastLine = {}; // 同一类台词不连续重复
   function pickLine(key) {
     const list = LINES[key];

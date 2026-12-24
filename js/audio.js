@@ -581,12 +581,12 @@
     return has(VOICES, who) ? who : first;
   };
 
-  // 按需加载主角配音，加载好得到 true，失败得到 false；居民和安安在 voices.js 里，不用加载
+  // 没打包时按需加载主角配音，加载好得到 true，失败得到 false；居民和安安在 voices.js 里，不用加载
   const loads = {};
   function loadVoice(id) {
+    if (CP.voiceDir) return Promise.resolve(true); // 打包版一句一个文件，见 loadClip
     if (!own.has(id)) return Promise.resolve(has(VOICES, id));
     if (!loads[id]) loads[id] = new Promise(ok => {
-      if (CP.voiceFiles && !has(CP.voiceFiles, id)) return ok(false); // 打包时就没有配音，直接用系统语音
       const el = document.createElement('script');
       el.async = true;
       el.onload = () => ok(true);
@@ -594,10 +594,44 @@
         el.remove(); ok(false);
         setTimeout(() => { delete loads[id]; }, 20000);
       };
-      el.src = has(CP.voiceFiles, id) ? CP.voiceFiles[id] : 'js/voices-' + id + '.js';
+      el.src = 'js/voices-' + id + '.js';
       document.head.appendChild(el);
     });
     return loads[id];
+  }
+
+  // 打包版：每句配音是一个小文件，用到才下载；文件名由“角色|台词”算出，算法和 tools/build.js 一致
+  function clipName(key) {
+    let a = 0x811c9dc5, b = 0x1b873593;
+    for (let i = 0; i < key.length; i++) { const c = key.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x85ebca6b); b ^= b >>> 13; }
+    return (a >>> 0).toString(36) + (b >>> 0).toString(36);
+  }
+  const clipLoads = {};
+  function loadClip(key) {
+    if (!CP.voiceDir || has(CP.voiceData, key)) return Promise.resolve(has(CP.voiceData, key));
+    if (!clipLoads[key]) clipLoads[key] = new Promise(ok => {
+      const el = document.createElement('script');
+      el.async = true;
+      el.onload = () => { el.remove(); ok(true); };
+      el.onerror = () => { el.remove(); ok(false); setTimeout(() => { delete clipLoads[key]; }, 20000); };
+      el.src = CP.voiceDir + clipName(key) + '.js';
+      document.head.appendChild(el);
+    });
+    return clipLoads[key];
+  }
+  // 提前下载马上会用到的台词：[[who, text], ...]，后来的排前面；一次只下两句，不和正要说的那句抢网速
+  let ahead = [], fetching = 0;
+  function preload(list) {
+    if (!CP.voiceDir) return;
+    const keys = list.map(([who, text]) => roleOf(who) + '|' + text).filter(k => !has(CP.voiceData, k) && !clipLoads[k]);
+    ahead = [...new Set([...keys, ...ahead])];
+    pump();
+  }
+  function pump() {
+    while (fetching < 2 && ahead.length) {
+      fetching++;
+      loadClip(ahead.shift()).then(() => { fetching--; pump(); });
+    }
   }
 
   // 预生成配音：放出来了返回 true，没有或解码失败返回 false，由系统语音接手
@@ -606,7 +640,7 @@
     if (!ctx || vol.voice <= 0) return false;
     const key = role + '|' + str;
     // 配音还在路上就稍等一下，太久则先用系统语音
-    if (!has(CP.voiceData, key)) await Promise.race([loadVoice(role), wait(1500)]);
+    if (!has(CP.voiceData, key)) await Promise.race([CP.voiceDir ? loadClip(key) : loadVoice(role), wait(CP.voiceDir ? 2500 : 1500)]);
     if (job.done) return true;
     const data = CP.voiceData;
     if (!has(data, key)) return false;
@@ -878,5 +912,5 @@
     window.addEventListener(e, () => { if (!ctx || ctx.state !== 'running') unlock(); }, { passive: true });
   }
 
-  CP.audio = { unlock, music, stopMusic, sfx, note, say, stopSay, addVoice, loadVoice, setVolumes, rec };
+  CP.audio = { unlock, music, stopMusic, sfx, note, say, stopSay, addVoice, loadVoice, preload, setVolumes, rec };
 })();
