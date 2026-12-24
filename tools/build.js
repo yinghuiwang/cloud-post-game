@@ -52,12 +52,28 @@ for (const [key, data] of clips) {
 }
 const tags = [clips.length ? `<script>window.CP={voiceData:{},voiceDir:"${voiceDir}"}</script>` : '', `<script src="${emit('game', js)}"></script>`];
 
+// ───────── 装到主屏幕、离线玩 ─────────
+fs.cpSync(path.join(root, 'icons'), path.join(out, 'icons'), { recursive: true });
+put('manifest.webmanifest', JSON.stringify({
+  id: './', name: '云朵快递队', short_name: '云朵快递队', description: '给 3~6 岁孩子的原创直升机小游戏', lang: 'zh-CN',
+  start_url: './', scope: './', display: 'fullscreen', display_override: ['fullscreen', 'standalone'], orientation: 'landscape',
+  background_color: '#8fd6ee', theme_color: '#8fd6ee', categories: ['games', 'kids', 'education'],
+  icons: [['icon-192', 192, 'any'], ['icon-512', 512, 'any'], ['icon-mask-512', 512, 'maskable']].map(([f, n, purpose]) => ({ src: `icons/${f}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose }))
+}));
+if (clips.length) fs.writeFileSync(path.join(out, voiceDir, 'list.json'), JSON.stringify([...names]));
+html = html.replace('<title>', '<link rel="manifest" href="manifest.webmanifest">\n<title>');
+tags.push(`<script>if("serviceWorker"in navigator&&/^http/.test(location.protocol))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>`);
+
 html = html.replace(/<style>([\s\S]*?)<\/style>/, (_, css) => `<style>${esbuild.transformSync(css, { ...opts, loader: 'css' }).code.trim()}</style>`)
   .replace(/\s*<script src="[^"]+"><\/script>/g, '')
   .replace('</body>', () => tags.join('') + '</body>')
   .replace(/\n\s*/g, '\n').replace(/>\n</g, '><');
 put('index.html', html);
 put('.nojekyll', '');
+// 离线脚本：外壳有变化就换新版本号
+const shell = ['./', 'manifest.webmanifest', ...sizes.map(q => q[0]).filter(f => /^game\./.test(f)), 'icons/icon-192.png', 'icons/icon-180.png'];
+const version = crypto.createHash('sha256').update(html + JSON.stringify(shell)).digest('hex').slice(0, 8);
+put('sw.js', read('tools/sw.js').replace('__SHELL__', JSON.stringify(shell)).replace('__VERSION__', version).replace('__VOICE__', clips.length ? voiceDir : ''));
 fs.copyFileSync(path.join(root, 'LICENSE'), path.join(out, 'LICENSE'));
 
 const kb = n => (n / 1024).toFixed(1) + ' KB';

@@ -3,12 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="description" content="和直升机小伙伴一起送包裹、帮助小岛上的朋友。给 3~6 岁孩子的原创小游戏，没有广告。">
+<meta name="theme-color" content="#8fd6ee">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="云朵快递队">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
 <title>云朵快递队</title>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#8fd6ee;overscroll-behavior:none;font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
-canvas{position:fixed;inset:0;margin:auto;display:block;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-#parent{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#17405088;padding:16px;box-sizing:border-box}
+canvas{position:fixed;left:0;top:0;transform-origin:0 0;display:block;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#parent{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#17405088;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));box-sizing:border-box}
 #parent.open{display:flex}
 .card{background:#fffaf0;color:#294b55;border-radius:28px;padding:24px 28px;width:min(520px,100%);max-height:100%;overflow:auto;box-sizing:border-box}
 .card h2{margin:0 0 12px}
