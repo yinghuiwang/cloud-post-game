@@ -31,6 +31,10 @@
     birdOk: L('tuantuan', '小鸟跟我们一起飞啦！'),
     balloon: L('tuantuan', '气球上挂着礼物，快去接住它！'),
     balloonOk: L('tuantuan', '接到啦！里面全是亮晶晶的星星！'),
+    seed: L('tuantuan', '哇，是太阳种子！快接住它！'),
+    superGo: L('tuantuan', '太阳花，开！超级团团，准备好啦！'),
+    superOn: L('tuantuan', '呼——！飞得好快呀！冲过花环！', '抓稳咯，我们加速啦！'),
+    superOff: L('tuantuan', '嘿嘿，变回来啦！刚才真痛快！'),
     land: L('tuantuan', '看到大花了吗？带我轻轻落下去。', '到啦到啦！把我放到大花上吧！'),
     landed: L('tuantuan', '稳稳落地！点点我，我要变身啦！'),
     morph: L('tuantuan', '花瓣转转，团团变变变！', '花瓣抖一抖，长出小短手！', '一、二、三，开花啦！'),
@@ -235,23 +239,28 @@
       const skip = U.pick(['storm', 'bird', 'balloon'].filter(k => k !== lastSkip));
       lastSkip = skip;
       f = { id, t: 0, x: -150, y: 360, tx: 330, ty: 360, vy: 0, items: [], spawn: 1.2, wave: Math.floor(Math.random() * 4), stars: 0, bump: 0, joy: 0,
-        touched: false, leaving: false, ev: null, plan: U.shuffle(['storm', 'bird', 'balloon'].filter(k => k !== skip)), pal: 0, gift: 0, bow: 0, trail: [], n: 0 };
+        touched: false, leaving: false, ev: null, plan: U.shuffle(['storm', 'bird', 'balloon'].filter(k => k !== skip)), pal: 0, gift: 0, bow: 0, trail: [], n: 0,
+        seed: null, seeds: 0, sup: null, k: 0, scroll: 0, combo: 0, roll: 0, press: null };
       CP.audio.music(id === 'stars' ? 'night' : 'fly');
       voice('start', T.go);
     },
     update(dt) {
-      f.t += dt; f.bump = Math.max(0, f.bump - dt); f.joy = Math.max(0, f.joy - dt); f.bow = Math.max(0, f.bow - dt);
+      const speed = this.boost(dt);
+      f.scroll += dt * speed;
+      if (!f.sup) f.t += dt; // 超级形态是额外的时间，不占路程
+      f.roll = Math.max(0, f.roll - dt / 0.7);
+      f.bump = Math.max(0, f.bump - dt); f.joy = Math.max(0, f.joy - dt); f.bow = Math.max(0, f.bow - dt);
       const ending = f.t > FLY;
       if (ending) { f.tx = 1600; f.ty = 330; }
       const k = 1 - Math.exp(-dt * (ending ? 1.6 : 5)), oy = f.y;
       f.x = U.lerp(f.x, f.tx, k); f.y = U.lerp(f.y, f.ty, k);
       f.vy = U.lerp(f.vy, (f.y - oy) / Math.max(dt, 0.001), 0.2);
-      for (const p of f.trail) p.x -= 300 * dt;
+      for (const p of f.trail) p.x -= 300 * speed * dt;
       f.trail.push({ x: f.x - 90, y: f.y, n: f.n += 0.3 });
       if (f.trail.length > 60) f.trail.shift();
 
-      // 偶遇：第 5、13.5 秒
-      if (!f.ev && f.plan.length && f.t > (f.plan.length === 2 ? 5 : 13.5)) {
+      // 偶遇：第 6.5、13.5 秒
+      if (!f.ev && !f.seed && !f.sup && f.plan.length && f.t > (f.plan.length === 2 ? 6.5 : 13.5)) {
         const kind = f.plan.shift();
         f.ev = { kind, t: 0, x: W + 200, y: U.rand(230, 420), p: 0, ok: 0 };
         talk(T[kind]);
@@ -259,14 +268,27 @@
       if (f.ev) this.meet(f.ev, dt);
 
       f.spawn -= dt;
-      if (f.spawn <= 0 && !f.ev && f.t < FLY - 4) {
+      if (f.spawn <= 0 && !f.ev && !f.sup && f.t < FLY - 4) {
         f.spawn = 2.7;
         const shape = SHAPES[f.wave++ % 4], y0 = U.rand(260, 470);
         for (let i = 0; i < 5; i++) { const [dx, dy] = shape(i); f.items.push({ kind: 'star', x: W + 80 + dx, y: U.clamp(y0 + dy, 130, 600) }); }
         if (f.wave % 2 === 0) f.items.push({ kind: 'cloud', x: W + 330, y: y0 > 360 ? U.rand(110, 150) : U.rand(580, 610) });
       }
       for (const o of f.items) {
-        o.x -= 270 * dt;
+        o.x -= 270 * speed * dt;
+        if (o.kind === 'hoop') {
+          if (!o.hit && o.x < f.x + 20) {
+            o.hit = 1;
+            if (Math.abs(o.y - f.y) < 150) { o.lit = true; CP.audio.note(f.combo++ % 4); this.gain(o.x, o.y, 1); }
+          }
+          continue;
+        }
+        const sup = f.sup && f.sup.step === 'on', d = U.dist(o.x, o.y, f.x, f.y);
+        if (sup && o.kind === 'star' && d < 360) { const q = 1 - Math.exp(-dt * 9); o.x = U.lerp(o.x, f.x, q); o.y = U.lerp(o.y, f.y, q); } // 吸星星
+        if (sup && o.kind === 'cloud' && d < 170) { // 撞开云朵，变成星星
+          o.dead = true; CP.audio.sfx('pop'); CP.fx.burst(o.x, o.y, '#ffffff', 18); this.gain(o.x, o.y, 1);
+          continue;
+        }
         if (o.kind === 'star' && U.dist(o.x, o.y, f.x, f.y) < 125) { o.dead = true; this.gain(o.x, o.y, 1); }
         else if (o.kind === 'cloud' && !o.hit && U.dist(o.x, o.y, f.x, f.y) < 135) {
           o.hit = 1; f.bump = 0.7; CP.audio.sfx('bump');
@@ -276,6 +298,53 @@
       }
       f.items = f.items.filter(o => !o.dead && o.x > -250);
       if (f.x > W + 130 && !f.leaving) { f.leaving = true; haul = f.stars; CP.go('arrive', { id: f.id, pal: f.pal }); }
+    },
+    // 太阳种子与超级形态；返回世界的速度倍数
+    boost(dt) {
+      if (!f.sup) {
+        if (!f.seed && !f.ev && f.seeds < 2 && f.t > (f.seeds ? 11 : 3.4) && f.t < 14) {
+          f.seeds++; f.seed = { x: W + 120, y: U.rand(260, 420), t: 0 }; talk(T.seed);
+        }
+        const q = f.seed;
+        if (!q) return 1;
+        q.t += dt;
+        if (q.t < 7) q.x = U.lerp(q.x, 760, 1 - Math.exp(-dt * 2)); else q.x -= 330 * dt;
+        if (q.t > 0.6 && U.dist(q.x, q.y, f.x, f.y) < 165) {
+          f.seed = null; f.seeds = 2; f.combo = 0; f.roll = 0;
+          f.sup = { step: 'morph', t: 0, mark: 0, wave: 0 };
+          CP.audio.sfx('transform'); CP.fx.burst(q.x, q.y, '#ffd84d', 30); talk(T.superGo);
+        } else if (q.x < -150) f.seed = null;
+        return 1;
+      }
+      const u = f.sup;
+      u.t += dt;
+      if (u.step === 'morph') {
+        f.k = U.clamp((u.t - 0.25) / 2.35, 0, 1);
+        f.tx = 470; f.ty = 370;
+        // 每扣上一块装甲，响一声、亮一下
+        const marks = [0.14, 0.38, 0.6, 0.74, 0.92];
+        if (u.mark < marks.length && f.k > marks[u.mark]) {
+          CP.audio.sfx(['pop', 'pop', 'click', 'star', 'good'][u.mark++]);
+          CP.fx.burst(f.x, f.y, U.pick(['#ffd84d', '#a9dd5b', '#ffffff']), 12);
+        }
+        if (u.t > 2.9) { u.step = 'on'; u.t = 0; CP.audio.sfx('whoosh'); talk(T.superOn); }
+        return 0.2;
+      }
+      if (u.step === 'on') {
+        u.wave -= dt;
+        if (u.wave <= 0 && u.t < 7) {
+          u.wave = 1.15; u.n = (u.n || 0) + 1;
+          const y = 360 + Math.sin(u.n * 1.25) * 170;
+          f.items.push({ kind: 'hoop', x: W + 140, y });
+          for (let i = 0; i < 3; i++) f.items.push({ kind: 'star', x: W + 330 + i * 95, y: U.clamp(y + U.rand(-120, 120), 130, 600) });
+          if (u.n % 2) f.items.push({ kind: 'cloud', x: W + 470, y: 360 + Math.sin((u.n + 0.5) * 1.25) * 170 });
+        }
+        if (u.t > 9) { u.step = 'off'; u.t = 0; CP.audio.sfx('grow'); CP.fx.burst(f.x, f.y, save.petal, 34); talk(T.superOff); }
+        return U.lerp(1, 2.6, U.ease(u.t / 0.6));
+      }
+      f.k = 1 - U.clamp(u.t / 1.1, 0, 1);
+      if (u.t > 1.1) { f.sup = null; f.k = 0; f.spawn = 0.6; }
+      return U.lerp(2.6, 1, U.ease(u.t / 1.1));
     },
     gain(x, y, n) {
       f.stars += n; f.joy = 0.6; CP.audio.sfx('star'); CP.fx.burst(x, y, '#ffd84d', 9 + n * 2);
@@ -306,10 +375,32 @@
       if (e.ok > 1.6 || e.x < -250) { f.ev = null; f.spawn = 0.3; }
     },
     draw(ctx) {
-      CP.art.sky(ctx, f.id, f.t * 190);
+      const SA = CP.superArt, morphing = f.sup && f.sup.step === 'morph', fast = f.sup && f.sup.step === 'on';
+      CP.art.sky(ctx, f.id, f.scroll * 190);
+      // 变身特写：镜头推近，光束从团团身后散开
+      const zoom = morphing ? U.ease(f.sup.t / 0.5) * (1 - U.ease((f.sup.t - 2.4) / 0.5)) : 0;
+      ctx.save();
+      if (zoom) {
+        const z = 1 + zoom * 0.5;
+        ctx.translate(U.lerp(f.x, 640, zoom), U.lerp(f.y, 370, zoom)); ctx.scale(z, z); ctx.translate(-f.x, -f.y);
+        ctx.save(); ctx.translate(f.x, f.y); ctx.globalAlpha = zoom;
+        ctx.fillStyle = '#2f7d8699'; ctx.fillRect(-1300, -900, 2600, 1800);
+        ctx.rotate(CP.time * 0.35); ctx.fillStyle = '#ffe58a77';
+        for (let i = 0; i < 14; i++) { ctx.rotate(TAU / 14); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-70, -950); ctx.lineTo(70, -950); ctx.fill(); }
+        ctx.restore();
+      }
+      if (fast) { // 速度线
+        ctx.save(); ctx.strokeStyle = '#ffffffb0'; ctx.lineCap = 'round';
+        for (let i = 0; i < 16; i++) {
+          const x = W + 200 - ((f.scroll * 640 + i * 397) % (W + 500)), y = 95 + (i * 173) % 560;
+          ctx.lineWidth = 3 + i % 3 * 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 110 + i % 4 * 45, y); ctx.stroke();
+        }
+        ctx.restore();
+      }
       if (f.bow) CP.art.rainbow(ctx, 640, 520, 1.5, Math.min(1, f.bow, (6 - f.bow) * 1.5) * 0.8);
       for (const o of f.items) {
-        if (o.kind === 'star') CP.art.star(ctx, o.x, o.y + Math.sin(CP.time * 4 + o.x / 90) * 5, 36, { glow: true, face: true });
+        if (o.kind === 'hoop') SA.hoop(ctx, o.x, o.y, 1.15, false, o.lit);
+        else if (o.kind === 'star') CP.art.star(ctx, o.x, o.y + Math.sin(CP.time * 4 + o.x / 90) * 5, 36, { glow: true, face: true });
         else CP.art.cloud(ctx, o.x, o.y, 1.15 + (o.hit ? Math.sin(o.hit * 18) * 0.12 * Math.max(0, 1 - o.hit) : 0), { face: true });
       }
       drawTrail(ctx, Math.min(save.trail, trailMax()), f.trail);
@@ -340,21 +431,47 @@
       }
       CP.art.parcel(ctx, f.x + (f.gift ? -28 : 4), f.y + 118, 0.5, f.id);
       if (f.gift) CP.art.parcel(ctx, f.x + 38, f.y + 122, 0.42, 'stars');
-      hero(ctx, f.x, f.y + Math.sin(CP.time * 3) * 6, 0.92, {
-        mode: 'heli', happy: f.joy > 0, tilt: U.clamp(f.vy / 1400, -0.25, 0.25) + (f.bump ? Math.sin(f.bump * 26) * 0.2 * f.bump : 0) });
+      if (f.seed) {
+        SA.sunSeed(ctx, f.seed.x, f.seed.y + Math.sin(CP.time * 3) * 12, 1.05);
+        if (f.seed.t > 3 && f.seed.t < 7) CP.art.hand(ctx, U.lerp(f.x, f.seed.x, (CP.time * 0.7) % 1), U.lerp(f.y, f.seed.y, (CP.time * 0.7) % 1), { press: true });
+      }
+      const tilt = U.clamp(f.vy / 1400, -0.25, 0.25) + (f.bump ? Math.sin(f.bump * 26) * 0.2 * f.bump : 0), hy = f.y + Math.sin(CP.time * 3) * 6;
+      if (f.sup) {
+        // 装甲扣合到最后，得意地翻一个跟头
+        const flip = morphing ? U.ease((f.sup.t - 1.75) / 0.75) * TAU : 0;
+        SA.superTuantuan(ctx, f.x, hy, 0.92, { k: f.k, power: fast ? 1 : f.k * 0.5, petal: save.petal, hat: save.hat, happy: morphing ? f.k > 0.6 : true, tilt: tilt - flip + (fast ? 0.08 : 0) });
+      } else hero(ctx, f.x, hy, 0.92, { mode: 'heli', happy: f.joy > 0 || f.roll > 0, tilt: tilt - U.ease(1 - f.roll) * TAU * (f.roll > 0) });
+      for (const o of f.items) if (o.kind === 'hoop') SA.hoop(ctx, o.x, o.y, 1.15, true, o.lit);
+      ctx.restore();
       CP.art.star(ctx, 62, 60, 32, { glow: true });
       text(ctx, String(f.stars), 128, 62, 48);
       const p = U.clamp(f.t / FLY, 0, 1);
+      if (fast) { // 花瓣一片片收起，看得出还能飞多久
+        const left = Math.ceil((1 - f.sup.t / 9) * 8);
+        for (let i = 0; i < 8; i++) { ctx.save(); ctx.translate(235, 62); ctx.rotate(i * TAU / 8 - TAU / 4); ctx.fillStyle = i < left ? '#ffc63d' : '#ffffff66'; ctx.beginPath(); ctx.ellipse(24, 0, 13, 8, 0, 0, TAU); ctx.fill(); ctx.restore(); }
+        ctx.save(); ctx.fillStyle = '#ff8a4a'; ctx.beginPath(); ctx.arc(235, 62, 12, 0, TAU); ctx.fill(); ctx.restore();
+      }
       ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = 16; ctx.strokeStyle = '#ffffff99';
       ctx.beginPath(); ctx.moveTo(390, 50); ctx.lineTo(890, 50); ctx.stroke();
       ctx.strokeStyle = '#ffcf4a'; ctx.beginPath(); ctx.moveTo(390, 50); ctx.lineTo(390 + 500 * p, 50); ctx.stroke(); ctx.restore();
       CP.art.island(ctx, f.id, 930, 55, 0.36, {});
       CP.art.icon(ctx, 'home', 1215, 62, 42);
-      if (!f.touched && f.t > 2 && !e) CP.art.hand(ctx, 400, 380 + Math.sin(CP.time * 2.4) * 110, { press: true });
+      if (!f.touched && f.t > 2 && !e && !f.seed && !f.sup) CP.art.hand(ctx, 400, 380 + Math.sin(CP.time * 2.4) * 110, { press: true });
     },
-    down(x, y) { if (homeHit(x, y)) return click('map'); this.move(x, y); },
+    down(x, y) {
+      if (homeHit(x, y)) return click('map');
+      f.press = hit(x, y, f.x, f.y, 115) ? { x, y, t: CP.time } : null;
+      this.move(x, y);
+    },
+    // 轻点团团：翻跟头
+    up(x, y) {
+      const q = f.press; f.press = null;
+      if (q && !f.sup && !f.roll && CP.time - q.t < 0.35 && U.dist(x, y, q.x, q.y) < 25) {
+        f.roll = 1; CP.audio.sfx('whoosh'); CP.fx.burst(f.x, f.y, save.petal, 16);
+      }
+    },
     move(x, y) {
-      if (f.t > FLY) return;
+      if (f.t > FLY || (f.sup && f.sup.step === 'morph')) return;
       f.touched = true;
       f.tx = U.clamp(x, 130, 950); f.ty = U.clamp(y, 120, 600);
     },
