@@ -1,0 +1,29 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>直升机角色设计稿</title>
+<style>
+*{box-sizing:border-box;margin:0}body{font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;background:#eef1f3;color:#333}
+.sheet{width:1920px;height:1240px;position:relative;margin:0 auto 32px;overflow:hidden;color:var(--ink)}
+.sheet>svg{position:absolute;inset:0}
+h1{position:absolute;left:64px;top:38px;font-size:76px;line-height:1.1;font-weight:800}
+.sub{position:absolute;left:68px;top:134px;font-size:28px;font-weight:600}.mood{position:absolute;right:64px;top:54px;width:560px;font-size:25px;line-height:1.55;text-align:right;text-wrap:balance}
+.lab{position:absolute;top:800px;text-align:center;font-size:30px;font-weight:700}
+h2{position:absolute;font-size:26px;font-weight:700;top:874px}
+.step{position:absolute;top:1160px;width:232px;text-align:center;font-size:22px;line-height:1.35;font-weight:500}
+table{position:absolute;left:1100px;top:918px;width:756px;border-collapse:collapse;font-size:22px}td,th{text-align:left;padding:6px 8px;border-bottom:2px solid color-mix(in srgb,var(--ink) 18%,transparent)}th{font-weight:700}
+.pal{position:absolute;left:1108px;top:1172px;display:flex;gap:14px}.pal i{width:88px;height:46px;border-radius:23px;border:4px solid var(--ink)}
+#all .n{position:absolute;left:54px;font-size:46px;font-weight:800;line-height:1.2}#all .n small{display:block;font-size:22px;font-weight:600}
+#all .c{position:absolute;top:34px;font-size:28px;font-weight:700;text-align:center;width:400px}
+</style><body><script src="art.js"></script><script>
+const bgSvg=(s,h,y=0)=>{const i='b'+(++uid);return `<linearGradient id="${i}" x2="1" y2=".5"><stop stop-color="${s.bg[0]}"/><stop offset="1" stop-color="${s.bg[1]}"/></linearGradient><rect y="${y}" width="1920" height="${h}" fill="url(#${i})"/>`};
+let h='';
+{ let a='',t='';SETS.forEach((s,i)=>{const y=100+i*390;a+=bgSvg(s,390,y);a+=G(draw(s,'heli'),610,y+196,0,.7)+G(draw(s,'robot'),1080,y+196,0,.66)+G(draw(s,'super',4),1580,y+176,0,.56);t+=`<div class="n" style="top:${y+130}px;color:${s.ink}">${s.id} ${s.name}<small>${s.sub}</small></div>`});
+h+=`<div class="sheet" id="all" style="height:1660px;background:#fff;--ink:#333"><svg viewBox="0 0 1920 1660">${a}</svg><div class="c" style="left:410px">直升机</div><div class="c" style="left:880px">落地机器人</div><div class="c" style="left:1380px">超级形态</div>${t}</div>`}
+for(const s of SETS){
+ const spot=(x,r)=>`<ellipse cx="${x}" cy="480" rx="${r}" ry="${r*.98}" fill="#fff" opacity=".55"/>`;
+ let a=bgSvg(s,1240)+spot(330,270)+spot(850,270)+spot(1470,316)+G(draw(s,'heli'),s.id=='B'?356:340,498,0,1.02)+G(draw(s,'robot'),850,492,0,1.08)+G(draw(s,'super',4),1470,466,0,.98);
+ a+=`<rect y="856" width="1920" height="384" fill="#fff" opacity=".6"/>`;
+ let t='';for(let n=1;n<=4;n++){const x=176+(n-1)*236;a+=G(draw(s,'super',n),x,1022,0,.34);t+=`<div class="step" style="left:${x-116}px">${n}. ${s.steps[n-1]}</div>`}
+ h+=`<div class="sheet" id="${s.id}" style="--ink:${s.ink}"><svg viewBox="0 0 1920 1240">${a}</svg><h1>${s.name}</h1><div class="sub">${s.sub}</div><div class="mood">${s.mood}</div>
+ <div class="lab" style="left:140px;width:400px">直升机</div><div class="lab" style="left:650px;width:400px">落地机器人</div><div class="lab" style="left:1270px;width:400px">${s.sup}</div>
+ <h2 style="left:64px">变身四步</h2><h2 style="left:1108px">部件去向</h2>${t}<table><tr><th>直升机</th><th>机器人</th><th>超级形态</th></tr>${s.map.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table><div class="pal">${s.pal.map(c=>`<i style="background:${c}"></i>`).join('')}</div></div>`}
+document.body.insertAdjacentHTML('beforeend',h);
+</script>
