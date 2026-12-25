@@ -394,6 +394,40 @@
     const i = list.findIndex(([a, b], k) => (k ? page < n - 1 : page > 0) && (hit(x, y, a, b, 56) || (list === FLIP && hit(x, y, ...FACE[k], 42))));
     return i < 0 ? 0 : i ? 1 : -1;
   };
+  // 左右滑动翻页：手指按下先不动作，横着拖动时画面跟手，抬手才决定是翻页还是点击，滑过就不会误点
+  // off：每一排现在偏移多少；zone：按在哪一排（空的不能滑）
+  const sw = { zone: '', held: false, drag: false, gone: false, x: 0, y: 0, base: 0, t: 0, off: {} };
+  const pitch = () => W + CP.view.mx * 2 + 40; // 相邻两页隔多远
+  function swReset() { Object.assign(sw, { held: false, drag: false, off: {} }); }
+  function swDown(x, y, zone) { Object.assign(sw, { zone, held: true, drag: false, gone: false, x, y, base: sw.off[zone] || 0, t: CP.time }); }
+  function swMove(x, y, can) { // can：[能往前翻, 能往后翻]
+    if (!sw.held) return;
+    const dx = x - sw.x;
+    if (!sw.drag && Math.abs(y - sw.y) > 60) sw.gone = true;
+    if (!sw.drag && sw.zone && Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(y - sw.y)) sw.drag = true;
+    if (sw.drag) sw.off[sw.zone] = sw.base + dx * (can[dx < 0 ? 1 : 0] ? 1 : 0.25); // 到头了还能拖一点，有弹性
+  }
+  // 返回 'tap' 点击 / -1、1 翻页 / 0 什么都不做
+  function swUp(x, can) {
+    if (!sw.held) return 0;
+    sw.held = false;
+    if (!sw.drag) return sw.gone ? 0 : 'tap';
+    sw.drag = false;
+    const dx = x - sw.x, d = dx < 0 ? 1 : -1;
+    if (!can[d > 0 ? 1 : 0] || !(Math.abs(dx) > 130 || (Math.abs(dx) > 45 && CP.time - sw.t < 0.35))) return 0;
+    return d;
+  }
+  // 翻到新的一页：新页从屏幕外接着滑进来
+  function swTurn(zone, d) { sw.off[zone] = (sw.off[zone] || 0) + d * pitch(); CP.audio.sfx('whoosh'); }
+  function swStep(dt) { for (const k in sw.off) if (!(sw.drag && sw.zone === k)) { sw.off[k] *= Math.exp(-dt * 11); if (Math.abs(sw.off[k]) < 0.5) sw.off[k] = 0; } }
+  // 画当前页，滑动时再画旁边那页；draw(第几页的偏移)
+  function swDraw(ctx, zone, draw) {
+    const o = sw.off[zone] || 0;
+    for (const d of o > 0 ? [0, -1] : o < 0 ? [0, 1] : [0]) { ctx.save(); ctx.translate(Math.round(o + d * pitch()), 0); draw(d); ctx.restore(); }
+  }
+  // 提示小手：从右往左划一下
+  function swHand(ctx, y) { const k = U.ease((CP.time * 0.6) % 1 * 1.35); CP.art.hand(ctx, W / 2 + 170 - k * 340, y, { press: true }); }
+
   function drawHangar(ctx) {
     ctx.save(); ctx.lineJoin = ctx.lineCap = 'round';
     const g = ctx.createLinearGradient(0, 0, 0, 380); g.addColorStop(0, '#ffe3ae'); g.addColorStop(1, '#fff6e0');
@@ -437,10 +471,10 @@
     ctx.stroke(); ctx.restore();
   }
   // 任务按钮：两个以内用大按钮，更多就一页三个（竖版两个），右边箭头换一批
-  function jobRow() {
-    const all = jobs(), n = pages(all, JOBS);
-    if (all.length < JOBS || CP.tall) { const now = pageOf(all, hg.jobs % n, JOBS); return now.map((id, i) => ({ id, x: W / 2 + (i - (now.length - 1) / 2) * 340, y: at(650, 1098), k: 1 })); }
-    return pageOf(all, hg.jobs % n, JOBS).map((id, i) => ({ id, x: 330 + i * 290, y: 650, k: 0.86 }));
+  function jobRow(d = 0) {
+    const all = jobs(), n = pages(all, JOBS), page = ((hg.jobs + d) % n + n) % n;
+    if (all.length < JOBS || CP.tall) { const now = pageOf(all, page, JOBS); return now.map((id, i) => ({ id, x: W / 2 + (i - (now.length - 1) / 2) * 340, y: at(650, 1098), k: 1 })); }
+    return pageOf(all, page, JOBS).map((id, i) => ({ id, x: 330 + i * 290, y: 650, k: 0.86 }));
   }
   function choose(id) {
     setHero(id);
@@ -451,14 +485,19 @@
     Promise.resolve(loadVoice(id)).then(go, go); // 配音到了就开口，最多等一小会儿
     setTimeout(go, 900);
   }
+  const turnBay = d => { hg.page += d; swTurn('bay', d); };
+  const turnJob = d => { hg.jobs += d; swTurn('job', d); };
+  const canTurn = () => sw.zone === 'job' ? [jobs().length > JOBS, jobs().length > JOBS] : [hg.page > 0, hg.page < pages(HEROES, 4) - 1];
   scenes.hangar = {
+    flip: swReset, cancel() { sw.held = sw.drag = false; },
     enter() {
+      swReset();
       Object.assign(hg, { idle: 0, show: 9, hop: {}, pick: hg.pick + 1, page: Math.floor(HEROES.indexOf(save.hero) / 4), jobs: 0 });
       for (const id of HEROES) { hg.m[id] = id === save.hero ? 1 : 0; CP.hero.warm(id); }
       CP.audio.music('title'); talk(T.hangar);
     },
     update(dt) {
-      hg.idle += dt; hg.show += dt;
+      hg.idle += dt; hg.show += dt; swStep(dt);
       for (const id of HEROES) {
         hg.m[id] = U.clamp(hg.m[id] + (id === save.hero ? dt : -dt) / 1.1, 0, 1);
         hg.hop[id] = Math.max(0, (hg.hop[id] || 0) - dt);
@@ -468,6 +507,8 @@
       drawHangar(ctx);
       const t = hg.show, sup = t < 4.4 ? U.clamp((t - 1.15) / 1.2, 0, 1) * (1 - U.clamp((t - 3.7) / 0.6, 0, 1)) : 0;
       const list = row();
+      swDraw(ctx, 'bay', dp => {
+      const list = pageOf(HEROES, hg.page + dp, 4);
       list.forEach((id, i) => {
         const x = BAY(i), BAY_Y = bayY(i), LINK_Y = BAY_Y + LINK, up = BAY_Y - 392, on = id === save.hero;
         if (on) { // 聚光灯
@@ -491,13 +532,14 @@
         const up = Math.sin(Math.min(1, hg.hop[id] / 0.6) * Math.PI) * 45 + (mate ? 16 + Math.sin(CP.time * 3 + i) * 5 : 0) * (1 - m) + (on ? U.ease(sup) * 34 : 0);
         stand(ctx, id, x, bayY(i) + 5 - up, U.lerp(0.9, 1.02, m), { morph: m, sup: on && m === 1 ? sup : 0, power: 0.7, happy: on || mate, paint: save.paint && on ? save.paint : '' });
       });
-      jobRow().forEach(({ id, x, y, k: size }, i) => {
+      });
+      swDraw(ctx, 'job', dp => jobRow(dp).forEach(({ id, x, y, k: size }, i) => {
         const k = size * (1 + Math.sin(CP.time * 3 + i * 2) * 0.015 + (i ? 0 : Math.sin(U.clamp(hg.show / 0.7, 0, 1) * Math.PI) * 0.16)); // 换主角时弹一下
         ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
         ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(-150, -58, 300, 116, 58); else ctx.rect(-150, -58, 300, 116);
         ctx.fillStyle = '#fffaf0'; ctx.fill(); ctx.strokeStyle = MISSIONS[id].color; ctx.lineWidth = 9; ctx.stroke();
         missionFace(ctx, id, -80, 0, 0.86); text(ctx, MISSIONS[id].name, 54, 2, MISSIONS[id].name.length > 4 ? 29 : 36, '#fff', MISSIONS[id].color); ctx.restore();
-      });
+      }));
       CP.art.icon(ctx, 'back', 85, at(648, 1212), 54);
       flips(ctx, hg.page, pages(HEROES, 4));
       [-1, 1].forEach((d, i) => { // 箭头下面露个脸：那边还有伙伴
@@ -505,17 +547,22 @@
         if (id) CP.hero.portrait(ctx, id, ...FACE[i], 34, { happy: true });
       });
       if (jobs().length > JOBS) { ctx.save(); ctx.translate(W - 85, at(648, 1212)); ctx.scale(-1, 1); CP.art.icon(ctx, 'back', 0, 0, 42); ctx.restore(); }
-      if (hg.idle > 5 && Math.floor(hg.idle / 4) % 2 === 0 && pages(HEROES, 4) > 1) { const [a, b] = FLIP[hg.page < pages(HEROES, 4) - 1 ? 1 : 0]; tapHand(ctx, a - 10, b + 20); }
+      if (hg.idle > 5 && Math.floor(hg.idle / 4) % 2 === 0 && pages(HEROES, 4) > 1 && !sw.held) swHand(ctx, bayY(0) - 80);
       else if (hg.idle > 5) { const i = (list.indexOf(save.hero) + 1) % list.length; tapHand(ctx, BAY(i) + 30, bayY(i) - 62); }
     },
-    down(x, y) {
-      hg.idle = 0;
+    down(x, y) { hg.idle = 0; swDown(x, y, Math.abs(y - at(650, 1098)) < 68 ? 'job' : y < at(590, 1030) ? 'bay' : ''); },
+    move(x, y) { hg.idle = 0; swMove(x, y, canTurn()); },
+    up(x) {
+      const d = swUp(x, canTurn());
+      if (d === 'tap') this.tap(sw.x, sw.y); else if (d) sw.zone === 'job' ? turnJob(d) : turnBay(d);
+    },
+    tap(x, y) {
       if (hit(x, y, 85, at(648, 1212), 74)) return click('map');
-      if (jobs().length > JOBS && hit(x, y, W - 85, at(648, 1212), 62)) { hg.jobs++; CP.audio.sfx('click'); return; }
+      if (jobs().length > JOBS && hit(x, y, W - 85, at(648, 1212), 62)) return turnJob(1);
       const j = jobRow().find(q => Math.abs(x - q.x) < 155 * q.k && Math.abs(y - q.y) < 62);
       if (j) return start(j.id);
       const turn = flipHit(x, y, hg.page, pages(HEROES, 4));
-      if (turn) { hg.page += turn; CP.audio.sfx('whoosh'); return; }
+      if (turn) return turnBay(turn);
       const i = CP.tall ? (x > W / 2 ? 1 : 0) + (y > 605 ? 2 : 0) : U.clamp(Math.round((x - 175) / 310), 0, 3), id = row()[i], LINK_Y = bayY(i) + LINK;
       if (!id) { CP.audio.sfx('pop'); CP.fx.burst(x, y); return; }
       if (id !== save.hero && Math.abs(x - BAY(i)) < 116 && Math.abs(y - LINK_Y) < 60) {
@@ -1166,7 +1213,9 @@
   let bookPage = 0;
   const count = (ctx, n, x, y) => { if (n > 0) text(ctx, '×' + n, x, y, 36); };
   scenes.book = {
-    enter() { bookPage = 0; talk(total() || MIDS.some(k => save.medals[k]) ? T.book : T.bookEmpty); },
+    flip: swReset, cancel() { sw.held = sw.drag = false; },
+    update: swStep,
+    enter() { bookPage = 0; swReset(); talk(total() || MIDS.some(k => save.medals[k]) ? T.book : T.bookEmpty); },
     draw(ctx) {
       CP.art.sky(ctx, 'map', CP.time * 6);
       text(ctx, save.name ? save.name + '的贴纸册' : '贴纸册', W / 2, at(80, 78), at(64, 54));
@@ -1176,21 +1225,26 @@
         count(ctx, n, SX(i) + 84, SY(i) + 98);
       });
       flips(ctx, bookPage, pages(MIDS, 5), BFLIP);
-      pageOf(MIDS, bookPage, 5).forEach((id, i) => {
+      swDraw(ctx, 'medal', dp => pageOf(MIDS, bookPage + dp, 5).forEach((id, i) => {
         medal(ctx, id, SX(i), MY(i), 82, { locked: !save.medals[id] });
         count(ctx, save.medals[id] || 0, SX(i) + 84, MY(i) + 82);
         if (save.medals[id] && MISSIONS[id].toy) { // 这枚奖章带小玩具，点一下拿去乐园
           disc(ctx, SX(i) - 78, MY(i) + 88, 42, '#fffaf0'); ctx.save(); ctx.translate(SX(i) - 78, MY(i) + 88); MISSIONS[id].toy.draw(ctx, still(0.45)); ctx.restore();
         }
-      });
+      }));
       CP.art.icon(ctx, 'back', 75, 75, 48);
       CP.art.icon(ctx, 'album', W - 70, 75, 48);
     },
-    down(x, y) {
+    can: () => [bookPage > 0, bookPage < pages(MIDS, 5) - 1],
+    turn(d) { bookPage += d; swTurn('medal', d); },
+    down(x, y) { swDown(x, y, y > at(375, 610) ? 'medal' : ''); },
+    move(x, y) { swMove(x, y, this.can()); },
+    up(x) { const d = swUp(x, this.can()); if (d === 'tap') this.tap(sw.x, sw.y); else if (d) this.turn(d); },
+    tap(x, y) {
       if (hit(x, y, 75, 75, 72)) return click('map');
       if (hit(x, y, W - 70, 75, 70)) return click('toys');
       const turn = flipHit(x, y, bookPage, pages(MIDS, 5), BFLIP);
-      if (turn) { bookPage += turn; CP.audio.sfx('whoosh'); return; }
+      if (turn) return this.turn(turn);
       const gift = pageOf(MIDS, bookPage, 5).find((id, k) => MISSIONS[id].toy && save.medals[id] && hit(x, y, SX(k) - 78, MY(k) + 88, 52));
       if (gift) return click('toys', { add: gift });
       const j = pageOf(MIDS, bookPage, 5).find((id, k) => hit(x, y, SX(k), MY(k) + 20, 112));

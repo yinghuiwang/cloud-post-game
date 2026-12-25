@@ -288,6 +288,7 @@
   const up = e => {
     if (e.pointerId !== pointer) return;
     pointer = null;
+    if (e.type === 'pointercancel' && cur.cancel) return cur.cancel(); // 被系统打断（来电、手势），不能当成点击
     if (cur.up) cur.up(...pos(e));
   };
   canvas.addEventListener('pointerup', up);

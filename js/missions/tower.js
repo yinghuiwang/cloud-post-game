@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const CP = window.CP = window.CP || {};
-  const { mission, lines, say, blob, rr, face, hop, clamp, sfx, burst, INK, TAU } = CP.kit;
+  const { at, mission, lines, say, blob, rr, face, hop, clamp, sfx, burst, INK, TAU } = CP.kit;
 
   lines({
     'tower.hello': say('dali', '嘿嘿，我来吊楼层。小队长，点一下，我就放！', '小队长，咱们盖一座高楼吧！对准了，就点一下！'),
@@ -34,7 +34,7 @@
   const bounce = (t, a, w, d) => a * Math.exp(-t * d) * Math.cos(t * w);
 
   mission('tower', {
-    name: '盖高楼', by: 'dali', host: 'bridge', ground: 'bridge', color: '#4faa86', music: 'play',
+    name: '盖高楼', by: 'dali', host: 'bridge', ground: 'bridge', color: '#4faa86', music: 'play', tall: true,
     thanks: ['好高的楼呀！站在上面，能看见我的家。'],
     emblem(ctx, { shape, poly }) { // 高楼
       ['#ffcf45', '#6bb8ff', '#ff8f6b'].forEach((c, i) => {
@@ -46,7 +46,9 @@
   }, g => {
     CP.hero.warm('dali');
     const n = 4 + g.level, U = CP.util;
-    const AMP = [225, 270, 305][g.level], SPEED = [0.8, 0.95, 1.05][g.level], TOL = [135, 118, 95][g.level];
+    const AMP = at([225, 270, 305], [180, 195, 208])[g.level], SPEED = [0.8, 0.95, 1.05][g.level], TOL = at([135, 118, 95], [120, 106, 88])[g.level];
+    // CX 楼的中线，GY 地面，KEEP 楼顶露出多高以后镜头才跟着升（竖版能同时看到三四层），FLY 大力飞多高
+    const CX = CP.W / 2, GY = at(610, 1120), KEEP = at(118, 372), FLY = at(140, 300), OUT = () => -270 - CP.view.mx;
     const set = U.shuffle(U.pick(SETS)), roofCol = U.pick(ROOFS), roofKind = (g.times + Math.floor(Math.random() * 2)) % 4;
     const wins = U.shuffle([0, 1, 2, 3, 0, 1]), decos = U.shuffle([0, 1, 2, 3, 1, 2]);
     const folk = U.shuffle(['rain', 'hoist', 'stars', 'shells', 'bridge', 'boss']).slice(0, n);
@@ -54,10 +56,10 @@
       ? { i, h: FH, col: set[i], win: wins[i], deco: decos[i], who: folk[i], x: 0, t: 0, pop: 0, lit: 0 }
       : { i, h: ROOF, roof: roofKind, col: roofCol, x: 0, t: 0, pop: 0, lit: 0 };
     const stack = [], dust = [], tall = n * FH + ROOF;
-    const heli = { x: -260, y: 140, vx: 0, morph: 0 };
+    const heli = { x: OUT(), y: FLY, vx: 0, morph: 0 };
     // come 吊来 / swing 左右飞 / aim 自动对准 / fall 下落 / bounce 弹回 / settle 落定 / show 亮灯
     let block = make(0), st = 'come', tm = 0, ph = -Math.PI / 2, swing = 0, vs = 0; // 吊着的楼层、摆角
-    let fall = null, miss = 0, sway = 9, gy = 610, zoom = 1, dusk = 0, lightT = 0, litN = 0;
+    let fall = null, miss = 0, sway = 9, gy = GY, zoom = 1, dusk = 0, lightT = 0, litN = 0;
     let talking = false, talkNo = 0, pend = '', kick = 0;
 
     // 说话排队：不打断还没说完的话
@@ -65,10 +67,10 @@
     const later = k => { if (talking) pend = k; else chat(k); };
 
     const topH = () => PLOT + stack.reduce((s, b) => s + b.h, 0);
-    const swingX = () => 640 + Math.sin(ph) * AMP;
+    const swingX = () => CX + Math.sin(ph) * AMP;
     const tol = () => TOL + miss * 40;
     const hung = () => ({ x: heli.x + Math.sin(swing) * 128, y: heli.y + 60 + Math.cos(swing) * 56 }); // 楼层顶边中点
-    const lined = () => st === 'swing' && Math.abs(hung().x - 640) < tol();
+    const lined = () => st === 'swing' && Math.abs(hung().x - CX) < tol();
 
     function puff(x, h, k) { // 尘土：世界坐标，h 为离地高度
       for (let i = 0; i < k; i++) {
@@ -82,15 +84,15 @@
       st = 'fall'; tm = 0; kick = 1; sfx('whoosh');
     }
     function land() {
-      const off = fall.x - 640;
+      const off = fall.x - CX;
       if (Math.abs(off) > tol()) { // 小云垫接住，弹回吊钩
         g.miss(); miss++; st = 'bounce'; tm = 0; fall.x0 = fall.x; fall.y0 = fall.y; sfx('bump'); chat('tower.miss'); return;
       }
       const b = block, h = topH();
       b.x = b.off = off; b.good = Math.abs(off) < 34 && !miss; stack.push(b); block = fall = null;
       sway = 0; miss = 0; st = 'settle'; tm = 0;
-      sfx('drop'); puff(640 + off, h, 14);
-      if (b.good) { sfx('star'); burst(530, gy - h, '#ffe27a', 9); burst(750, gy - h, '#ffe27a', 9); }
+      sfx('drop'); puff(CX + off, h, 14);
+      if (b.good) { sfx('star'); burst(CX - 110, gy - h, '#ffe27a', 9); burst(CX + 110, gy - h, '#ffe27a', 9); }
     }
 
     function step(dt) {
@@ -98,13 +100,13 @@
       const vx0 = heli.vx; let nx = heli.x;
       if (st === 'come') {
         const k = clamp(tm / 1.9, 0, 1), e = 1 - Math.pow(1 - k, 3);
-        ph = -Math.PI / 2; nx = -270 + (swingX() + 270) * e;
+        ph = -Math.PI / 2; nx = OUT() + (swingX() - OUT()) * e;
         if (k >= 1) { st = 'swing'; tm = 0; }
       } else if (st === 'swing') {
         ph += dt * SPEED * (miss ? 0.75 : 1); nx = swingX();
       } else if (st === 'aim') { // 连着放偏两次：大力自己飞到正上方再放
-        nx = heli.x + (640 - heli.x) * (1 - Math.exp(-dt * 7));
-        if (tm > 0.3 && Math.abs(hung().x - 640) < 40 || tm > 1.5) drop();
+        nx = heli.x + (CX - heli.x) * (1 - Math.exp(-dt * 7));
+        if (tm > 0.3 && Math.abs(hung().x - CX) < 40 || tm > 1.5) drop();
       } else if (st === 'fall') {
         fall.v += 2300 * dt; fall.y += fall.v * dt; fall.rot *= Math.exp(-dt * 5);
         nx = heli.x + heli.vx * 0.9 * dt;
@@ -117,14 +119,14 @@
           fall.y = fall.y0 + (p.y - fall.y0) * k - Math.sin(k * Math.PI) * 70;
           fall.rot = Math.sin(k * Math.PI) * 0.22;
         }
-        if (k >= 1) { fall = null; st = 'swing'; tm = 0; vs += 1.2; ph = Math.asin(clamp((heli.x - 640) / AMP, -1, 1)); sfx('hoist'); }
+        if (k >= 1) { fall = null; st = 'swing'; tm = 0; vs += 1.2; ph = Math.asin(clamp((heli.x - CX) / AMP, -1, 1)); sfx('hoist'); }
       } else if (st === 'settle') {
         const b = stack[stack.length - 1];
         if (b.who && !b.in && tm > 0.55) { b.in = true; sfx('pop'); chat(b.good && Math.random() < 0.4 ? 'tower.perfect' : 'tower.in.' + b.who); }
         if (tm > 1.1) nx = heli.x + Math.min(900, tm * 520) * dt;
         if (stack.length > n) { if (tm > 1.1) { st = 'show'; tm = 0; heli.fx = heli.x; heli.fy = heli.y; chat('tower.lights'); } }
         else if (tm > 2.7) {
-          block = make(stack.length); st = 'come'; tm = 0; nx = heli.x = -270; heli.vx = 0; swing = 0.2; sfx('hoist');
+          block = make(stack.length); st = 'come'; tm = 0; nx = heli.x = OUT(); heli.vx = 0; swing = 0.2; sfx('hoist');
           if (g.two) g.turn(); else if (stack.length === n) later('tower.roof');
         }
       } else if (st === 'show') show(dt);
@@ -148,7 +150,7 @@
         if (lightT <= 0) {
           const b = stack[litN], y = gy - (PLOT + litN * FH + b.h / 2) * zoom;
           b.on = true; CP.audio.note(litN % 4); lightT = 0.45;
-          burst(640 - HW * zoom, y, '#ffe27a', 7); burst(640 + HW * zoom, y, '#ffe27a', 7);
+          burst(CX - HW * zoom, y, '#ffe27a', 7); burst(CX + HW * zoom, y, '#ffe27a', 7);
           litN++; if (litN === stack.length) tm = 10;
         }
       }
@@ -157,34 +159,34 @@
 
     // ---------- 画 ----------
     function backdrop(ctx) {
-      const up = gy - 610, ex = CP.bleed(), G = ctx.createLinearGradient(0, 0, 0, 720);
+      const up = gy - GY, f = CP.frame(), ex = CP.bleed(), G = ctx.createLinearGradient(0, 0, 0, CP.H);
       G.addColorStop(0, rgb(DAY[0], DUSK[0], dusk)); G.addColorStop(0.55, rgb(DAY[1], DUSK[1], dusk)); G.addColorStop(1, rgb(DAY[2], DUSK[2], dusk));
       ctx.fillStyle = G; CP.flood(ctx);
       ctx.save();
       if (dusk > 0) {
         ctx.fillStyle = '#fff6c8';
-        for (let i = 0; i < 46; i++) { ctx.globalAlpha = dusk * (0.5 + 0.4 * Math.sin(g.t * 2 + i * 2.3)); ctx.beginPath(); ctx.arc((i * 379 + 40) % (1280 + ex * 2) - ex, (i * 151 + 20) % 430, 1.6 + i % 3, 0, TAU); ctx.fill(); }
+        for (let i = 0; i < at(46, 80); i++) { ctx.globalAlpha = dusk * (0.5 + 0.4 * Math.sin(g.t * 2 + i * 2.3)); ctx.beginPath(); ctx.arc((i * 379 + at(0, i * i * 37) + 40) % (CP.W + ex * 2) - ex, (i * 151 + 20) % (at(430, 860) - f.t) + f.t, 1.6 + i % 3, 0, TAU); ctx.fill(); }
         ctx.globalAlpha = 1;
       }
       // 太阳落下，月亮升起
-      const ball = (y, a, b) => { ctx.fillStyle = a; ctx.beginPath(); ctx.arc(1010, y, 92, 0, TAU); ctx.fill(); ctx.fillStyle = b; ctx.beginPath(); ctx.arc(1010, y, 58, 0, TAU); ctx.fill(); };
-      ball(170 + up * 0.08 + dusk * 640, 'rgba(255,240,170,.35)', '#fff0a8');
-      if (dusk > 0) ball(780 - dusk * 610, 'rgba(255,245,205,.16)', '#fff3c4');
+      const ball = (y, a, b) => { ctx.fillStyle = a; ctx.beginPath(); ctx.arc(at(1010, 560), y, 92, 0, TAU); ctx.fill(); ctx.fillStyle = b; ctx.beginPath(); ctx.arc(at(1010, 560), y, 58, 0, TAU); ctx.fill(); };
+      ball(at(170, 260) + up * 0.08 + dusk * at(760, 1300), 'rgba(255,240,170,.35)', '#fff0a8');
+      if (dusk > 0) ball(at(960, 1560) - dusk * at(790, 1310), 'rgba(255,245,205,.16)', '#fff3c4');
       // 远处的小城剪影
-      const city = 648 + up * 0.35;
+      const city = at(648, 1150) + up * 0.35, tallK = at(1, 1.5); // 竖版的小城高一些
       for (const [col, y, k] of [[rgb([158, 214, 226], [84, 74, 142], dusk), city - 46, 1], [rgb([134, 202, 206], [66, 60, 124], dusk), city, 2]]) {
-        if (y > 960) continue;
+        if (y - 200 * tallK > f.b) continue;
         ctx.fillStyle = col; ctx.beginPath();
-        for (let i = -Math.ceil(ex / 104); i < 13 + ex / 104; i++) {
-          const n = i + 13, w = 74 + (n * k * 37) % 46, h = 70 + (n * k * 53) % 130, x = i * 104 - 30 + k * 20;
-          ctx.moveTo(x + w, y - h); ctx.arc(x + w / 2, y - h, w / 2, 0, Math.PI, true); ctx.lineTo(x, 1000); ctx.lineTo(x + w, 1000); ctx.closePath();
+        for (let i = -Math.ceil(ex / 104); i < CP.W / 104 + 1 + ex / 104; i++) {
+          const n = i + 13, w = 74 + (n * k * 37) % 46, h = (70 + (n * k * 53) % 130) * tallK, x = i * 104 - 30 + k * 20;
+          ctx.moveTo(x + w, y - h); ctx.arc(x + w / 2, y - h, w / 2, 0, Math.PI, true); ctx.lineTo(x, f.b + 9); ctx.lineTo(x + w, f.b + 9); ctx.closePath();
         }
         ctx.fill();
-        if (dusk > 0.3) { ctx.fillStyle = 'rgba(255,226,130,' + (dusk - 0.3) + ')'; for (let i = 0; i < 26; i++) ctx.fillRect((i * 83 * k + 34) % 1270, y - 60 + (i * 41) % 90, 9, 12); }
+        if (dusk > 0.3) { ctx.fillStyle = 'rgba(255,226,130,' + (dusk - 0.3) + ')'; for (let i = 0; i < 26; i++) ctx.fillRect((i * 83 * k + 34) % (f.w - 10) + f.l, y - at(60, 100) + (i * 41) % 90, 9, 12); }
       }
-      for (let i = 0; i < 9; i++) {
-        const y = 330 - i * 150 + up * 0.6, x = (i * 467 + 120 + g.t * 9 * (1 + i % 3 * 0.4)) % (1560 + ex * 2) - 140 - ex + (i % 2 ? 1 : -1) * dusk * dusk * 1500; // 入夜时云朵向两边散开
-        if (y > -90 && y < 810) CP.art.cloud(ctx, x, y, 0.8 + (i % 3) * 0.28, {});
+      for (let i = 0; i < 12; i++) {
+        const y = at(330, 800) - i * 150 + up * 0.6, x = (i * 467 + 120 + g.t * 9 * (1 + i % 3 * 0.4)) % (CP.W + 280 + ex * 2) - 140 - ex + (i % 2 ? 1 : -1) * dusk * dusk * 1500; // 入夜时云朵向两边散开
+        if (y > f.t - 90 && y < f.b + 90) CP.art.cloud(ctx, x, y, 0.8 + (i % 3) * 0.28, {});
       }
       ctx.restore();
     }
@@ -201,14 +203,15 @@
     function meadow(ctx) {
       const gr = ctx.createLinearGradient(0, -20, 0, 260); gr.addColorStop(0, late('#a5dc7c')); gr.addColorStop(1, late('#5fae62'));
       ctx.beginPath(); ctx.moveTo(-1400, 60); ctx.quadraticCurveTo(-600, -34, 0, -16); ctx.quadraticCurveTo(600, -34, 1400, 60); ctx.lineTo(1400, 700); ctx.lineTo(-1400, 700); ctx.closePath(); blob(ctx, gr, 6);
-      ctx.beginPath(); ctx.moveTo(-90, 6); ctx.bezierCurveTo(-150, 60, -40, 90, -120, 170); ctx.lineTo(130, 170); ctx.bezierCurveTo(170, 90, 70, 60, 90, 6); ctx.closePath(); ctx.fillStyle = late('#f7e2b0'); ctx.fill();
-      tree(ctx, -575, 8, 1.15, '#7cc46a'); tree(ctx, -720, 20, 0.9, '#94d07a'); tree(ctx, 560, 6, 1.05, '#8bcb72'); tree(ctx, 700, 18, 1.25, '#74bd68');
+      ctx.beginPath(); ctx.moveTo(-90, 6); ctx.bezierCurveTo(-150, 60, -40, 90, -120, 170); ctx.quadraticCurveTo(-190, 270, -170, 700); ctx.lineTo(240, 700); ctx.quadraticCurveTo(230, 300, 130, 170); ctx.bezierCurveTo(170, 90, 70, 60, 90, 6); ctx.closePath(); ctx.fillStyle = late('#f7e2b0'); ctx.fill();
+      if (CP.tall) { tree(ctx, -430, 8, 1.1, '#94d07a'); tree(ctx, -292, 2, 1.3, '#7cc46a'); tree(ctx, 440, 10, 1.2, '#74bd68'); tree(ctx, 300, 0, 1.15, '#8bcb72'); }
+      else { tree(ctx, -575, 8, 1.15, '#7cc46a'); tree(ctx, -720, 20, 0.9, '#94d07a'); tree(ctx, 560, 6, 1.05, '#8bcb72'); tree(ctx, 700, 18, 1.25, '#74bd68'); }
       rr(ctx, -HW - 34, -PLOT, HW * 2 + 68, PLOT + 14, 14); blob(ctx, '#d9d3c6', 5);
       ctx.fillStyle = 'rgba(255,255,255,.5)'; rr(ctx, -HW - 22, -PLOT + 6, HW * 2 + 44, 7, 4); ctx.fill();
       folk.forEach((w, i) => { // 等着搬家的岛民
         if (stack[i] && stack[i].in) return;
-        const x = (i % 2 ? 1 : -1) * (245 + Math.floor(i / 2) * 118);
-        CP.art.resident(ctx, w, x, 34 + (i % 3) * 6 - Math.max(0, Math.sin(g.t * 3 + i * 1.7)) * 8, 0.62, { happy: true, wave: i === stack.length });
+        const q = i >> 1, x = (i % 2 ? 1 : -1) * at(245 + q * 118, [225, 300, 125][q]); // 竖版站成前后两排
+        CP.art.resident(ctx, w, x, at(34 + (i % 3) * 6, [50, 140, 168][q]) - Math.max(0, Math.sin(g.t * 3 + i * 1.7)) * 8, at(0.62, 0.68), { happy: true, wave: i === stack.length });
       });
     }
 
@@ -315,7 +318,7 @@
       if (k > 0.02) CP.art.cloud(ctx, fall.x0, gy - topH() + 34 + dip, 1.75 * k, { face: true });
     }
     function progress(ctx) { // 左边的小楼：盖好几层亮几层
-      ctx.save(); ctx.translate(68, 440);
+      ctx.save(); ctx.translate(68, at(440, 880));
       rr(ctx, -40, -(n * 28) - 58, 80, n * 28 + 78, 24); ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fill();
       for (let i = 0; i < n; i++) { rr(ctx, -24, -(i + 1) * 28 + 4, 48, 24, 6); blob(ctx, i < stack.length ? set[i] : 'rgba(255,255,255,.7)', 4); }
       ctx.beginPath(); ctx.moveTo(-31, -n * 28 + 1); ctx.lineTo(0, -n * 28 - 32); ctx.lineTo(31, -n * 28 + 1); ctx.closePath(); blob(ctx, stack.length > n ? roofCol : 'rgba(255,255,255,.7)', 4);
@@ -344,18 +347,19 @@
           const d = dust[i]; d.t += dt; d.x += d.vx * dt; d.h += d.vh * dt; d.vx *= Math.exp(-dt * 3.4);
           if (d.t > d.d) dust.splice(i, 1);
         }
-        const end = st === 'show', gz = end ? Math.min(1, 590 / (tall + PLOT)) : 1, goal = end ? 668 : 610 + Math.max(0, topH() - 118);
+        const end = st === 'show', gz = end ? Math.min(at(1, 1.2), at(590, 930) / (tall + PLOT)) : 1, goal = end ? at(668, 1130) : GY + Math.max(0, topH() - KEEP);
         const f = 1 - Math.exp(-dt * (end ? 2.6 : 3.2));
         zoom += (gz - zoom) * f; if (st !== 'fall' && st !== 'bounce') gy += (goal - gy) * f;
         if (end) { // 大力落到楼旁边，变成机器人一起看灯
           const k = U.ease(clamp(tm / 1.3, 0, 1));
-          heli.x = heli.fx + (268 - heli.fx) * k; heli.y = heli.fy + (560 - heli.fy) * k; heli.vx *= 0.94;
+          heli.x = heli.fx + (at(268, 125) - heli.fx) * k; heli.y = heli.fy + (at(560, 1120) - heli.fy) * k; heli.vx *= 0.94;
         }
       },
       draw(ctx) {
         backdrop(ctx);
-        ctx.save(); ctx.translate(640, gy); ctx.scale(zoom, zoom);
-        if (gy < 1100) meadow(ctx);
+        const low = CP.frame().b;
+        ctx.save(); ctx.translate(CX, gy); ctx.scale(zoom, zoom);
+        if (gy - 200 < low) meadow(ctx);
         const amp = 13 * Math.exp(-sway * 2.6) * Math.sin(sway * 13), total = topH(), roof = stack[n], last = stack[stack.length - 1];
         if (litN > 0) { // 整栋暖光
           const r = 560, G = ctx.createRadialGradient(0, -total / 2, 60, 0, -total / 2, r);
@@ -377,7 +381,7 @@
         }
         let h = PLOT;
         stack.forEach((b, i) => {
-          if (gy - (h + b.h) * zoom < 760) {
+          if (gy - (h + b.h) * zoom < low + 40) {
             const lag = clamp(1 - (stack.length - 1 - i) * 0.3, 0, 1), sq = 1 - bounce(last.t, 0.17 * lag, 17, 5.5); // 下面几层跟着压一下
             ctx.save(); ctx.translate(b.x + amp * (i + 1) / (n + 1), -h);
             ctx.rotate(b.x * 0.0011 + bounce(b.t, b.off * 0.0005, 14, 5)); ctx.scale(1 + (1 - sq) * 0.45, sq);
@@ -386,7 +390,7 @@
           h += b.h;
         });
         ctx.fillStyle = '#fff6e2'; ctx.strokeStyle = 'rgba(150,120,95,.55)'; ctx.lineWidth = 3;
-        for (const d of dust) { const k = d.t / d.d; ctx.globalAlpha = 0.9 * (1 - k); ctx.beginPath(); ctx.arc(d.x - 640, -d.h, d.r * (0.6 + k * 1.1), 0, TAU); ctx.fill(); ctx.stroke(); }
+        for (const d of dust) { const k = d.t / d.d; ctx.globalAlpha = 0.9 * (1 - k); ctx.beginPath(); ctx.arc(d.x - CX, -d.h, d.r * (0.6 + k * 1.1), 0, TAU); ctx.fill(); ctx.stroke(); }
         ctx.globalAlpha = 1; ctx.restore();
 
         if (st === 'bounce') trampoline(ctx);
@@ -399,9 +403,9 @@
         progress(ctx);
       },
       hand(ctx, p) { // 对准时手指按下，教孩子看时机
-        const ok = lined(), y = 520;
-        if (ok) { ctx.save(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 8; ctx.globalAlpha = 0.7; ctx.beginPath(); ctx.arc(690, y, 34 + (p * 60) % 40, 0, TAU); ctx.stroke(); ctx.restore(); }
-        CP.art.hand(ctx, 690, y + (ok ? 0 : 18), { press: ok });
+        const ok = lined(), x = CX + 50, y = at(520, 660);
+        if (ok) { ctx.save(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 8; ctx.globalAlpha = 0.7; ctx.beginPath(); ctx.arc(x, y, 34 + (p * 60) % 40, 0, TAU); ctx.stroke(); ctx.restore(); }
+        CP.art.hand(ctx, x, y + (ok ? 0 : 18), { press: ok });
       }
     };
   });

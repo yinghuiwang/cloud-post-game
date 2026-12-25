@@ -3,7 +3,7 @@
   'use strict';
   const CP = window.CP;
   const K = CP.kit;
-  const { mission, lines, say, blob, rr, dots, hop, clamp, dist, sfx, burst, INK, TAU } = CP.kit;
+  const { at, mission, lines, say, blob, rr, dots, hop, clamp, dist, sfx, burst, INK, TAU } = CP.kit;
 
   lines({
     'clock.hello': say('tongtong', '小队长，音乐钟睡着啦。咱们一起把它叫醒！', '这座大钟不唱歌了。别急，咱们一层一层修！'),
@@ -62,7 +62,7 @@
   }
 
   mission('clock', {
-    name: '修音乐钟', by: 'tongtong', host: 'boss', ground: 'bridge', color: '#c07a3c', music: 'play',
+    name: '修音乐钟', by: 'tongtong', host: 'boss', ground: 'bridge', color: '#c07a3c', music: 'play', tall: true,
     thanks: ['大钟又唱歌啦！以后送信，我都踩着拍子走。'],
     emblem(ctx, { shape, poly }) { // 齿轮钟面
       shape(ctx, '#d08a52', 4, () => { for (let j = 0; j < 10; j++) for (const [a, e] of [[-.27, 34], [-.15, 45], [.15, 45], [.27, 34]]) { const w = (j + a) * TAU / 10; ctx.lineTo(Math.cos(w) * e, Math.sin(w) * e); } ctx.closePath(); });
@@ -102,7 +102,9 @@
     floors.filter(f => f.kind === 'door').forEach(f => { for (const s of [-1, 1]) { const d = { id: folk[dancers.length], s, f, out: 0, open: 0 }; f.who.push(d); dancers.push(d); } });
     const TOP = BASE + last * FH + TH, TALL = TOP + RH;
     const bits = [];                                       // 飘起来的音符
-    const cam = { y: floors[0].y, z: 1.22 }, fly = { x: 1420, y: 170, morph: 0, tilt: 0 };
+    const cam = { y: floors[0].y, z: 1.22 }, fly = { x: CP.W + 140 + CP.view.mx, y: 170, morph: 0, tilt: 0 };
+    // CX 钟楼中线，MID 正在修的那层停在多高（竖版放低，手指够得着），PARK 铜铜等在哪里，END 表演时广场的高度
+    const CX = CP.W / 2, MID = at(392, 800), PARK = at([1115, 235], [548, 262]), END = at(655, 1000);
     // bring 铜铜送零件 / turn 画圈 / done 这层动起来 / show 全楼表演
     let cur = 0, st = 'bring', tm = -0.6, px = 0, py = 0, stroke = 0, played = 0, bell = 0, showN = 0, noteT = 0, praise = 0;
     let talking = false, talkNo = 0, pend = '';
@@ -111,7 +113,7 @@
 
     const F = () => floors[cur], R = k => k === 'face' ? 104 : k === 'door' ? 58 : k === 'spring' ? 74 : 76;
     const hub = f => f.kind === 'door' ? f.y - 4 : f.y;     // 转动的中心
-    const sx = x => 640 + x * cam.z, sy = y => 392 + (y - cam.y) * cam.z;
+    const sx = x => CX + x * cam.z, sy = y => MID + (y - cam.y) * cam.z;
 
     function ring(f, i, vol) { // 响一个音，飘出一个音符
       CP.audio.note(i); bell = Math.min(1, bell + (vol || .3));
@@ -135,10 +137,10 @@
 
     function step(dt) {
       tm += dt;
-      const f = F(), hx = sx(0), hy = sy(hub(f)); let gx = 1115, gy = 235;
+      const f = F(), hx = sx(0), hy = sy(hub(f)); let [gx, gy] = PARK;
       if (st === 'bring') {
         const k = clamp(tm / 1.25, 0, 1);
-        if (tm < 1.25) { gx = 1115 + (hx + 6 - 1115) * U.ease(k); gy = 235 + (hy - 205 - 235) * U.ease(k); }
+        if (tm < 1.25) { gx = PARK[0] + (hx + 6 - PARK[0]) * U.ease(k); gy = PARK[1] + (hy - 205 - PARK[1]) * U.ease(k); }
         if (tm > 1.2 && !f.fit) { f.fit = .01; sfx('drop'); }
         if (tm > 1.85) { st = 'turn'; tm = 0; f.fit = 1; if (cur) later('clock.' + f.kind); }
         fly.x += (gx - fly.x) * (1 - Math.exp(-dt * 9)); fly.y += (gy - fly.y) * (1 - Math.exp(-dt * 9));
@@ -156,15 +158,15 @@
     }
     // 镜头拉远，钟楼把整首小调奏一遍，居民到广场上跳舞
     function show(dt) {
-      const z = 620 / (TALL + 70), k = U.ease(clamp(tm / 1.6, 0, 1));
+      const z = at(620, 890) / (TALL + 70), k = U.ease(clamp(tm / 1.6, 0, 1));
       cam.z += (z - cam.z) * (1 - Math.exp(-dt * 3.2));
-      const want = (655 - 392) / cam.z; cam.y += (-want - cam.y) * (1 - Math.exp(-dt * 4)); // 地面停在画面下方
-      fly.x += (1018 - fly.x) * (1 - Math.exp(-dt * 3)); fly.y += ((tm < 1.6 ? 330 : 532) - fly.y) * (1 - Math.exp(-dt * 3)); fly.morph = clamp((tm - 1) / 1.1, 0, 1);
+      const want = (END - MID) / cam.z; cam.y += (-want - cam.y) * (1 - Math.exp(-dt * 4)); // 地面停在画面下方
+      fly.x += (at(1018, 606) - fly.x) * (1 - Math.exp(-dt * 3)); fly.y += ((tm < 1.6 ? at(330, 760) : at(532, 1115)) - fly.y) * (1 - Math.exp(-dt * 3)); fly.morph = clamp((tm - 1) / 1.1, 0, 1);
       dancers.forEach((d, i) => { d.land = clamp((tm - 1.7 - i * .2) / .9, 0, 1); });
       if (k >= 1 && (noteT -= dt) <= 0 && showN < 16) {
         const f = floors[Math.min(last, Math.floor(showN / 16 * plan.length))]; noteT = .3;
         ring(f, tunes[showN < 8 ? 0 : 4][showN % 8], .5); showN++;
-        if (showN % 4 === 0) burst(U.rand(380, 900), U.rand(90, 260), U.pick(['#ffe27a', '#8fe3ff', '#b6f09a', '#ffab7a']), 12);
+        if (showN % 4 === 0) burst(CX + U.rand(-260, 260), at(U.rand(90, 260), U.rand(180, 520)), U.pick(['#ffe27a', '#8fe3ff', '#b6f09a', '#ffab7a']), 12);
       }
       if (showN >= 16 && tm > 7.4) g.finish('clock.end');
     }
@@ -174,21 +176,15 @@
     function build(px) {
       const mk = (w, h, k, draw) => { const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); const q = c.getContext('2d'); q.scale(k, k); q.lineJoin = q.lineCap = 'round'; draw(q); return c; };
       const rnd = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(77 + g.times % 4);
-      const M = CP.bleed(), WW = 1280 + M * 2; // 两侧多画一点，铺满宽屏
-      const sky = mk(WW, 720, 1, c => {
-        c.translate(M, 0);
-        const q = c.createLinearGradient(0, 0, 0, 720); q.addColorStop(0, '#7cc4e8'); q.addColorStop(.55, '#c8e9ee'); q.addColorStop(1, '#ffeac2'); c.fillStyle = q; c.fillRect(-M, 0, WW, 720);
-        const s = c.createRadialGradient(215, 190, 30, 215, 190, 330); s.addColorStop(0, 'rgba(255,240,170,.95)'); s.addColorStop(.2, 'rgba(255,240,170,.5)'); s.addColorStop(1, 'rgba(255,240,170,0)'); c.fillStyle = s; c.fillRect(-M, 0, 640 + M, 560);
-        c.beginPath(); c.arc(215, 190, 52, 0, TAU); c.fillStyle = '#fff3b8'; c.fill();
-      });
+      const M = CP.bleed() + 20, WW = CP.W + M * 2; // 两侧多画一点，铺满宽屏
       // 远处小镇：两层屋顶
-      const town = mk(WW, 420, 1, c => {
-        c.translate(M, 0);
+      const town = mk(WW, 640, Math.min(px, 2), c => {
+        c.translate(M, 0); c.beginPath(); c.rect(-M, 0, WW, 640); c.clip();
         for (const [y, cols, win, h0] of [[150, ['#a9cfd8', '#b9d6d2', '#9cc6d6'], '#d8ecec', 120], [230, ['#f0c9a0', '#e6b494', '#c9d6a6', '#f3d9b0'], '#fff4d0', 90]]) {
           let x = -30 - M, i = 0;
-          while (x < 1300 + M) {
+          while (x < CP.W + 20 + M) {
             const w = 82 + rnd() * 60, h = h0 + rnd() * 70, col = cols[i++ % cols.length];
-            c.fillStyle = col; c.fillRect(x, y + 130 - h, w - 6, 400);
+            c.fillStyle = col; c.fillRect(x, y + 130 - h, w - 6, 700);
             c.fillStyle = y > 200 ? ['#c9705a', '#6f9a94', '#8a7fae'][i % 3] : '#88b4c6'; c.beginPath();
             if (i % 3) { c.moveTo(x - 9, y + 132 - h); c.lineTo(x + w / 2 - 3, y + 78 - h); c.lineTo(x + w + 3, y + 132 - h); } else { c.moveTo(x - 6, y + 132 - h); c.quadraticCurveTo(x + w / 2, y + 60 - h, x + w, y + 132 - h); }
             c.fill(); c.fillStyle = win;
@@ -198,7 +194,12 @@
         }
       });
       const TW = 720, tower = mk(TW, TALL + 130, px, c => { c.translate(TW / 2, TALL + 60); towerArt(c, rnd); });
-      return { sky, town, tower, TW, M, WW };
+      return { town, tower, TW, M, WW };
+    }
+    function skyArt(c) { // 天空、太阳：按屏幕像素画，铺满整块屏幕
+      const q = c.createLinearGradient(0, 0, 0, CP.H), X = at(215, 150), Y = at(190, 270); q.addColorStop(0, '#7cc4e8'); q.addColorStop(.55, '#c8e9ee'); q.addColorStop(1, '#ffeac2'); c.fillStyle = q; CP.flood(c);
+      const s = c.createRadialGradient(X, Y, 30, X, Y, 330); s.addColorStop(0, 'rgba(255,240,170,.95)'); s.addColorStop(.2, 'rgba(255,240,170,.5)'); s.addColorStop(1, 'rgba(255,240,170,0)'); c.fillStyle = s; c.fillRect(X - 330, Y - 330, 660, 660);
+      c.beginPath(); c.arc(X, Y, 52, 0, TAU); c.fillStyle = '#fff3b8'; c.fill();
     }
 
     function towerArt(c, rnd) {
@@ -370,36 +371,37 @@
         for (let i = bits.length - 1; i >= 0; i--) { const q = bits[i]; q.t += dt; q.x += (q.vx + Math.sin(q.t * 5) * 30) * dt; q.y -= 95 * dt / Math.max(.6, cam.z); if (q.t > 1.7) bits.splice(i, 1); }
       },
       draw(ctx) {
-        const pr = clamp(Math.round(ctx.getTransform().a * 2) / 2, 1, 2);
-        if (!scene || scene.M < CP.bleed()) scene = build(pr);
+        // 钟楼会放大到 1.22 倍，贴图也要密一点；屏幕大小变了就重画
+        const pr = clamp(Math.ceil(ctx.getTransform().a * 1.22 * 4) / 4, 1, 2.5), f0 = CP.frame(), low = f0.b;
+        if (!scene || scene.pr !== pr || scene.M < CP.view.mx) { scene = build(pr); scene.pr = pr; }
         const z = cam.z, gy = sy(0);
-        ctx.drawImage(scene.sky, -scene.M, 0, scene.WW, 720);
-        for (let i = 0; i < 6; i++) CP.art.cloud(ctx, (i * 293 + 90 + g.t * (7 + i % 3 * 4)) % (1500 + scene.M * 2) - 110 - scene.M, 90 + (i * 137) % 260, .6 + i % 3 * .22, {});
-        const ty = Math.min(330 + (gy - 655) * .28, 700); // 小镇比钟楼远，动得慢
-        if (ty < 720) ctx.drawImage(scene.town, -scene.M, ty, scene.WW, 420);
+        CP.backdrop(ctx, 'clock-sky', skyArt);
+        for (let i = 0; i < at(6, 8); i++) CP.art.cloud(ctx, (i * 293 + 90 + g.t * (7 + i % 3 * 4)) % (CP.W + 220 + scene.M * 2) - 110 - scene.M, at(90, 40) + (i * 137) % at(260, 620), .6 + i % 3 * .22, {});
+        const ty = Math.min(at(330, 680) + (gy - END) * .28, low); // 小镇比钟楼远，动得慢
+        if (ty < low) ctx.drawImage(scene.town, -scene.M, ty, scene.WW, 640);
         // 广场
-        if (gy < 800) {
+        if (gy - 70 < low) {
           const q = ctx.createLinearGradient(0, gy - 60, 0, gy + 200); q.addColorStop(0, '#f3d9a8'); q.addColorStop(1, '#d9ab74');
-          ctx.beginPath(); ctx.moveTo(-500, gy - 10); ctx.lineTo(-10, gy - 24); ctx.quadraticCurveTo(640, gy - 62, 1290, gy - 24); ctx.lineTo(1780, gy - 10); ctx.lineTo(1780, 760); ctx.lineTo(-500, 760); ctx.closePath(); blob(ctx, q, 5);
-          ctx.strokeStyle = 'rgba(150,100,60,.3)'; ctx.lineWidth = 4; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.ellipse(640, gy + 14, 380 + i * 150, 34 + i * 24, 0, 0, TAU); ctx.stroke(); }
+          ctx.beginPath(); ctx.moveTo(CX - 1140, gy - 10); ctx.lineTo(CX - 650, gy - 24); ctx.quadraticCurveTo(CX, gy - 62, CX + 650, gy - 24); ctx.lineTo(CX + 1140, gy - 10); ctx.lineTo(CX + 1140, low + 20); ctx.lineTo(CX - 1140, low + 20); ctx.closePath(); blob(ctx, q, 5);
+          ctx.strokeStyle = 'rgba(150,100,60,.3)'; ctx.lineWidth = 4; for (let i = 0; i < at(3, 6); i++) { ctx.beginPath(); ctx.ellipse(CX, gy + 14, 380 + i * 150, 34 + i * 24, 0, 0, TAU); ctx.stroke(); }
         }
         if (st === 'show') { // 背后的光芒
-          const a = clamp(tm - 1, 0, 1), cy = sy(-TALL * .62); ctx.save(); ctx.translate(640, cy); ctx.rotate(g.t * .12); ctx.fillStyle = `rgba(255,240,170,${.34 * a})`;
-          for (let i = 0; i < 12; i++) { ctx.rotate(TAU / 12); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-70, -720); ctx.lineTo(70, -720); ctx.closePath(); ctx.fill(); } ctx.restore();
+          const a = clamp(tm - 1, 0, 1), cy = sy(-TALL * .62); ctx.save(); ctx.translate(CX, cy); ctx.rotate(g.t * .12); ctx.fillStyle = `rgba(255,240,170,${.34 * a})`;
+          for (let i = 0; i < 12; i++) { ctx.rotate(TAU / 12); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-112, -1150); ctx.lineTo(112, -1150); ctx.closePath(); ctx.fill(); } ctx.restore();
         }
-        ctx.save(); ctx.translate(640, sy(0)); ctx.scale(z, z);
+        ctx.save(); ctx.translate(CX, sy(0)); ctx.scale(z, z);
         ctx.drawImage(scene.tower, -scene.TW / 2, -TALL - 60, scene.TW, TALL + 130);
-        for (const f of floors) { const y = sy(f.y); if (y > -230 && y < 950) floorArt(ctx, f); }
-        if (sy(-TALL) > -200 || sy(-TOP) > 0) roofLive(ctx);
+        for (const f of floors) { const y = sy(f.y); if (y > f0.t - 230 && y < low + 230) floorArt(ctx, f); }
+        if (sy(-TOP) > f0.t) roofLive(ctx);
         if (st === 'turn') guide(ctx, F());
         ctx.restore();
         // 等在广场上的邮局局长
-        const bx = st === 'show' ? 250 : 165;
-        if (gy < 860) CP.art.resident(ctx, 'boss', bx, gy + 30 - (st === 'show' ? hop(g.t) * .6 : 0), st === 'show' ? .84 : 1, { happy: st === 'show', wave: true });
+        const bx = st === 'show' ? at(250, 100) : at(165, 130), by = st === 'show' ? at(30, 240) : at(30, 232); // 竖版站到台阶前面，不挡着要转的零件
+        if (gy + by - 210 < low) CP.art.resident(ctx, 'boss', bx, gy + by - (st === 'show' ? hop(g.t) * .6 : 0), st === 'show' ? .84 : 1, { happy: st === 'show', wave: true });
         if (st === 'show') dancers.forEach((d, i) => { // 从小门跳到广场
-          const e = d.land || 0, m = dancers.length, slot = m === 2 ? [420, 850][i] : [120, 405, 860, 1175][i];
+          const e = d.land || 0, m = dancers.length, slot = m === 2 ? at([420, 850], [272, 448])[i] : at([120, 405, 860, 1175], [180, 272, 360, 448])[i], front = at(34 + (i % 3 ? 0 : 14), m === 2 || i % 2 ? 240 : 66);
           const x0 = sx(d.s * 134), y0 = sy(d.f.y + FH / 2 - 8), s0 = .74 * z;
-          const x = x0 + (slot - x0) * U.ease(e), y = y0 + (gy + 34 + (i % 3 ? 0 : 14) - y0) * e * e - Math.sin(e * Math.PI) * 130; folkArt(ctx, d, x, y, s0 + (.84 - s0) * e);
+          const x = x0 + (slot - x0) * U.ease(e), y = y0 + (gy + front - y0) * e * e - Math.sin(e * Math.PI) * 130; folkArt(ctx, d, x, y, s0 + (.84 - s0) * e);
         });
         for (const q of bits) { ctx.globalAlpha = clamp((1.7 - q.t) * 2, 0, 1); tune(ctx, sx(q.x), sy(q.y), q.s * 1.25 * spring(q.t * 4), q.c); } ctx.globalAlpha = 1;
         // 铜铜和吊着的零件

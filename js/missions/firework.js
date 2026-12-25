@@ -2,8 +2,7 @@
 (function () {
   'use strict';
   const CP = window.CP, U = CP.util, kit = CP.kit;
-  const { mission, lines, say, blob, dots, handDrag, hop, clamp, dist, sfx, INK, TAU } = CP.kit;
-  const W = 1280, H = 720;
+  const { at, mission, lines, say, blob, dots, handDrag, hop, clamp, dist, sfx, INK, TAU } = CP.kit;
 
   lines({
     'firework.hello': say('lanlan', '小队长，天黑啦！我们一起放烟花吧！', '烟花都装好啦！小队长，快来点亮天空！'),
@@ -27,8 +26,8 @@
   const sparks = {};
   function spark(col) {
     if (sparks[col]) return sparks[col];
-    const c = document.createElement('canvas'); c.width = c.height = 48;
-    const x = c.getContext('2d'), g = x.createRadialGradient(24, 24, 1, 24, 24, 24);
+    const c = document.createElement('canvas'); c.width = c.height = 96;
+    const x = c.getContext('2d'), g = x.createRadialGradient(24, 24, 1, 24, 24, 24); x.scale(2, 2);
     g.addColorStop(0, '#ffffff'); g.addColorStop(0.16, '#ffffff'); g.addColorStop(0.34, col); g.addColorStop(0.5, col + 'aa'); g.addColorStop(1, col + '00');
     x.fillStyle = g; x.fillRect(0, 0, 48, 48);
     return sparks[col] = c;
@@ -71,7 +70,7 @@
   };
 
   mission('firework', {
-    name: '云上烟花', by: CREW, host: 'stars', ground: 'stars', color: '#5a63b8', music: 'party',
+    name: '云上烟花', by: CREW, host: 'stars', ground: 'stars', color: '#5a63b8', music: 'party', tall: true,
     thanks: ['今晚的天空，比我的梦还要好看！'],
     emblem(ctx, { shape }) { // 三朵烟花
       ctx.lineCap = 'round';
@@ -103,16 +102,19 @@
   }, g => {
     const order = g.times ? U.shuffle(CREW) : CREW.slice(), pic = Object.keys(shapeOf)[g.times % 3];
     const need = 10 + g.level * 2;            // 每位要开几朵
-    const HOME = [[115, 505], [1165, 505], [235, 625], [1045, 625]];
+    const HOME = at([[115, 505], [1165, 505], [235, 625], [1045, 625]], [[100, 925], [620, 925], [100, 1070], [620, 1070]]);
+    const CX = CP.W / 2, STAGE = at(545, 985), UP = i => at([250 + i * 260, i % 3 ? 555 : 520], [185 + i % 2 * 350, 802 + (i >> 1) * 238]); // 轮到谁站哪里、变身后站哪里
+    // 天空里能开花的范围；最后大图案的中心和大小
+    const SKY = at([90, 1190, 100, 470], [100, 620, 170, 780]), PIC = at([275, 190], [400, 232]), BIG = at(1, 1.2);
     const crew = order.map((id, i) => ({ id, x: HOME[i][0], y: HOME[i][1], hx: HOME[i][0], hy: HOME[i][1], m: 0, sup: 0, joy: 0, on: false }));
-    const folk = ['rain', 'hoist', 'stars', 'shells', 'bridge'].map((id, i) => ({ id, x: 420 + i * 110, joy: 0 }));
+    const folk = ['rain', 'hoist', 'stars', 'shells', 'bridge'].map((id, i) => ({ id, x: at(420 + i * 110, 90 + i * 135), joy: 0 }));
     let round = 0, got = 0, st = 'show', stT = 0, blooms = [], trail = [], last = null, cool = 0, scale = 0, finT = 0, warmed = 0, tailN = 0;
     const to = s => { st = s; stT = 0; };
     const cur = () => crew[Math.min(round, 3)];
 
     function bloom(x, y, id, big) {
       if (blooms.length > 13) blooms.shift();
-      blooms.push({ x: clamp(x, 90, 1190), y: clamp(y, 100, 470), id, pal: PAL[id], t: 0, life: big ? 2.8 : 2.3, R: (big ? 185 : 125) * U.rand(0.88, 1.12), a: U.rand(0, 1) });
+      blooms.push({ x: clamp(x, SKY[0], SKY[1]), y: clamp(y, SKY[2], SKY[3]), id, pal: PAL[id], t: 0, life: big ? 2.8 : 2.3, R: (big ? 185 : 125) * BIG * U.rand(0.88, 1.12), a: U.rand(0, 1) });
       CP.audio.note([0, 1, 2, 3, 5, 4, 6, 3][scale++ % 8]);
       folk[scale % 5].joy = 1;
     }
@@ -121,7 +123,7 @@
       cool = 0.3; bloom(x, y, cur().id, false); cur().joy = 1; got++;
       if (got === Math.ceil(need / 2)) g.say('firework.wow');
       if (got >= need) {
-        for (let i = 0; i < 3; i++) bloom(340 + i * 300, 200 + i % 2 * 90, cur().id, true);
+        for (let i = 0; i < 3; i++) bloom(at(340 + i * 300, 160 + i * 200), at(200 + i % 2 * 90, [330, 620, 380][i]), cur().id, true);
         sfx('good'); cur().on = true; to('next');
       }
     }
@@ -148,8 +150,8 @@
           h.joy = Math.max(0, h.joy - dt);
           const act = st === 'show' && i === round;
           let tx = h.hx, ty = h.hy;
-          if (act) { tx = 640; ty = 545; }
-          if (h.up) { tx = 250 + i * 260; ty = i % 3 ? 555 : 520; h.m = Math.min(1, h.m + dt / 0.8); if (h.m === 1) h.sup = Math.min(1, h.sup + dt); }
+          if (act) { tx = CX; ty = STAGE; }
+          if (h.up) { [tx, ty] = UP(i); h.m = Math.min(1, h.m + dt / 0.8); if (h.m === 1) h.sup = Math.min(1, h.sup + dt); }
           const k = 1 - Math.exp(-dt * 3.2); h.x = U.lerp(h.x, tx, k); h.y = U.lerp(h.y, ty, k);
         });
         if (st === 'next' && stT > 2) {
@@ -161,7 +163,7 @@
         if (st === 'rise' && stT > 1.9) { to('big'); finT = 0; sfx('win'); }
         if (st === 'big') {
           finT += dt;
-          if (finT > tailN * 0.55 + 0.9 && tailN < 7) { const s = tailN++; bloom(s % 2 ? U.rand(980, 1150) : U.rand(130, 300), U.rand(130, 400), CREW[s % 4], false); }
+          if (finT > tailN * 0.55 + 0.9 && tailN < 7) { const s = tailN++; bloom(s % 2 ? U.rand(CP.W - at(300, 150), CP.W - 130) : U.rand(130, at(300, 150)), at(U.rand(130, 400), s % 4 < 2 ? U.rand(170, 220) : U.rand(620, 740)), CREW[s % 4], false); }
           if (finT > 4.6) g.finish('firework.end');
         }
       },
@@ -176,23 +178,25 @@
           const e = U.ease(finT / 1.1), n = 72;
           c.globalAlpha = 1;
           for (let ring = 0; ring < 2; ring++) for (let i = 0; i < n; i++) {
-            const [x, y] = shapeOf[pic](i / n), q = (ring ? 118 : 190) * e;
-            dot(c, PAL[CREW[Math.floor(i / n * 4)]][ring], 640 + x * q, 275 + y * q, 17 + 5 * Math.sin(CP.time * 8 + i * 1.7));
+            const [x, y] = shapeOf[pic](i / n), q = PIC[1] * (ring ? 0.62 : 1) * e;
+            dot(c, PAL[CREW[Math.floor(i / n * 4)]][ring], CX + x * q, PIC[0] + y * q, 17 + 5 * Math.sin(CP.time * 8 + i * 1.7));
           }
         }
         c.restore();
         // 云台、观众
-        c.save(); c.beginPath(); const n = Math.ceil(CP.view.mx / 140); c.moveTo(-n * 140, H); c.lineTo(-n * 140, 660);
-        for (let i = -n; i < 9 + n; i++) c.arc(80 + i * 140, 668, 78, Math.PI, 0);
-        c.lineTo(W + n * 140, H); c.closePath(); c.fillStyle = '#8791cf'; c.fill(); c.restore();
+        c.save(); c.beginPath(); const f = CP.frame(), n = Math.ceil(CP.view.mx / 140) + 1, y0 = at(668, 1165); c.moveTo(f.l - 200, f.b); c.lineTo(f.l - 200, y0 - 8);
+        for (let i = -n; i < CP.W / 140 + n; i++) c.arc(80 + i * 140, y0, 78, Math.PI, 0);
+        c.lineTo(f.r + 200, y0); c.lineTo(f.r + 200, f.b); c.closePath(); c.fillStyle = '#8791cf'; c.fill(); c.restore();
         crew.forEach((h, i) => {
           const act = st === 'show' && i === round;
-          CP.hero.draw(c, h.id, h.x, h.y + Math.sin(CP.time * 2 + i * 1.7) * 6 - hop(h.joy) * 0.6, h.up ? 0.72 : act ? 0.8 : 0.5, { morph: h.m, sup: h.sup, power: 0.8, happy: h.joy > 0 || h.on || h.up });
+          CP.hero.draw(c, h.id, h.x, h.y + Math.sin(CP.time * 2 + i * 1.7) * 6 - hop(h.joy) * 0.6, h.up ? at(0.72, 0.78) : act ? at(0.8, 1) : at(0.5, 0.52), { morph: h.m, sup: h.sup, power: 0.8, happy: h.joy > 0 || h.on || h.up });
         });
-        folk.forEach(q => { CP.art.resident(c, q.id, q.x, 715 - hop(q.joy) * 0.8, 0.42, { happy: q.joy > 0 || g.over, wave: g.over }); });
-        if (st === 'show' || st === 'next') dots(c, st === 'next' ? need : got, need, PAL[cur().id][0]);
-        // 右上角：现在轮到谁
-        order.forEach((id, i) => { const x = 1010 - (3 - i) * 62; c.save(); if (i > round) c.globalAlpha = 0.45; CP.hero.portrait(c, id, x, 58, 25, { on: i === round && st === 'show', happy: crew[i].on }); c.restore(); });
+        folk.forEach(q => { CP.art.resident(c, q.id, q.x, at(715, 1255) - hop(q.joy) * 0.8, at(0.42, 0.62), { happy: q.joy > 0 || g.over, wave: g.over }); });
+        if (st === 'show' || st === 'next') { // 竖版放得窄一点，让开回家按钮
+          const k = at(1, Math.min(1, 560 / (need * 50))); c.save(); c.translate(0, 50 * (1 - k)); c.scale(k, k); dots(c, st === 'next' ? need : got, need, PAL[cur().id][0]); c.restore();
+        }
+        // 右上角（竖版在圆点下面）：现在轮到谁
+        order.forEach((id, i) => { const x = at(1010 - (3 - i) * 62, (g.two ? 225 : 62) + i * 66), y = at(58, 122); c.save(); if (i > round) c.globalAlpha = 0.45; CP.hero.portrait(c, id, x, y, at(25, 27), { on: i === round && st === 'show', happy: crew[i].on }); c.restore(); });
       },
       down(x, y) {
         last = { x, y };
@@ -207,7 +211,7 @@
       up() { last = null; },
       hand(c, p) {
         if (st === 'crew') { const h = crew.find(q => !q.up); if (h) CP.art.hand(c, h.x + 20, h.y, { press: CP.time % 1 < 0.5 }); }
-        else handDrag(c, { x: 360, y: 330 }, { x: 900, y: 240 }, p);
+        else handDrag(c, at({ x: 360, y: 330 }, { x: 160, y: 700 }), at({ x: 900, y: 240 }, { x: 540, y: 400 }), p);
       }
     };
   });

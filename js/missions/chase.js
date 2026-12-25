@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const CP = window.CP = window.CP || {};
-  const { mission, lines, say, blob, face, dots, handDrag, hop, clamp, dist, sfx, burst, INK, TAU } = CP.kit;
+  const { at, mission, lines, say, blob, face, dots, handDrag, hop, clamp, dist, sfx, burst, INK, TAU } = CP.kit;
 
   lines({
     'chase.hello': say('jifeng', '起飞！小队长，拖着我，去追风筝！', '风筝被吹跑啦！小队长，拖着我去追！'),
@@ -100,7 +100,7 @@
   const ISLES = ['rain', 'hoist', 'shells', 'bridge', 'stars'];
 
   mission('chase', {
-    name: '追风筝', by: 'jifeng', host: 'hoist', ground: 'hoist', color: '#4c86ee', music: 'fly',
+    name: '追风筝', by: 'jifeng', host: 'hoist', ground: 'hoist', color: '#4c86ee', music: 'fly', tall: true,
     thanks: ['风筝都找回来啦！宝宝们开心得直拍手！'],
     emblem(ctx, { shape, poly }) { // 风筝
       ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-8, 16); ctx.quadraticCurveTo(-40, 14, -22, 32); ctx.quadraticCurveTo(-12, 44, -38, 46); ctx.stroke();
@@ -112,39 +112,47 @@
     }
   }, g => {
     CP.hero.warm('jifeng');
-    const U = CP.util, total = 5 + g.level, REACH = [165, 145, 128][g.level], SPEED = [150, 178, 205][g.level];
+    const U = CP.util, total = 5 + g.level, REACH = [165, 145, 128][g.level], SPEED = at([150, 178, 205], [112, 134, 156])[g.level]; // 竖版窄，风筝飘慢一点，上下跨度更大
+    const EDGE = CP.W - at(160, 60), LANE = at([185, 525], [250, 960]), SKY = at([165, 555], [215, 1010]); // 飘进 EDGE 才抓得到；出场高度、飘动范围
+    const FLY = at([170, 1060, 160, 570], [150, 560, 230, 1060]), PAD = at([430, 560], [300, 960]); // 疾风能飞到的范围、起飞的停机坪
+    const ISLE = at([850, 560], [360, 940]), IN = () => CP.W + 120 + CP.view.mx;
     const home = g.times ? U.pick(ISLES) : 'rain'; // 送去哪座岛，也决定天空
     const kinds = U.shuffle([0, 1, 2, 3, 4, 5, 6, 7]), pals = U.shuffle(PALS), sizes = [1, 0.92, 1.08];
     const wild = i => g.level === 2 ? i % 2 === 1 : g.level === 1 && i === 3; // 会躲一下的风筝
     const kites = Array.from({ length: total }, (_, i) => ({
-      i, kind: kinds[i], pal: pals[i % pals.length], seed: U.rand(0, 6), size: sizes[i % 3], x: 1500, y: 300, rot: 0, st: 'wait', t: 0,
+      i, kind: kinds[i], pal: pals[i % pals.length], seed: U.rand(0, 6), size: sizes[i % 3], x: IN(), y: 300, rot: 0, st: 'wait', t: 0,
       wave: U.pick([0, 1, 2]), dodge: wild(i) ? 1 : 0, dy: 0
     }));
     // 路线：抓完第几只后出现灯环；形状随机（平、上坡、下坡、波浪）
     const ringAt = U.shuffle([1, 2, 3, 4]).slice(0, 2);
     const hoops = [], streaks = [], hist = [], sparks = [];
-    const heli = { x: 430, y: 560, vx: 0, vy: 0, tx: 430, ty: 560, tilt: 0 };
+    const heli = { x: PAD[0], y: PAD[1], vx: 0, vy: 0, tx: PAD[0], ty: PAD[1], tilt: 0 };
     let st = 'lift', tm = 0, scroll = U.rand(0, 1200), speed = 0, boost = 0, lift = 0; // lift 起飞 / fly / home 送风筝
-    let got = 0, gap = 1.2, lane = U.rand(200, 480), arm = null, isle = 1700, morph = 0, sup = 0, talking = false, talkNo = 0, saidDodge = false, saidAway = false, ringSaid = false, boosted = false;
+    let got = 0, gap = 1.2, lane = U.rand(LANE[0], LANE[1]), arm = null, isle = ISLE[0] + 850, morph = 0, sup = 0, talking = false, talkNo = 0, saidDodge = false, saidAway = false, ringSaid = false, boosted = false;
     const chain = [];
+    let tailSide = -1, tailBend = -1; // 竖版：队伍往上还是往下弯
 
     function chat(k) { const no = ++talkNo; talking = true; g.say(k).then(() => { if (no === talkNo) talking = false; }); }
     const soft = k => { if (!talking) { chat(k); return true; } return false; };
     const live = () => kites.filter(k => k.st === 'air');
     const slot = i => { // 第 i 只跟在后面的位置：沿疾风飞过的轨迹
+      if (CP.tall) { // 竖版左边窄，队伍像一条长尾巴从身后弯开：飞得高就往下垂，飞得低就往上飘
+        const gapY = Math.min(92, (tailSide > 0 ? 1230 - heli.y : heli.y - 130) / (chain.length + 0.6)), h = hist[Math.min(hist.length - 1, (i + 1) * 5)] || heli;
+        return { x: Math.max(66 + i % 2 * 26, heli.x - 128 - i * 22 + (h.x - heli.x) * 0.4) + Math.sin(g.t * 3 - i * 0.9) * 13, y: heli.y + (66 + i * gapY) * tailBend + (h.y - heli.y) * 0.25 };
+      }
       const gapX = Math.min(88, (heli.x + 40) / (chain.length + 0.6)), lag = Math.min(hist.length - 1, Math.round((i + 1) * 5));
       const h = hist[lag] || heli;
       return { x: heli.x - 175 - i * gapX + (h.x - heli.x) * 0.25, y: h.y + 6 + Math.sin(g.t * 3 - i * 0.9) * 13 };
     };
     function launch(k) {
-      k.st = 'air'; k.t = 0; k.x = 1400 + CP.view.mx;
+      k.st = 'air'; k.t = 0; k.x = IN();
       let y = 300, n = 0; // 换一条高度，并且离疾风远一点，要拖过去才抓得到
-      do y = U.rand(185, 525); while (n++ < 40 && (Math.abs(y - heli.y) < REACH - 5 || Math.abs(y - lane) < 90 && n < 20));
+      do y = U.rand(LANE[0], LANE[1]); while (n++ < 40 && (Math.abs(y - heli.y) < REACH - 5 || Math.abs(y - lane) < 90 && n < 20));
       k.base = lane = k.y = y; k.dy = 0;
     }
     function rings() {
-      const y = U.rand(270, 430), shape = Math.floor(Math.random() * 4), m = 3;
-      for (let i = 0; i < m; i++) hoops.push({ x: 1420 + i * 330, y: clamp(y + [0, i * 75 - 50, 50 - i * 75, Math.sin(i * 2) * 85][shape], 230, 500), lit: 0, past: false });
+      const y = at(U.rand(270, 430), U.rand(420, 800)), shape = Math.floor(Math.random() * 4), m = 3;
+      for (let i = 0; i < m; i++) hoops.push({ x: IN() + 20 + i * 330, y: clamp(y + [0, i * 75 - 50, 50 - i * 75, Math.sin(i * 2) * 85][shape] * at(1, 1.6), at(230, 300), at(500, 940)), lit: 0, past: false });
       if (!ringSaid) ringSaid = soft('chase.ring');
     }
     function grab(k) {
@@ -163,46 +171,47 @@
       if (gap <= 0 && wait.length && air.length < (g.level ? 2 : 1)) { launch(wait[0]); gap = 3.8; }
       for (const k of air) {
         k.t += dt;
-        const v = SPEED * (boost > 0 ? 1.7 : 1) * (k.x > 1150 ? 1.5 : 1);
+        const v = SPEED * (boost > 0 ? 1.7 : 1) * (k.x > CP.W - 130 ? 1.5 : 1);
         k.x -= v * dt;
         const w = [Math.sin(k.t * 1.6) * 32, Math.sin(k.t * 1.1) * 70, Math.sin(k.t * 2.4) * 24 + Math.sin(k.t * 0.8) * 46][k.wave] * (0.6 + g.level * 0.2);
         k.dy *= Math.exp(-dt * 0.5);
-        const gy = clamp(k.base + w + k.dy, 165, 555), y0 = k.y; k.y += (gy - k.y) * (1 - Math.exp(-dt * 5));
+        const gy = clamp(k.base + w + k.dy, SKY[0], SKY[1]), y0 = k.y; k.y += (gy - k.y) * (1 - Math.exp(-dt * 5));
         k.rot = Math.sin(k.t * 2.6 + k.seed) * 0.14 + clamp((k.y - y0) / Math.max(dt, 1e-3) / 900, -0.4, 0.4);
         const d = dist(k.x, k.y, heli.x + 40, heli.y);
-        if (k.dodge && d < REACH + 85 && k.x < 1120) { // 只躲一次
-          k.dodge = 0; k.dy = k.y > 360 ? -190 : 190; sfx('whoosh');
+        if (k.dodge && d < REACH + 85 && k.x < EDGE) { // 只躲一次
+          k.dodge = 0; k.dy = k.y > CP.H / 2 ? -190 : 190; sfx('whoosh');
           if (!saidDodge) saidDodge = soft('chase.dodge');
-        } else if (d < REACH && k.x < 1120) { grab(k); if (st !== 'fly') return; }
-        else if (k.x < -120 - CP.view.mx) { k.x = 1400 + CP.view.mx; k.t = 0; k.dodge = 0; k.base = clamp(heli.y + U.rand(-90, 90), 200, 500); if (!saidAway && g.idle < 8) saidAway = soft('chase.away'); }
+        } else if (d < REACH && k.x < EDGE) { grab(k); if (st !== 'fly') return; }
+        else if (k.x < -120 - CP.view.mx) { k.x = IN(); k.t = 0; k.dodge = 0; k.base = clamp(heli.y + U.rand(-90, 90), LANE[0] + 15, LANE[1] - 25); if (!saidAway && g.idle < 8) saidAway = soft('chase.away'); }
       }
       if (g.idle > 9) for (const k of air) k.base += (heli.y - k.base) * dt * 0.25; // 停太久，风筝会飘近一点
     }
 
     function finale(dt) {
-      isle = Math.max(850, isle - 520 * dt * clamp((isle - 800) / 200, 0.12, 1));
+      isle = Math.max(ISLE[0], isle - 520 * dt * clamp((isle - ISLE[0] + 50) / 200, 0.12, 1));
       if (tm > 0.6) { const m = morph; morph = Math.min(1, morph + dt * 1.1); if (!m) sfx('transform'); }
       if (morph >= 1 && tm > 1.7) sup = Math.min(1, sup + dt * 0.9);
       const e = U.ease(clamp(tm / 1.5, 0, 1));
-      heli.x = heli.hx + (270 - heli.hx) * e; heli.y = heli.hy + (330 - heli.hy) * e;
+      heli.x = heli.hx + (at(270, 360) - heli.hx) * e; heli.y = heli.hy + (at(330, 340) - heli.hy) * e;
       if (tm > 1.9 && !chain.freed) { chain.freed = true; sfx('whoosh'); chain.forEach((k, i) => { k.st = 'show'; k.t = -i * 0.16; k.fx = k.x; k.fy = k.y; }); }
       if (tm > 7.2) g.finish(home === 'rain' || home === 'stars' ? 'chase.end.' + home : 'chase.end'); // 岛主在场就由岛主道谢
     }
 
     const bounceUp = () => st === 'home' && chain.freed ? hop(g.t) * 0.8 : 0;
-    const HAND = () => ({ x: isle + 62, y: 545 - bounceUp() });
+    const HAND = () => ({ x: isle + 62, y: ISLE[1] - 15 - bounceUp() });
     function drawHost(ctx) {
-      CP.art.resident(ctx, home, isle + 10, 640 - bounceUp(), 0.85, { happy: true, wave: true, talk: CP.speaking === home });
+      CP.art.resident(ctx, home, isle + 10, ISLE[1] + 80 - bounceUp(), 0.85, { happy: true, wave: true, talk: CP.speaking === home });
     }
     function backdrop(ctx) {
       CP.art.sky(ctx, home, scroll);
       if (lift < 1) { // 停机坪和草坡往后下方退去
         const e = lift * lift, y = e * 520, x = -Math.pow(lift, 1.6) * 620;
-        ctx.save(); ctx.translate(x, y);
-        const G = ctx.createLinearGradient(0, 610, 0, 760); G.addColorStop(0, '#a8dd80'); G.addColorStop(1, '#63b066');
-        ctx.beginPath(); ctx.moveTo(-60, 660); ctx.quadraticCurveTo(430, 565, 1100, 615); ctx.quadraticCurveTo(1600, 660, 2000, 760); ctx.lineTo(2000, 1000); ctx.lineTo(-60, 1000); ctx.closePath(); blob(ctx, G, 6);
+        ctx.save(); ctx.translate(x + PAD[0] - 430, y + PAD[1] - 560);
+        const far = CP.view.mx + 130, G = ctx.createLinearGradient(0, 610, 0, 760); G.addColorStop(0, '#a8dd80'); G.addColorStop(1, '#63b066');
+        ctx.beginPath(); ctx.moveTo(-60 - far, 700); ctx.lineTo(-60, 660); ctx.quadraticCurveTo(430, 565, 1100, 615); ctx.quadraticCurveTo(1600, 660, 2300, 760); ctx.lineTo(2300, 1200); ctx.lineTo(-60 - far, 1200); ctx.closePath(); blob(ctx, G, 6);
         CP.hero.pad(ctx, 430, 643, 1.15, { wind: clamp(1.4 - lift * 1.4, 0, 1), glow: true });
         // 风向袋
+        ctx.translate(at(0, -70), 0);
         ctx.lineCap = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(760, 650); ctx.lineTo(760, 500); ctx.stroke();
         for (let i = 0; i < 4; i++) { const a = i * 30, w = q => Math.sin(g.t * 8 - q * 0.03) * q * 0.09; poly(ctx, [[762 + a, 502 + i * 3 + w(a)], [792 + a, 505 + i * 3 + w(a + 30)], [792 + a, 531 - i * 3 + w(a + 30)], [762 + a, 536 - i * 3 + w(a)]]); blob(ctx, i % 2 ? '#fff8e6' : '#ff8f6b', 4.5); }
         ctx.restore();
@@ -213,8 +222,8 @@
       start() { chat('chase.hello'); g.turn(true); sfx('hoist'); },
       hint: () => 'chase.hint',
       busy: () => st !== 'fly' || !live().length,
-      down(x, y) { if (st !== 'home') { heli.tx = clamp(x, 170, 1060); heli.ty = clamp(y, 160, 570); } },
-      move(x, y) { if (st !== 'home') { heli.tx = clamp(x, 170, 1060); heli.ty = clamp(y, 160, 570); } },
+      down(x, y) { if (st !== 'home') { heli.tx = clamp(x, FLY[0], FLY[1]); heli.ty = clamp(y, FLY[2], FLY[3]); } },
+      move(x, y) { if (st !== 'home') { heli.tx = clamp(x, FLY[0], FLY[1]); heli.ty = clamp(y, FLY[2], FLY[3]); } },
       tick(dt) {
         tm += dt;
         const want = st === 'lift' ? 60 + 700 * U.ease(clamp((tm - 0.9) / 1.6, 0, 1)) : st === 'home' ? Math.max(40, 460 - tm * 160) : boost > 0 ? 1080 : 420;
@@ -222,8 +231,8 @@
         if (st === 'lift') { // 桨叶转起来 → 离地 → 抬头冲进云里
           lift = clamp((tm - 0.8) / 2, 0, 1);
           if (tm > 0.8 && tm - dt <= 0.8) sfx('whoosh');
-          if (!g.held && tm < 2.6) { heli.tx = 430; heli.ty = 560 - 245 * U.ease(lift); }
-          else if (tm < 0.8) { heli.tx = 430; heli.ty = 560; }
+          if (!g.held && tm < 2.6) { heli.tx = PAD[0]; heli.ty = PAD[1] - at(245, 330) * U.ease(lift); }
+          else if (tm < 0.8) { heli.tx = PAD[0]; heli.ty = PAD[1]; }
           if (tm > 2.8) { st = 'fly'; tm = 0; }
         } else if (st === 'fly') flight(dt);
         else finale(dt);
@@ -236,6 +245,8 @@
         heli.tilt += (goal - heli.tilt) * (1 - Math.exp(-dt * 9));
         hist.unshift({ x: heli.x, y: heli.y }); if (hist.length > 60) hist.pop();
         boost = Math.max(0, boost - dt);
+        if (heli.y > 780) tailSide = -1; else if (heli.y < 560) tailSide = 1;
+        tailBend += (tailSide - tailBend) * (1 - Math.exp(-dt * 5));
         // 灯环：从中间穿过就加速，没穿过也没关系
         for (const h of hoops) {
           h.x -= (SPEED + 130) * (boost > 0 ? 1.7 : 1) * dt; h.lit = Math.max(0, h.lit - dt);
@@ -249,7 +260,7 @@
         }
         while (hoops.length && hoops[0].x < -120 - CP.view.mx) hoops.shift();
         // 速度线与尾迹
-        if (speed > 640 && streaks.length < 26) streaks.push({ x: 1330 + CP.view.mx, y: U.rand(60, 690), l: U.rand(90, 260), v: U.rand(1500, 2500) });
+        if (speed > 640 && streaks.length < at(26, 34)) streaks.push({ x: CP.W + 50 + CP.view.mx, y: U.rand(60 - CP.view.my, CP.H - 30 + CP.view.my), l: U.rand(90, 260), v: U.rand(1500, 2500) });
         for (let i = streaks.length - 1; i >= 0; i--) { streaks[i].x -= streaks[i].v * dt; if (streaks[i].x < -300 - CP.view.mx) streaks.splice(i, 1); }
         if (boost > 0 && st !== 'home') sparks.push({ x: heli.x - 130, y: heli.y + U.rand(-26, 26), r: U.rand(7, 15), t: 0, c: U.pick(['#6ff2ff', '#fff3a8', '#ffffff']) });
         for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.t += dt * 2; s.x -= speed * 0.8 * dt; if (s.t > 1) sparks.splice(i, 1); }
@@ -266,7 +277,7 @@
             const p = slot(i), f = 1 - Math.exp(-dt * 10), y0 = k.y;
             k.x += (p.x - k.x) * f; k.y += (p.y - k.y) * f; k.rot += (clamp((k.y - y0) / Math.max(dt, 1e-3) / 700, -0.4, 0.4) + Math.sin(g.t * 3 + i) * 0.08 - k.rot) * f;
           } else if (k.st === 'show') { // 在小岛上空排成一道弧
-            const a = -Math.PI * (0.9 - 0.8 * i / (total - 1)), px = isle + 15 + Math.cos(a) * 318, py = 480 + Math.sin(a) * (302 - (i % 2) * 36) + Math.sin(g.t * 2.2 + i) * 9;
+            const a = -Math.PI * (0.9 - 0.8 * i / (total - 1)), px = isle + at(15, 0) + Math.cos(a) * at(318, 282), py = ISLE[1] - 80 + Math.sin(a) * (at(302, 330) - (i % 2) * 36) + Math.sin(g.t * 2.2 + i) * 9;
             const e = U.ease(clamp(k.t / 1.3, 0, 1)); k.x = k.fx + (px - k.fx) * e; k.y = k.fy + (py - k.fy) * e; k.rot = Math.sin(g.t * 2.4 + i * 1.3) * 0.13 + (1 - e) * 0.5;
           }
         });
@@ -277,7 +288,7 @@
         if (boost > 0) { const z = 1 + 0.035 * Math.sin(clamp((1.7 - boost) / 1.7, 0, 1) * Math.PI); ctx.translate(heli.x, heli.y); ctx.scale(z, z); ctx.translate(-heli.x, -heli.y); }
         ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 6; ctx.beginPath();
         for (const l of streaks) { ctx.moveTo(l.x, l.y); ctx.lineTo(l.x + l.l, l.y); } ctx.stroke();
-        if (st === 'home') CP.art.island(ctx, home, isle, 560, 2.1, { level: 1 });
+        if (st === 'home') CP.art.island(ctx, home, isle, ISLE[1], at(2.1, 2.4), { level: 1 });
         // 引线
         const freed = chain.freed, H = HAND();
         const cord = (x1, y1, x2, y2, sag) => { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.quadraticCurveTo((x1 + x2) / 2, (y1 + y2) / 2 + sag, x2, y2); ctx.stroke(); };
@@ -289,7 +300,7 @@
         }
         if (st === 'home') drawHost(ctx);
         for (const k of live()) { // 快靠近时发亮
-          const d = clamp((k.x > 1120 ? 0 : 1) * (1.6 - dist(k.x, k.y, heli.x + 40, heli.y) / REACH / 1.4), 0, 1), G = ctx.createRadialGradient(k.x, k.y, 20, k.x, k.y, 125);
+          const d = clamp((k.x > EDGE ? 0 : 1) * (1.6 - dist(k.x, k.y, heli.x + 40, heli.y) / REACH / 1.4), 0, 1), G = ctx.createRadialGradient(k.x, k.y, 20, k.x, k.y, 125);
           G.addColorStop(0, 'rgba(255,248,190,' + (0.4 + 0.5 * d) + ')'); G.addColorStop(1, 'rgba(255,248,190,0)'); ctx.fillStyle = G; ctx.fillRect(k.x - 125, k.y - 125, 250, 250);
         }
         const wind = clamp(speed / 520, 0.25, 1.15);
@@ -311,7 +322,7 @@
       },
       hand(ctx, p) {
         const k = live().sort((a, b) => a.x - b.x)[0];
-        if (k) handDrag(ctx, { x: heli.x + 30, y: heli.y + 30 }, { x: clamp(k.x, 200, 1060), y: k.y + 20 }, p);
+        if (k) handDrag(ctx, { x: heli.x + 30, y: heli.y + 30 }, { x: clamp(k.x, at(200, 110), at(1060, 620)), y: k.y + 20 }, p);
       }
     };
   });
