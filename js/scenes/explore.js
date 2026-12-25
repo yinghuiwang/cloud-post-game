@@ -2,7 +2,7 @@
 // 找到过的岛记在 save.lands：{ '格子x,格子y': [种类, 1 找到了 | 2 送到了] }。依赖 scenes/common、scenes/lands
 (() => {
   const CP = window.CP, { util: U, scenes, save } = CP;
-  const { at, TAU, L, talk, words, ISLANDS, IDS, mates, hero, buddy, tint, text, shape, tapHand, hit, homeHit, click, readyGame } = CP.flow, { world } = CP;
+  const { state, at, TAU, L, talk, words, ISLANDS, IDS, mates, hero, buddy, tint, text, shape, tapHand, hit, homeHit, click, readyGame } = CP.flow, { world } = CP;
   const T = words({
     roam: L('hero', '天空有多大？我们飞去看看！按住哪儿，就往哪儿飞！'),
     asleep: L('hero', '咦，这团云下面藏着什么？靠近一点，吹一吹！'),
@@ -74,7 +74,8 @@
           else if (e.carry && e.carry.kind === q.need && d < 260) { e.auto = null; e.give = { q, t: 0, x: e.x, y: e.y + 95 }; e.carry = null; CP.audio.sfx('drop'); }
         }
       }
-      if (e.give && (e.give.t += dt) > 0.8) { const g = e.give.q; e.give = null; mark(g, 2); e.play = { key: g.key, t: 0 }; e.notes = 0; CP.audio.sfx('grow'); CP.fx.burst(sx(g.x), sy(g.y), '#ffd84d', 30); CP.fx.confetti(); talk(T.joined); }
+      if (e.give && (e.give.t += dt) > 0.8) { const g = e.give.q; e.give = null; mark(g, 2); if (++state.sinceRest >= save.rest && save.rest > 0) e.nap = 5; /* 送到一次好天气，和送一件包裹一样算一次；该休息了，看完小岛热闹起来就去 */ e.play = { key: g.key, t: 0 }; e.notes = 0; CP.audio.sfx('grow'); CP.fx.burst(sx(g.x), sy(g.y), '#ffd84d', 30); CP.fx.confetti(); talk(T.joined); }
+      if (e.nap && (e.nap -= dt) <= 0) { e.nap = 0; CP.go('rest'); }
       if (e.play) { e.play.t += dt; if (e.notes < 5 && e.play.t > e.notes * 0.2) { const h = e.play.key.length + [...e.play.key].reduce((n, k) => n + k.charCodeAt(0), 0); CP.audio.note((h + e.notes * (h % 3 + 2)) % 8); e.notes++; } if (e.play.t > 1.6) e.play = null; }
     },
     draw(ctx) {
