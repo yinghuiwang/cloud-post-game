@@ -2,7 +2,7 @@
 
 给 3~6 岁孩子的原创网页小游戏。天心队住在云海中间的天心岛，带着好天气飞去一座座漂在天上的小岛，帮助那里的朋友；再往外飞，云海没有尽头，总有新的岛可以认识。
 
-**▶️ [打开就能玩](https://yinghuiwang.github.io/cloud-post-game/)**（手机、平板横着竖着都能玩，也可以用电脑）
+**▶️ [打开就能玩](https://yinghuiwang.github.io/how-big-is-the-sky/)**（手机、平板横着竖着都能玩，也可以用电脑）
 
 ![地图](docs/map.jpg)
 ![飞行](docs/fly.jpg)

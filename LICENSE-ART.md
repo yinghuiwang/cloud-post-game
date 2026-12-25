@@ -35,7 +35,7 @@
 
 想用代码做自己的游戏，把角色、名字、美术、配音、旋律和台词换成自己的就可以，不需要同意。
 
-申请授权，请在 [GitHub 仓库](https://github.com/yinghuiwang/cloud-post-game/issues)提 issue。
+申请授权，请在 [GitHub 仓库](https://github.com/yinghuiwang/how-big-is-the-sky/issues)提 issue。
 
 ## 以前的版本
 
