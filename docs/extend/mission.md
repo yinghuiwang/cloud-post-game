@@ -66,12 +66,13 @@ CP.kit.mission('lamp', { /* 信息 */ }, g => ({ /* 玩法 */ }));
 ```js
 CP.kit.play('sea', 'glow', {
   tall: true,                              // 没有竖版时，竖屏改玩主玩法
+  form: 'tide',                            // 可选：主角穿着这种形态时，直接玩这种玩法
   when: g => g.level > 0,                  // 可选：什么时候才轮到。不要用随机数
   lines: { 'glow.hello': CP.kit.say('hero', '……') }   // 键以“玩法.”或“任务.”开头
 }, g => ({ /* 和任务的玩法一样写 */ }));
 ```
 
-按玩过的次数轮换：第一次一定是主玩法，之后依次轮到。现成例子：`js/islands/rain-feast.js`。
+按玩过的次数轮换：第一次一定是主玩法，之后依次轮到。写了 `form` 的，孩子在机库换成那种形态就能直接玩到。现成例子：`js/islands/rain-feast.js`、`js/plays/sea-echo.js`（配安安的潮声飞甲）。
 
 ## 内容表
 
@@ -87,6 +88,7 @@ CP.kit.pack('clock.tune', [{ id: 'morning', notes: [ /* 5 句，每句 8 个 0~3
 | `paint` | 天空画画 | `make(pen)` 返回 `[[颜色, 点], …]`；`move(c, t)`；台词 `paint.<id>`。可选 `levels` 只在某些难度出现 |
 | `shadow` | 影子配对 | `col`；`draw(c, p, k)`；`extra(c, t, k)`；台词 `shadow.<id>` |
 | `snow` | 扫雪寻宝的玩具 | `draw(c)`；台词 `snow.<id>` |
+| `echo` | 听回声的乐器 | `who` 主人（岛民 id）；`draw(c)`；台词 `echo.<id>` 由主人说 |
 | `chase` | 追风筝 | `draw(c, p)`，返回飘带系在哪 |
 | `firework` | 云上烟花的大图案 | `at(t)` 返回 `[x, y]` |
 | `clock.look` | 钟楼外观 | `top wall brick trim room paper roof acc` |

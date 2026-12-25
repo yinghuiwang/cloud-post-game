@@ -143,23 +143,25 @@
   // play(id, playId, { lines, tall, when }, setup)   写在主玩法之前、之后或别的文件里都行
   //   lines：这种玩法的台词，键以「<playId>.」或「<id>.」开头；tall：有没有竖版，没有的话竖屏时改玩主玩法
   //   when(g)：返回假就跳过这种玩法，改玩主玩法。只看 g.level、g.times、g.two、CP.tall，不要用随机数，会被多次调用
+  //   form：这种玩法配哪种形态。孩子在机库里选了这种形态，去这个任务就直接玩它；选别的样子时照常轮换
   // 第 times 局用第 times % (1 + 玩法数) 种，第 0 种是主玩法，其余按登记顺序
   // setup 和主玩法的一样，里面可用 g.play（玩法 id，主玩法是 'main'）和 g.round（这种玩法第几次玩，从 0 数，适合用来轮换内容）
   const plays = Object.create(null); // 任务 id → 附加玩法
   const playsOf = id => plays[id] || [];
   function play(id, playId, opts, setup) {
     if (playId === 'main' || playsOf(id).some(p => p.id === playId)) throw new Error(`「${id}」已经有叫「${playId}」的玩法了，请换一个名字`);
-    const { lines: words = {}, tall, when } = opts || {};
+    const { lines: words = {}, tall, when, form } = opts || {};
     const stray = Object.keys(words).find(k => !k.startsWith(playId + '.') && !k.startsWith(id + '.'));
     if (stray) throw new Error(`玩法「${playId}」的台词「${stray}」要以「${playId}.」或「${id}.」开头`);
     lines(words);
-    (plays[id] = plays[id] || []).push({ id: playId, tall: !!tall, when, setup });
+    (plays[id] = plays[id] || []).push({ id: playId, tall: !!tall, when, form, setup });
   }
   // 这一局用哪种附加玩法；返回 undefined 就是主玩法
   function choose(id, g, force) {
     const list = playsOf(id);
     if (force === 'main') return;
-    const p = force ? list.find(q => q.id === force) : list[g.times % (1 + list.length) - 1];
+    const who = (CP.missions[id] || {}).by || CP.save.hero, worn = (CP.save.form || {})[who]; // 这一局的主角穿着什么形态
+    const p = force ? list.find(q => q.id === force) : worn && list.find(q => q.form === worn) || list[g.times % (1 + list.length) - 1];
     if (force && !p) throw new Error(`「${id}」没有叫「${force}」的玩法`);
     if (p && (p.tall || !CP.tall) && (force || !p.when || p.when(g))) return p;
   }
