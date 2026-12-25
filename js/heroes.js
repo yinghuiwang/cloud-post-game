@@ -109,6 +109,8 @@
   }
   const forms = id => ['base', ...Object.keys(LOOKS[known(id)])];
   const look = (id, key) => { id = known(id); return key && LOOKS[id][key] || HEROES[id]; };
+  // 现在该用的样子：key 是任务或场景指定的形态；没指定，或这位角色没有它，就用孩子在机库里选的
+  const now = (id, key) => { id = known(id); return key === 'base' ? HEROES[id] : LOOKS[id][key] || look(id, ((CP.save || {}).form || {})[id]); };
 
   const K = 0.56, PX = 1.5, HI = 2.6; // 设计稿尺寸 → 游戏尺寸；贴图平时和放大显示时的像素密度
 
@@ -191,7 +193,7 @@
     if (big) { l.used = CP.time; if (!l.hi && !l.wait && !(l.rest > CP.time)) sharpen(l); }
     c.drawImage(big && l.hi || l.img, l.x, l.y, l.w, l.h);
   };
-  function warm(id, key) { const h = look(id, key); for (const n in LAYERS) layer(h, n); } // 预热：提前画好贴图
+  function warm(id, key) { const h = now(id, key); for (const n in LAYERS) layer(h, n); } // 预热：提前画好贴图
 
   // ───────── 实时部分 ─────────
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -328,7 +330,7 @@
   // o={mode:'heli'|'robot', morph:0..1, sup:0..1, power, tilt, happy, sleepy, talk, hat, paint, noArm, form}
   function draw(ctx, id, x, y, s, o) {
     id = known(id);
-    const h = look(id, o.form), sup = clamp(o.sup || 0, 0, 1);
+    const h = now(id, o.form), sup = clamp(o.sup || 0, 0, 1);
     const m = clamp(typeof o.morph === 'number' ? o.morph : o.mode === 'robot' ? 1 : 0, 0, 1);
     o = { ...o, talk: o.talk || CP.speaking === id };
     ctx.save(); ctx.translate(x, y); ctx.rotate(o.tilt || 0); ctx.scale(s * K, s * K); ctx.lineJoin = ctx.lineCap = 'round';
@@ -350,14 +352,14 @@
   // 圆形头像
   function portrait(ctx, id, x, y, r, o) {
     o = o || {};
-    const h = look(id, o.form);
+    const h = now(id, o.form);
     ctx.save(); ctx.translate(x, y); ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); fillS(ctx, h.bg, o.on ? '#ffb52e' : '#fff', o.on ? r * 0.17 : r * 0.1);
     ctx.save(); ctx.beginPath(); ctx.arc(0, 0, r * 0.95, 0, TAU); ctx.clip(); ctx.scale(r / 100, r / 100); ctx.translate(0, 168);
     put(ctx, h, 'chest0'); ctx.save(); ctx.translate(0, -154); put(ctx, h, 'head0'); ctx.restore(); drawFace(ctx, h, h.head, o); ctx.restore(); ctx.restore();
   }
   // 伸缩机械臂：肩 → 手；grab 握紧
   function reach(ctx, id, x1, y1, x2, y2, grab, form) {
-    const h = look(id, form), a = Math.atan2(y2 - y1, x2 - x1), d = Math.max(20, Math.hypot(x2 - x1, y2 - y1)), n = 4;
+    const h = now(id, form), a = Math.atan2(y2 - y1, x2 - x1), d = Math.max(20, Math.hypot(x2 - x1, y2 - y1)), n = 4;
     ctx.save(); ctx.translate(x1, y1); ctx.rotate(a); ctx.lineJoin = 'round';
     for (let i = 0; i < n; i++) { const w = 13 - i * 1.8; ctx.beginPath(); ctx.rect(d * i / n - 3, -w, d / n + 3, w * 2); fillS(ctx, i % 2 ? '#e3eaf0' : ST, h.ink, 3.5); }
     ctx.beginPath(); ctx.arc(0, 0, 17, 0, TAU); fillS(ctx, h.color, h.ink, 4);
@@ -405,6 +407,6 @@
   }
 
   CP.heroIds = IDS;
-  CP.hero = { add, form, forms, look, info: HEROES, svg: { G, M, P, E, eD, S, cap, glow, core, seam, R, box, ST, GL, glass, mast, prop, wheel, ring, wingBlade, truss, bolts, fist, rivets, vent },
+  CP.hero = { add, form, forms, look, now, info: HEROES, svg: { G, M, P, E, eD, S, cap, glow, core, seam, R, box, ST, GL, glass, mast, prop, wheel, ring, wingBlade, truss, bolts, fist, rivets, vent },
     draw, portrait, reach, energy, hoop, pad, warm };
 })();

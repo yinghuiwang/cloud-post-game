@@ -43,7 +43,7 @@
       const v = d.volume && d.volume[k];
       if (typeof v === 'number') save.volume[k] = U.clamp(v, 0, 1);
     }
-    if (typeof d.hero === 'string') save.hero = d.hero; // 角色还没登记，scenes.js 里再核对
+    if (typeof d.hero === 'string') save.hero = d.hero; // 角色还没登记，scenes/common.js 里再核对
     if (Array.isArray(d.mates)) save.mates = d.mates.filter(k => typeof k === 'string');
     if (/^#[0-9a-f]{6}$/i.test(d.paint)) save.paint = d.paint;
     for (const k of ['stars', 'trail', 'rest']) if (Number.isFinite(d[k])) save[k] = d[k];

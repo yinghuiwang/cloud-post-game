@@ -11,7 +11,9 @@
   });
   const BOSS = L('boss', '嗬嗬，我的帽子有没有戴歪呀？', '有信吗？有信吗？我来送信啦！');
   const TOYS = MIDS.filter(k => MISSIONS[k].toy); // 奖章里的小玩具，得到奖章就能玩
-  const KINDS = [...HEROES, 'boss', ...IDS, ...TOYS, 'bird', 'star', 'cloud', 'balloon'];
+  const FOLK = Object.keys(CP.residents), POKE = {}; // 后来登记的岛民，见 docs/extend/resident.md
+  for (const id of FOLK) POKE[id] = L(id, ...(CP.residents[id].poke || ['嘿嘿！']));
+  const KINDS = [...HEROES, 'boss', ...IDS, ...FOLK, ...TOYS, 'bird', 'star', 'cloud', 'balloon'];
   const PAGES = Array.from({ length: pages(KINDS, 10) }, (_, i) => pageOf(KINDS, i, 10)); // 托盘一页十个，最右边是翻页箭头
   // 托盘：横版一排十一格，竖版两排，最后一格都是翻页
   let W, H, TRAY; // TRAY：托盘顶边
@@ -25,7 +27,7 @@
   const isOpen = k => ISLANDS[k] ? !!save.stickers[k] : !MISSIONS[k] || !!save.medals[k];
   const toy = { list: [], lost: [], drag: null, from: null, brush: '', moved: false, idle: 0, page: 0 };
   // cy：角色脚底定位，抓取点取身体中央
-  const midY = o => o.y - (ISLANDS[o.kind] || o.kind === 'boss' ? 75 : 0);
+  const midY = o => o.y - (ISLANDS[o.kind] || o.kind === 'boss' || POKE[o.kind] ? 75 : 0);
   function drawToy(ctx, o, s) {
     const act = o.act || actor(), k = act.trick ? Math.sin(act.t * Math.PI) : 0, t = CP.time * 2 + o.x;
     if (MISSIONS[o.kind]) { ctx.save(); ctx.translate(o.x, o.y); MISSIONS[o.kind].toy.draw(ctx, { s: s * 1.15, t: CP.time + o.x, q: act.n ? act.q : 99, n: act.n }); ctx.restore(); }
@@ -72,11 +74,11 @@
         const x = trayX(i), ty = trayY(i);
         if (toy.brush === k) disc(ctx, x, ty, 50, '#ffe9a8', true);
         if (!isOpen(k)) MISSIONS[k] ? medal(ctx, k, x, ty - 13, 38, { locked: true }) : CP.art.sticker(ctx, k, x, ty, 42, { locked: true });
-        else drawToy(ctx, { kind: k, x, y: ty + (ISLANDS[k] || k === 'boss' ? 42 : 2) }, HEROES.includes(k) ? 0.45 : 0.5);
+        else drawToy(ctx, { kind: k, x, y: ty + (ISLANDS[k] || k === 'boss' || POKE[k] ? 42 : 2) }, HEROES.includes(k) ? 0.45 : 0.5);
       });
       if (toy.drag) drawToy(ctx, toy.drag, 1.12);
       CP.art.icon(ctx, 'back', 75, 75, 48);
-      CP.art.island(ctx, IDS[(IDS.indexOf(save.ground) + 1) % 5], W - 90, 80, 0.55, { pulse: true });
+      CP.art.island(ctx, IDS[(IDS.indexOf(save.ground) + 1) % IDS.length], W - 90, 80, 0.55, { pulse: true });
       if (toy.idle > 5 && !toy.list.length) {
         const k = U.ease((CP.time * 0.5) % 1 * 1.3);
         CP.art.hand(ctx, U.lerp(trayX(0), at(500, 360), k), U.lerp(trayY(0), at(400, 640), k), { press: true });
@@ -85,7 +87,7 @@
     down(x, y) {
       toy.idle = 0; toy.moved = false; toy.from = { x, y };
       if (hit(x, y, 75, 75, 70)) return click('map');
-      if (hit(x, y, W - 90, 80, 80)) { save.ground = IDS[(IDS.indexOf(save.ground) + 1) % 5]; CP.audio.sfx('whoosh'); keepToys(); return; }
+      if (hit(x, y, W - 90, 80, 80)) { save.ground = IDS[(IDS.indexOf(save.ground) + 1) % IDS.length]; CP.audio.sfx('whoosh'); keepToys(); return; }
       if (y > TRAY) {
         const n = CP.tall ? (x > 590 ? 10 : U.clamp(Math.round((x - 72) / 115), 0, 4) + (y > 1147 ? 5 : 0)) : U.clamp(Math.round((x - 62) / 115.5), 0, 10), k = PAGES[toy.page][n];
         if (n === 10) { toy.page = (toy.page + 1) % PAGES.length; toy.brush = toy.fresh = ''; CP.audio.sfx('click'); return; }
@@ -121,6 +123,7 @@
         if (MISSIONS[o.kind]) MISSIONS[o.kind].toy.play(o.act.n);
         else if (ISLANDS[o.kind]) talk(ISLANDS[o.kind].poke);
         else if (o.kind === 'boss') talk(BOSS);
+        else if (POKE[o.kind]) talk(POKE[o.kind]);
         else if (HEROES.includes(o.kind)) { CP.audio.sfx('transform'); talk(T.tickle, o.kind); }
         else CP.fx.burst(o.x, o.y);
       }

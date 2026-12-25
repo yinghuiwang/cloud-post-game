@@ -3,7 +3,7 @@
 // 台词只写文字，common.js 会按岛的 id 登记配音：ask 请求帮忙、thanks 道谢、poke 被点到、visit 去别的岛做客
 (() => {
   const CP = window.CP = window.CP || {};
-  CP.islands = {};
+  CP.islands = CP.islands || {};
   CP.islands.rain = { name: '萝卜岛', x: 225, y: 285, tall: [185, 285],
     ask: ['我的萝卜渴得弯了腰，快帮帮它们吧！', '太阳太晒啦，萝卜们想喝水！', '小队长，你带小雨云来了吗？太好啦！'],
     thanks: ['萝卜喝饱啦，胖得都抱不动咯！', '嘻嘻，晚上我们喝萝卜汤！', '谢谢小队长！我高兴得想蹦高高！'],

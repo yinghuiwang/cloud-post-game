@@ -1,5 +1,5 @@
 // 各场景共用的部分：台词登记、名单、存档核对、角色和图案的画法、滑动翻页，都放在 CP.flow 里。
-// 依赖 core、audio、art、heroes、minigames、missions、scenes/islands；要在其他场景文件之前加载
+// 依赖 core、audio、art、heroes、kit、islands、missions、scenes/islands；要在其他场景文件之前加载
 (() => {
   const CP = window.CP = window.CP || {};
   const { util: U, save } = CP;
@@ -33,12 +33,21 @@
   };
   const each = key => {
     const by = {};
-    for (const id of HEROES) by[id] = L(id, ...((INFO[id].lines || {})[key] || COMMON[key](INFO[id])));
+    for (const id of HEROES) {
+      const base = (INFO[id].lines || {})[key];
+      by[id] = L(id, ...(base || COMMON[key](INFO[id])));
+      for (const f of CP.hero.forms(id).slice(1)) { // 其他形态自己的说法；没写变身台词时用形态名现编一句
+        const h = CP.hero.look(id, f), own = (h.lines || {})[key];
+        if (own && own !== base) by[id + ' ' + f] = L(id, ...own);
+        else if (key === 'superGo' && h.sup !== INFO[id].sup) by[id + ' ' + f] = L(id, ...COMMON.superGo(h));
+      }
+    }
     return { by };
   };
+  const saysOf = (set, id) => set.by[id + ' ' + save.form[id]] || set.by[id];
   // 同一组里不连续说同一句；id 指定由谁来说，默认当前主角
   const talk = (set, id) => {
-    if (set.by) set = set.by[id || save.hero];
+    if (set.by) set = saysOf(set, id || save.hero);
     let i = Math.floor(Math.random() * set.list.length);
     if (i === set.last) i = (i + 1) % set.list.length;
     set.last = i;
@@ -82,8 +91,14 @@
   const hit = (x, y, bx, by, r) => U.dist(x, y, bx, by) < r;
   const total = () => IDS.reduce((n, id) => n + (save.stickers[id] ? 1 : 0), 0);
   // 角色的属性（speed 速度、gear 起落架高、flair 飞行特效、color 代表色、sup 形态名、bump 撞云得几颗星、top 头顶高、blade/tip 桨叶）
-  // 都从这里读；以后同一位角色有多种形态时，只改这一处
-  const look = id => INFO[id];
+  // 都从这里读，会跟着孩子选的形态变
+  const look = id => CP.hero.now(id);
+  // 换成下一种形态，立即存档
+  function nextForm(id) {
+    const all = CP.hero.forms(id), f = all[(all.indexOf(save.form[id] || 'base') + 1) % all.length];
+    if (f === 'base') delete save.form[id]; else save.form[id] = f;
+    CP.persist(); CP.hero.warm(id);
+  }
   const portrait = (ctx, id, x, y, r, o) => CP.hero.portrait(ctx, id, x, y, r, o); // 圆形头像
   // 画主角、伙伴一律用 hero / buddy / stand / portrait，场景里不直接调用 CP.hero.draw
   const hero = (ctx, x, y, s, o) => CP.hero.draw(ctx, save.hero, x, y, s, { paint: save.paint, hat: save.hat, ...o });
@@ -95,7 +110,7 @@
   // 配音按需加载；没网、加载失败都不影响流程
   const loadVoice = id => { try { return Promise.resolve(CP.audio.loadVoice && CP.audio.loadVoice(id)).catch(() => {}); } catch { return Promise.resolve(); } };
   // 提前下载：set 是一组 L() 台词，by 的取某位主角那一套
-  const wordsOf = (id, ...sets) => sets.flatMap(q => { if (q && q.by) q = q.by[id]; return q && q.list ? q.list.map(t => [q.who === 'hero' ? id : q.who, t]) : []; });
+  const wordsOf = (id, ...sets) => sets.flatMap(q => { if (q && q.by) q = saysOf(q, id); return q && q.list ? q.list.map(t => [q.who === 'hero' ? id : q.who, t]) : []; });
   const readyHero = () => CP.audio.preload(wordsOf(save.hero, T.hello, T.pick, T.go, T.land, T.landed, T.morph, T.praise, T.cheer, T.seed, T.superGo, T.superOn, T.superOff, T.medal, ...Object.values(T)));
   const readyGame = id => CP.audio.preload([...CP.linesOf(id), ...wordsOf(save.hero, ...Object.values(ISLANDS[id] || MISSIONS[id] || {}))]);
   const tapHand = (ctx, x, y) => CP.art.hand(ctx, x, y, { press: CP.time % 1 < 0.5 });
@@ -266,7 +281,7 @@
     L, each, talk, voice, T, words, wordsOf, readyHero, readyGame, loadVoice, // 台词
     HEROES, ISLANDS, IDS, MISSIONS, MIDS, TEAMS, jobsOf, jobs, fewest, mates, friends, setHero, // 名单
     TRAIL_STEP, trailMax, total, pageOf, pages, // 存档换算、分页
-    look, tint, hero, buddy, stand, portrait, // 角色
+    look, nextForm, tint, hero, buddy, stand, portrait, // 角色
     text, disc, shape, poly, emblem, medal, missionFace, drawTrail, still, tapHand, // 画法
     actor, poke, stepActor, acted, // 点一下做个小动作
     hit, homeHit, click, start, // 点击与跳转

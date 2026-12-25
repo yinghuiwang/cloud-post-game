@@ -2,7 +2,7 @@
 (() => {
   const CP = window.CP, { util: U, scenes, save } = CP;
   const {
-    at, TAU, L, each, talk, words, loadVoice, HEROES, MISSIONS, jobsOf, jobs, setHero, pageOf, pages, look, stand, portrait, text,
+    at, TAU, L, each, talk, words, loadVoice, HEROES, MISSIONS, jobsOf, jobs, setHero, pageOf, pages, look, nextForm, stand, portrait, text,
     shape, poly, emblem, missionFace, tapHand, hit, click, start, flips, flipHit, sw, swReset, swDown, swMove, swUp, swTurn, swStep,
     swDraw, swHand,
   } = CP.flow;
@@ -65,6 +65,19 @@
     if (on) { ctx.moveTo(-11, 1); ctx.lineTo(-3, 10); ctx.lineTo(12, -9); } else { ctx.moveTo(-12, 0); ctx.lineTo(12, 0); ctx.moveTo(0, -12); ctx.lineTo(0, 12); }
     ctx.stroke(); ctx.restore();
   }
+  // 换形态按钮：露出下一种样子的脸，外面两道转圈的箭头。只有一种样子的角色没有它
+  function formButton(ctx, id, x, y) {
+    const all = CP.hero.forms(id), next = all[(all.indexOf(save.form[id] || 'base') + 1) % all.length];
+    ctx.save(); ctx.translate(x, y); ctx.lineCap = ctx.lineJoin = 'round';
+    CP.hero.portrait(ctx, id, 0, 0, 40, { happy: true, form: next });
+    ctx.rotate(CP.time * 0.9);
+    for (const w of [14, 8]) for (const a of [0, Math.PI]) {
+      ctx.strokeStyle = w > 8 ? '#fff' : '#ff8a3d'; ctx.lineWidth = w;
+      ctx.beginPath(); ctx.arc(0, 0, 53, a, a + 2.2); ctx.stroke();
+      ctx.save(); ctx.rotate(a + 2.35); ctx.translate(53, 0); ctx.beginPath(); ctx.moveTo(-10, -9); ctx.lineTo(0, 4); ctx.lineTo(10, -9); ctx.stroke(); ctx.restore();
+    }
+    ctx.restore();
+  }
   // 任务按钮：两个以内用大按钮，更多就一页三个（竖版两个），右边箭头换一批
   function jobRow(d = 0) {
     const all = jobs(), n = pages(all, JOBS), page = ((hg.jobs + d) % n + n) % n;
@@ -112,7 +125,8 @@
         }
         CP.hero.pad(ctx, x, BAY_Y, 1.02, { wind: save.mates.includes(id) ? 0.4 : 0 });
         text(ctx, look(id).name, x, BAY_Y + 48, 34, on ? '#ffe27a' : '#fff', on ? '#b0561c' : '#2f5f86');
-        if (on) { ctx.save(); ctx.translate(x, LINK_Y); ctx.rotate(Math.sin(CP.time * 2) * 0.08); CP.art.star(ctx, 0, 2, 46 + Math.sin(CP.time * 4) * 2, { glow: true, face: true }); ctx.restore(); }
+        if (on && CP.hero.forms(id).length > 1) formButton(ctx, id, x, LINK_Y);
+        else if (on) { ctx.save(); ctx.translate(x, LINK_Y); ctx.rotate(Math.sin(CP.time * 2) * 0.08); CP.art.star(ctx, 0, 2, 46 + Math.sin(CP.time * 4) * 2, { glow: true, face: true }); ctx.restore(); }
         // 头顶一侧的小图案：他最会做什么
         const by = jobsOf(id)[0], ex = x + (up ? 138 : 112), ey = up + (up ? 205 : 128) + Math.sin(CP.time * 2 + i) * 4;
         if (by) {
@@ -160,6 +174,11 @@
       if (turn) return turnBay(turn);
       const i = CP.tall ? (x > W / 2 ? 1 : 0) + (y > 605 ? 2 : 0) : U.clamp(Math.round((x - 175) / 310), 0, 3), id = row()[i], LINK_Y = bayY(i) + LINK;
       if (!id) { CP.audio.sfx('pop'); CP.fx.burst(x, y); return; }
+      if (id === save.hero && CP.hero.forms(id).length > 1 && hit(x, y, BAY(i), LINK_Y, 66)) {
+        nextForm(id); hg.show = 0; hg.pick++;
+        CP.audio.sfx('transform'); CP.fx.burst(BAY(i), bayY(i) - 132, look(id).color, 24); talk(T.superGo, id);
+        return;
+      }
       if (id !== save.hero && Math.abs(x - BAY(i)) < 116 && Math.abs(y - LINK_Y) < 60) {
         const on = !save.mates.includes(id);
         save.mates = on ? [...save.mates.slice(-2), id] : save.mates.filter(k => k !== id);

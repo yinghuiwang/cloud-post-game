@@ -12,11 +12,11 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
   console.log('登记');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const refs = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
-  const DIRS = ['heroes', 'forms', 'residents', 'islands', 'missions', 'packs', 'scenes'].filter(d => fs.existsSync(path.join(root, 'js', d)));
+  const DIRS = ['heroes', 'forms', 'residents', 'islands', 'missions', 'plays', 'packs', 'scenes'].filter(d => fs.existsSync(path.join(root, 'js', d)));
   for (const d of DIRS) for (const f of fs.readdirSync(path.join(root, 'js', d))) if (!refs.includes(`js/${d}/${f}`)) fail(`index.html 没有引用 js/${d}/${f}`);
   for (const f of refs) if (!fs.existsSync(path.join(root, f))) fail(`index.html 引用的 ${f} 不存在`);
   // 加载顺序：每一类都要排在前一类后面
-  const ORDER = ['js/core.js', 'js/audio.js', 'js/art.js', 'js/heroes.js', 'js/heroes/', 'js/forms/', 'js/residents/', 'js/kit.js', 'js/islands/', 'js/missions/', 'js/packs/', 'js/scenes/'];
+  const ORDER = ['js/core.js', 'js/audio.js', 'js/art.js', 'js/heroes.js', 'js/heroes/', 'js/forms/', 'js/residents/', 'js/kit.js', 'js/islands/', 'js/missions/', 'js/plays/', 'js/packs/', 'js/scenes/'];
   let top = -1;
   for (const f of refs) { const k = ORDER.findIndex(q => q.endsWith('/') ? f.startsWith(q) : f === q); if (k < 0) continue; if (k < top) fail(`${f} 的位置不对，要放在 ${ORDER[k + 1] || '最后'} 之前`); top = Math.max(top, k); }
 
@@ -82,6 +82,27 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
     if (!r.low) fail('机身没有画出来');
     else if (Math.abs(r.low - r.gear) > 8) fail(`起落架高度 gear 是 ${r.gear}，实际约 ${r.low}，落地会${r.low < r.gear ? '悬空' : '陷进去'}`);
     else pass('机身已画出，起落架高度合适');
+    for (const k of all.forms[id].slice(1)) { // 其他形态：三个阶段和头像
+      const q = await page.evaluate(async ([id, k]) => {
+        const h = CP.hero.look(id, k), issues = []; CP.hero.warm(id, k); await new Promise(ok => setTimeout(ok, 1200));
+        if (!h.label || h.label === k) issues.push('没有写 name');
+        if (!/^#[0-9a-f]{6}$/.test(h.color)) issues.push('color 要写成 6 位小写颜色');
+        CP.paused = true;
+        const s = document.createElement('canvas'); s.width = 1500; s.height = 1000; const g = s.getContext('2d', { willReadFrequently: true });
+        CP.hero.draw(g, id, 450, 350, 1, { mode: 'heli', form: k });
+        const d = g.getImageData(0, 350, 900, 350).data; let low = 0;
+        for (let y = 349; y > 0 && !low; y--) { let n = 0; for (let i = 0; i < 900; i++) if (d[(y * 900 + i) * 4 + 3] > 200) n++; if (n > 6) low = y; }
+        g.fillStyle = '#cfeaf7'; g.fillRect(0, 0, 1500, 1000);
+        [[{ mode: 'heli' }, '直升机'], [{ morph: 0.6 }, '变身中'], [{ morph: 1, happy: true }, '机器人'], [{ morph: 1, sup: 1, power: 1 }, '超级形态'], [{ mode: 'heli', hat: 'rain', happy: true }, '戴帽子']].forEach(([o, t], i) => {
+          const x = 250 + i % 3 * 500, y = 250 + Math.floor(i / 3) * 500; CP.hero.draw(g, id, x, y, 1.1, { ...o, form: k }); g.fillStyle = '#22304d'; g.font = '700 26px sans-serif'; g.textAlign = 'center'; g.fillText(t, x, y + 235); });
+        CP.hero.portrait(g, id, 1250, 720, 120, { happy: true, form: k }); CP.paused = false;
+        return { issues, low, gear: h.gear, name: h.label, png: s.toDataURL('image/png') };
+      }, [id, k]);
+      q.issues.forEach(m => fail(`形态 ${k}：${m}`));
+      if (Math.abs(q.low - q.gear) > 8) warn(`形态 ${k}：最低点约 ${q.low}，起落架 gear 是 ${q.gear}；如果是浮筒之类的东西垫在下面，把 gear 改成 ${q.low}`);
+      const f = path.join(out, `hero-${id}-${k}.png`); fs.writeFileSync(f, Buffer.from(q.png.split(',')[1], 'base64'));
+      if (!q.issues.length) pass(`形态 ${k}（${q.name}）已画出`); console.log('  → 看图 ' + f);
+    }
     if (r.pink) warn('代表色偏粉紫，本项目不用粉紫色直升机');
     console.log('  → 看图 ' + f);
   }
@@ -157,7 +178,7 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
     const [f, ...rs] = await Promise.all([job ? flow(id) : '', ...runs.map(q => trial(id, ...q))]);
     rs.forEach((r, i) => {
       const tag = `${runs[i][2] ? '竖版' : ''}难度 ${runs[i][0]}${runs[i][1] ? '（两人）' : ''}${runs[i][3] ? `（玩法 ${runs[i][3]}）` : ''}`;
-      const probs = [...new Set([...r.issues, ...r.errs])];
+      const probs = [...new Set([...r.issues, ...r.errs])]; for (const m of r.warn || []) warn(m);
       if (probs.length) return fail(tag + '：' + probs.join('；'));
       if (r.shot) fs.writeFileSync(path.join(out, `mission-${id}-${i}.png`), Buffer.from(r.shot.split(',')[1], 'base64'));
       if (!r.done) fail(`${tag}：乱点 180 秒还没完成，要加兜底`);
