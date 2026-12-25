@@ -1,7 +1,11 @@
 // 引擎：画布缩放、输入、场景切换、存档、粒子
 (() => {
   const CP = window.CP = window.CP || {};
-  const W = CP.W = 1280, H = CP.H = 720;
+  // 舞台有两种：横版 1280×720，竖版 720×1280。W、H 会随屏幕方向变，别的文件用 CP.onStage 跟着更新
+  let W = CP.W = 1280, H = CP.H = 720;
+  CP.tall = false;
+  const stageFns = [];
+  CP.onStage = fn => { stageFns.push(fn); fn(); };
   CP.time = 0;
   CP.scenes = {};
 
@@ -58,7 +62,7 @@
     confetti() {
       for (let i = 0; i < 90; i++) {
         const l = U.rand(2.2, 4);
-        add({ x: U.rand(0, W), y: U.rand(-300, -10), vx: U.rand(-40, 40), vy: U.rand(150, 280), g: 30, r: U.rand(7, 14), life: l, max: l, c: U.pick(COLORS), a: U.rand(0, 7), paper: true });
+        add({ x: U.rand(-view.mx, W + view.mx), y: U.rand(-300, -10) - view.my, vx: U.rand(-40, 40), vy: U.rand(150, 280), g: 30, r: U.rand(7, 14), life: l, max: l, c: U.pick(COLORS), a: U.rand(0, 7), paper: true });
       }
     },
   };
@@ -85,14 +89,16 @@
   }
 
   // 场景切换：云朵从两侧合拢，再打开
-  let cur = null, next = null, wipe = 0, started = false;
+  let cur = null, param = {}, next = null, entering = false, wipe = 0, started = false;
   function enter(name, params) {
     if (cur && cur.exit) cur.exit();
     pointer = null;
     parts = [];
     cur = CP.scenes[name];
     CP.sceneName = name;
+    param = params || {};
     edgeT = 9;
+    entering = true; resize(); entering = false; // 新场景自己会按当前舞台摆放，不用再通知它
     if (cur.enter) cur.enter(params || {});
   }
   CP.go = (name, params) => {
@@ -121,39 +127,97 @@
     }
   }
 
-  // 画布铺满整个屏幕，1280×720 的舞台居中，避开刘海和底部横条；竖着拿时把画面横过来
+  // 画布铺满整个屏幕，舞台居中，避开刘海和底部横条。横竖各有一套排版；玩到一半转了屏幕，
+  // 或这个小游戏还没有竖版时，保持原来的方向，把画面转过去
   const canvas = document.getElementById('game'), ctx = canvas.getContext('2d', { alpha: false });
   const probe = document.createElement('div'); // 量真实可用区域，innerHeight 在 iPad 主屏应用里偶尔不准
   probe.style.cssText = 'position:fixed;inset:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
   document.body.appendChild(probe);
   const touch = window.matchMedia ? matchMedia('(pointer: coarse)') : { matches: false };
+  const installed = navigator.standalone || (window.matchMedia && ['fullscreen', 'standalone'].some(m => matchMedia(`(display-mode: ${m})`).matches));
   let ratio = 1, quality = 1, full = 1;
   // k：舞台放大倍数；ox/oy：舞台左上角（画布内，CSS 像素）；mx/my：舞台外最多还有多宽（舞台单位）
-  const view = CP.view = { k: 1, ox: 0, oy: 0, mx: 0, my: 0, turned: false, w: W };
+  const view = CP.view = { k: 1, ox: 0, oy: 0, mx: 0, my: 0, turned: 0, w: W, h: H };
+  // 这个场景要用哪种舞台：小游戏看有没有竖版，进行中不换；其他画面都跟着屏幕走
+  let game = null;
+  const drops = new Map();
+  function wantTall(upright) {
+    if (CP.sceneName !== 'game') { game = null; return upright; }
+    if (!game || game.p !== param) game = { p: param, tall: upright && !!(CP.minigames[param.id] || {}).tall };
+    return game.tall;
+  }
+  const angle = () => (screen.orientation && screen.orientation.angle !== undefined ? screen.orientation.angle : window.orientation || 0);
+  let upAt = null; // 竖着拿时系统报的角度，用来判断往哪边转
+  // 从主屏幕打开时，iPad 有时把页面高度少报一截状态栏，底下会露出一条；差得不多就按整块屏幕算
+  function realSize() {
+    const box = probe.getBoundingClientRect(), w = Math.round(box.width || innerWidth);
+    let h = Math.max(box.height || 0, 0) || innerHeight;
+    if (installed) {
+      const a = Math.max(screen.width, screen.height), b = Math.min(screen.width, screen.height), full = w > h ? b : a;
+      if (Math.abs(w - (w > h ? a : b)) < 2 && full > h && full - h < 70) h = full;
+    }
+    return [w, Math.round(h)];
+  }
   function resize() {
-    const box = probe.getBoundingClientRect(), w = box.width || innerWidth, h = box.height || innerHeight;
+    const [w, h] = realSize();
     const cs = getComputedStyle(probe), [t, r, b, l] = ['Top', 'Right', 'Bottom', 'Left'].map(q => parseFloat(cs['padding' + q]) || 0);
-    const turned = h > w && touch.matches;
-    const [SW, SH, L, R, T, B] = turned ? [h, w, t, b, r, l] : [w, h, l, r, t, b];
+    const upright = h > w, tall = wantTall(upright);
+    if (upright) upAt = angle();
+    if (tall !== CP.tall) {
+      CP.tall = tall; W = CP.W = tall ? 720 : 1280; H = CP.H = tall ? 1280 : 720;
+      stageFns.forEach(fn => fn());
+      if (cur && cur.flip && !entering) cur.flip();
+      parts = [];
+    }
+    // turned：1 顺时针转 90°，-1 逆时针。竖版游戏放到横屏里时，跟设备转的方向相反，画面相对手机不动
+    const turned = tall === upright || !touch.matches ? 0 : tall ? ((angle() - (upAt || 0) + 360) % 360 === 270 ? 1 : -1) : 1;
+    const [SW, SH, L, R, T, B] = turned > 0 ? [h, w, t, b, r, l] : turned < 0 ? [h, w, b, t, l, r] : [w, h, l, r, t, b];
     const k = Math.max(0.05, Math.min((SW - L - R) / W, (SH - T - B) / H));
-    // 按屏幕真实像素画，最多约 800 万像素；掉帧时 quality 会自动降一档
+    // 按屏幕真实像素画，最多约 800 万像素；实在太慢时 quality 会自动降一档
     const dpr = window.devicePixelRatio || 1;
     full = Math.min(dpr, 3 / k, Math.sqrt(8e6 / (SW * SH))); // 每个 CSS 像素最多画几个点
     ratio = k * Math.max(full * quality, Math.min(full, 2)); // 手机上再慢也不低于 2 倍
     const px = ratio / k; // 每个 CSS 像素画几个点
     const snap = v => Math.round(v * px) / px;
-    Object.assign(view, { k, turned, w, ox: snap(L + (SW - L - R - W * k) / 2), oy: snap(T + (SH - T - B - H * k) / 2) });
+    Object.assign(view, { k, turned, w, h, ox: snap(L + (SW - L - R - W * k) / 2), oy: snap(T + (SH - T - B - H * k) / 2) });
     view.mx = Math.max(view.ox, SW - view.ox - W * k) / k; view.my = Math.max(view.oy, SH - view.oy - H * k) / k;
-    canvas.width = Math.ceil(SW * px); canvas.height = Math.ceil(SH * px);
-    canvas.style.width = SW + 'px'; canvas.style.height = SH + 'px';
-    canvas.style.transform = turned ? `translate(${w}px,0) rotate(90deg)` : '';
+    const cw = Math.ceil(SW * px - 0.01), ch = Math.ceil(SH * px - 0.01), id = cw + 'x' + ch + '|' + view.ox + '|' + view.oy + '|' + ratio + '|' + tall;
+    if (id !== view.id) { view.id = id; canvas.width = cw; canvas.height = ch; drops.clear(); }
+    // 画布的显示尺寸由像素数反推，一个点对一个点，不再缩放
+    canvas.style.width = cw / px + 'px'; canvas.style.height = ch / px + 'px';
+    canvas.style.transform = turned > 0 ? `translate(${w}px,0) rotate(90deg)` : turned < 0 ? `translate(0,${h}px) rotate(-90deg)` : '';
     edgeT = 9;
   }
+
+  // 屏幕露出来的整块范围（舞台坐标，往外取整到像素）。背景都要画满它
+  CP.frame = () => {
+    const l = -view.mx - 2, t = -view.my - 2, r = W + view.mx + 2, b = H + view.my + 2;
+    return { l, t, r, b, w: r - l, h: b - t };
+  };
+  // 静态背景：draw(c, frame) 只画一次，存成和屏幕一样大的图，之后一个点对一个点贴上去，不发糊。最多留三张
+  CP.backdrop = (c, key, draw) => {
+    let v = drops.get(key);
+    if (!v) {
+      v = document.createElement('canvas'); v.width = canvas.width; v.height = canvas.height;
+      const g = v.getContext('2d');
+      g.setTransform(ratio, 0, 0, ratio, Math.round(view.ox * ratio / view.k), Math.round(view.oy * ratio / view.k));
+      g.lineJoin = g.lineCap = 'round';
+      draw(g, CP.frame());
+    } else drops.delete(key);
+    drops.set(key, v);
+    if (drops.size > 3) drops.delete(drops.keys().next().value);
+    const px = ratio / view.k;
+    c.drawImage(v, -Math.round(view.ox * px) / ratio, -Math.round(view.oy * px) / ratio, v.width / ratio, v.height / ratio);
+  };
 
   // 屏幕比舞台宽时，背景要画到屏幕边上。bleed：两侧各多画多少；flood：用当前填充色铺满整宽；
   // wide：画一张静态背景，两侧把靠边 fold 宽的一条来回折叠接上，不会多出一个月亮。sides：1 左 2 右 3 都要
   CP.bleed = () => U.clamp(Math.ceil(view.mx / 20) * 20, 0, 480);
-  CP.flood = (c, y = 0, h = H) => c.fillRect(-view.mx - 2, y, W + view.mx * 2 + 4, h);
+  // 从舞台顶开始的会一直铺到屏幕顶，到舞台底的会铺到屏幕底
+  CP.flood = (c, y = 0, h = H - y) => {
+    const a = y <= 0 ? y - view.my - 2 : y, b = y + h >= H ? y + h + view.my + 2 : y + h;
+    c.fillRect(-view.mx - 2, a, W + view.mx * 2 + 4, b - a);
+  };
   CP.wide = (c, img, y = 0, h = H, sides = 3, fold = 110) => {
     const a = c.getTransform().a || 1, snap = v => Math.round(v * a) / a, R = snap(W), F = snap(Math.max(20, fold)), k = img.width / W; // 接缝对齐屏幕像素
     c.drawImage(img, 0, y, R, h);
@@ -182,6 +246,8 @@
       if (n && n < 10 && st.skip++ < 6) s[1].drawImage(s[0].canvas, 0, 0); else st.skip = 0;
     }
     edgeT = 0;
+    // 万一系统在画布外还露出一条，也和画面底边同色
+    if (view.my >= 0.5 && !view.turned) { const [r, g, b] = EDGES[1][2][1].getImageData(12, 0, 1, 1).data; document.documentElement.style.background = document.body.style.background = `rgb(${r},${g},${b})`; }
   }
   function drawEdges() {
     const { mx, my } = view;
@@ -205,7 +271,7 @@
 
   let pointer = null; // 只跟踪一根手指，避免孩子手掌误触
   const pos = e => {
-    const [x, y] = view.turned ? [e.clientY, view.w - e.clientX] : [e.clientX, e.clientY];
+    const [x, y] = view.turned > 0 ? [e.clientY, view.w - e.clientX] : view.turned < 0 ? [view.h - e.clientY, e.clientX] : [e.clientX, e.clientY];
     return [U.clamp((x - view.ox) / view.k, 0, W), U.clamp((y - view.oy) / view.k, 0, H)];
   };
   canvas.addEventListener('pointerdown', e => {
@@ -228,8 +294,8 @@
   canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('contextmenu', e => e.preventDefault());
 
-  // 连续两秒平均低于 45 帧就降一档清晰度，最多降两次；切换场景、刚打开时不算。
-  // 降了也没变快，说明不是画得太多（比如低电量模式固定 30 帧），退回上一档，不再试
+  // 连续两秒平均低于 26 帧才降一档清晰度（低电量模式固定 30 帧，不算慢），最多降两次；切换场景、刚打开时不算。
+  // 降了也没变快，说明不是画得太多，退回上一档，不再试
   let slowT = 0, slowN = 0, calm = 0, before = 0, fixed = false;
   function watch(gap) {
     if (wipe || gap > 0.25 || gap <= 0) { slowT = slowN = calm = 0; return; }
@@ -238,7 +304,7 @@
     if (slowT < 2) return;
     const avg = slowT / slowN;
     if (before && avg > before * 0.85) { quality /= 0.8; fixed = true; before = 0; resize(); calm = 0; }
-    else if (!fixed && avg > 1 / 45 && quality > 0.6 && full * quality > 2) { before = avg; quality *= 0.8; resize(); calm = 0; }
+    else if (!fixed && avg > 1 / 26 && quality > 0.6 && full * quality > 2) { before = avg; quality *= 0.8; resize(); calm = 0; }
     else before = 0;
     slowT = slowN = 0;
   }
@@ -254,7 +320,7 @@
     if (cur.update) cur.update(dt);
     stepFx(dt);
     ctx.setTransform(ratio, 0, 0, ratio, Math.round(view.ox * ratio / view.k), Math.round(view.oy * ratio / view.k));
-    ctx.fillStyle = '#8fd6ee'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#8fd6ee'; ctx.fillRect(-view.mx - 2, -view.my - 2, W + view.mx * 2 + 4, H + view.my * 2 + 4);
     if (CP.debugEdge) { ctx.fillStyle = '#f0f'; ctx.fillRect(-view.mx - 2, -view.my - 2, W + view.mx * 2 + 4, H + view.my * 2 + 4); } else drawEdges();
     cur.draw(ctx);
     if ((edgeT += dt) >= 1 && (view.mx >= 0.5 || view.my >= 0.5)) sampleEdges(); // 场景画完再取色，下一帧垫在它下面
@@ -262,7 +328,6 @@
     drawWipe(ctx);
   }
   // 从主屏幕打开时，请离线脚本把全部配音存下来（约 24 MB），开着省流量模式就不存
-  const installed = navigator.standalone || (window.matchMedia && ['fullscreen', 'standalone'].some(m => matchMedia(`(display-mode: ${m})`).matches));
   if (installed && 'serviceWorker' in navigator && !(navigator.connection && navigator.connection.saveData)) {
     let n = 0;
     const id = setInterval(() => { const w = navigator.serviceWorker.controller; if (++n > 40) clearInterval(id); if (w && !document.hidden) w.postMessage('save-voices'); }, 15000);
