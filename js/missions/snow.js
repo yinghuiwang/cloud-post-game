@@ -1,7 +1,7 @@
 // 任务：扫雪寻宝（霜霜）。手指来回擦开积雪：先找回埋着的玩具，再擦亮冰湖下的灯，最后扫通滑雪道一起滑下去。
 (function () {
   'use strict';
-  const CP = window.CP, { at: pick, mission, lines, say, blob, rr, face, dots, clamp, dist, sfx, burst, INK, TAU } = CP.kit;
+  const CP = window.CP, { at: pick, mission, pack, lines, say, blob, rr, face, dots, clamp, dist, sfx, burst, INK, TAU } = CP.kit;
   const PI = Math.PI;
   let W, H, TOP, UP; // TOP：雪地最远处；UP：山和树比横版往下挪多少
   CP.onStage(() => { W = CP.W; H = CP.H; TOP = pick(262, 520); UP = TOP - 262; });
@@ -41,40 +41,43 @@
   const halo = (c, x, y, r, rgb, a) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
   const seeded = s => () => (s = s * 16807 % 2147483647) / 2147483647;
 
-  // ---------- 埋着的玩具（约 100×100） ----------
-  const TOYS = {
-    ball(c) {
+  // ---------- 埋着的玩具 ----------
+  // 内容表 snow：每局埋三四件，按完成次数接着往下轮。再加一件，在新文件里 pack('snow', [{ … }]) 就行
+  //   id        同时要登记台词「snow.<id>」，找到时说
+  //   draw(c)   以中心为原点，约 100×100
+  pack('snow', [
+    { id: 'ball', draw(c) {
       const cols = ['#ff7a5c', '#fff6e6', '#ffd24d', '#fff6e6', '#58b8ec', '#fff6e6'];
       cols.forEach((q, i) => { c.beginPath(); c.moveTo(-6, -8); c.arc(0, 0, 45, i * TAU / 6 - 0.3, (i + 1) * TAU / 6 - 0.3); c.closePath(); blob(c, q, 4); });
       c.beginPath(); c.arc(0, 0, 45, 0, TAU); c.strokeStyle = INK; c.lineWidth = 5; c.stroke(); ell(c, -6, -8, 9, 9, '#ff7a5c', 4);
       c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.ellipse(-22, -25, 10, 6, -0.7, 0, TAU); c.fill();
-    },
-    train(c) {
+    } },
+    { id: 'train', draw(c) {
       rr(c, -46, -40, 44, 58, 8); blob(c, '#ff7a5c', 5); rr(c, -36, -29, 25, 24, 6); blob(c, '#cdeffc', 4); rr(c, -54, -50, 60, 14, 6); blob(c, '#ffd24d', 5);
       rr(c, -6, -14, 54, 32, 12); blob(c, '#58b8ec', 5); shp(c, '#ffd24d', 5, [22, -14], [17, -40], [43, -40], [38, -14]); ell(c, 49, 4, 6, 8, '#fff6c0', 4);
       for (const [x, r] of [[-28, 17], [12, 13], [40, 13]]) { ell(c, x, 45 - r, r, r, '#6b6f86', 5); ell(c, x, 45 - r, r * 0.4, r * 0.4, '#ffd24d'); }
-    },
-    horn(c) {
+    } },
+    { id: 'horn', draw(c) {
       c.save(); c.rotate(-0.35); line(c, INK, 20, [-46, 0], [10, 0]); line(c, '#ffc93d', 11, [-46, 0], [10, 0]);
       c.beginPath(); c.moveTo(4, -8); c.quadraticCurveTo(28, -12, 46, -36); c.lineTo(46, 36); c.quadraticCurveTo(28, 12, 4, 8); c.closePath(); blob(c, '#ffc93d', 5);
       ell(c, 46, 0, 10, 36, '#ffe9a0', 5); c.beginPath(); c.ellipse(-14, 14, 20, 15, 0, 0, TAU); c.strokeStyle = INK; c.lineWidth = 15; c.stroke(); c.strokeStyle = '#ffc93d'; c.lineWidth = 7; c.stroke();
       rr(c, -58, -9, 14, 18, 5); blob(c, '#ff7a5c', 4); for (const x of [-26, -13, 0]) ell(c, x, -14, 5, 6, '#ff7a5c', 3.5); c.restore();
-    },
-    boot(c) {
+    } },
+    { id: 'boot', draw(c) {
       c.beginPath(); c.moveTo(-32, -44); c.lineTo(10, -44); c.lineTo(12, 2); c.bezierCurveTo(40, 4, 48, 18, 46, 36); c.lineTo(-34, 36); c.quadraticCurveTo(-28, -4, -32, -44); c.closePath(); blob(c, '#ffc93d', 5);
       rr(c, -40, -52, 58, 18, 8); blob(c, '#4db37f', 5); rr(c, -40, 32, 90, 13, 6); blob(c, '#4db37f', 5); CP.art.star(c, -9, -8, 13, { color: '#ffffff' });
-    },
-    drum(c) {
+    } },
+    { id: 'drum', draw(c) {
       c.beginPath(); c.moveTo(-44, -18); c.lineTo(-40, 28); c.quadraticCurveTo(0, 50, 40, 28); c.lineTo(44, -18); c.closePath(); blob(c, '#ff7a5c', 5);
       line(c, '#ffe08a', 6, [-41, -2], [-22, 34], [0, 2], [22, 34], [41, -2]); ell(c, 0, -18, 45, 17, '#fff8ea', 5);
       for (const s of [-1, 1]) { line(c, INK, 11, [s * 44, -50], [s * 8, -20]); line(c, '#e0a35e', 5, [s * 44, -50], [s * 8, -20]); ell(c, s * 8, -20, 8, 7, '#ffd24d', 4); }
-    },
-    kite(c) {
+    } },
+    { id: 'kite', draw(c) {
       c.beginPath(); c.moveTo(-14, 26); c.quadraticCurveTo(-46, 24, -34, 44); c.strokeStyle = INK; c.lineWidth = 5; c.stroke(); shp(c, '#ffd24d', 4, [-34, 44], [-50, 34], [-48, 52]); shp(c, '#ffd24d', 4, [-34, 44], [-18, 38], [-20, 54]);
       c.save(); c.translate(6, -6); c.rotate(0.35); shp(c, '#58b8ec', 5, [0, -48], [36, -6], [0, 44], [-36, -6]); shp(c, '#6fd08e', 4, [0, -48], [36, -6], [0, -6]); shp(c, '#ff9a4d', 4, [-36, -6], [0, -6], [0, 44]); c.restore();
-    }
-  };
-  const NAMES = Object.keys(TOYS);
+    } }
+  ]);
+  const toyArt = (c, id) => pack('snow').find(q => q.id === id).draw(c);
 
   // ---------- 冰下的灯：lit 0 灰暗 → 1 点亮 ----------
   const GLASS = ['#ffd24d', '#6fe0b4', '#ff9a5c', '#7cc4ff', '#fff0a0'], RGB = ['255,222,110', '130,245,200', '255,170,110', '150,215,255', '255,246,180'];
@@ -210,7 +213,7 @@
     const zig = (list, i, dx, dy) => [360 + (list[i][0] - 360) * flip + U.rand(-dx, dx), list[i][1] + U.rand(-dy, dy)];
     const PT = { 3: [[185, 690], [520, 870], [215, 1080]], 4: [[185, 680], [530, 760], [195, 950], [525, 1080]] };
     const PL = { 3: [[240, 720], [500, 890], [235, 1070]], 4: [[235, 720], [500, 790], [205, 955], [480, 1080]], 5: [[360, 665], [165, 805], [545, 835], [225, 1010], [485, 1095]] };
-    const pickToy = i => NAMES[(g.times * N[0] + i) % NAMES.length], order = U.shuffle([...Array(N[0]).keys()]);
+    const toys = pack('snow'), pickToy = i => toys[(g.times * N[0] + i) % toys.length].id, order = U.shuffle([...Array(N[0]).keys()]);
     const stages = [
       Array.from({ length: N[0] }, (_, i) => spot(...pick([640 + (i - (N[0] - 1) / 2) * [380, 380, 285][lv] + U.rand(-45, 45), (i % 2 ? 1 : -1) * flip * 82 + 482 + U.rand(-28, 28)], CP.tall && zig(PT[N[0]], i, 40, 28)), 70, { toy: pickToy(i), who: order[i], tilt: U.rand(-0.3, 0.3) })),
       Array.from({ length: N[1] }, (_, i) => spot(...pick([640 + (i - (N[1] - 1) / 2) * [300, 240, 200][lv] + U.rand(-22, 22), 492 + (i % 2 ? -1 : 1) * flip * 74 + U.rand(-14, 14)], CP.tall && zig(PL[N[1]], i, 18, 14)), 60, { lamp: (i + g.times * 2) % 5 })),
@@ -303,7 +306,7 @@
         }
         list.forEach(s => lantern(ctx, s.x, s.y, s.lamp, s.found ? Math.min(1, s.t / 0.45) : 0, t));
       }
-      if (q === 0) for (const s of list) if (!s.found) { ell(ctx, s.x, s.y + 42, 46, 12, 'rgba(50,110,90,.25)'); ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.tilt); ctx.scale(1.12, 1.12); TOYS[s.toy](ctx); ctx.restore(); }
+      if (q === 0) for (const s of list) if (!s.found) { ell(ctx, s.x, s.y + 42, 46, 12, 'rgba(50,110,90,.25)'); ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.tilt); ctx.scale(1.12, 1.12); toyArt(ctx, s.toy); ctx.restore(); }
       if (!live) return;
       // 雪
       if (melted < 1) {
@@ -327,10 +330,10 @@
       if (q === 0) folk.slice(0, N[0]).forEach((id, i) => {
         const p = post(i), s = stages[0].find(v => v.who === i), happy = s.home, wave = tapped === i && tapT > 0;
         CP.art.resident(ctx, id, p.x, p.y, 0.66, { happy: happy || wave, talk: CP.speaking === id, wave: !happy && Math.sin(t * 0.8 + i * 2) > 0.5 });
-        if (s.home) { ctx.save(); ctx.translate(p.x + hold, p.y - 34 - Math.abs(Math.sin(t * 6)) * 9); ctx.scale(0.62, 0.62); TOYS[s.toy](ctx); ctx.restore(); }
+        if (s.home) { ctx.save(); ctx.translate(p.x + hold, p.y - 34 - Math.abs(Math.sin(t * 6)) * 9); ctx.scale(0.62, 0.62); toyArt(ctx, s.toy); ctx.restore(); }
         else if (!s.found) { // 心里想着的玩具
           // 竖版人挨得近，想的东西画在头顶
-          const bx = p.x + pick(88, 26), by = p.y - pick(74, 192) + Math.sin(t * 2 + i) * 3; ell(ctx, p.x + pick(44, 12), p.y - pick(42, 139), 6, 6, '#fff', 3.5); ell(ctx, bx, by, 45, 40, '#fff', 4.5); ctx.save(); ctx.translate(bx, by); ctx.scale(0.56, 0.56); TOYS[s.toy](ctx); ctx.restore();
+          const bx = p.x + pick(88, 26), by = p.y - pick(74, 192) + Math.sin(t * 2 + i) * 3; ell(ctx, p.x + pick(44, 12), p.y - pick(42, 139), 6, 6, '#fff', 3.5); ell(ctx, bx, by, 45, 40, '#fff', 4.5); ctx.save(); ctx.translate(bx, by); ctx.scale(0.56, 0.56); toyArt(ctx, s.toy); ctx.restore();
         }
       });
       if (q === 1) folk.forEach((id, i) => CP.art.resident(ctx, id, pick([150, 300, 980, 1125], [90, 235, 485, 630])[i], TOP + 14, pick(0.58, 0.66), { happy: st === 'cheer', talk: CP.speaking === id }));
@@ -392,7 +395,7 @@
         // 找到的玩具：先蹦起来，再飞回失主手里
         if (k === 0) for (const s of stages[0]) if (s.found && !s.home) {
           const a = clamp(s.t / 0.35, 0, 1), f = U.ease(clamp((s.t - 0.75) / DUR, 0, 1)), p = post(s.who), x = s.x + (p.x + hold - s.x) * f, y = s.y + (p.y - 34 - s.y) * f - Math.sin(f * PI) * 40 - Math.sin(Math.min(1, s.t / 0.7) * PI) * 46;
-          halo(ctx, x, y, 110, '255,240,150', 0.85 * (1 - f)); ctx.save(); ctx.translate(x, y); ctx.rotate(s.tilt * (1 - a) + Math.sin(s.t * 14) * 0.12); const z = 1.12 + Math.sin(a * PI) * 0.4 + 0.2 * a - f * 0.7; ctx.scale(z, z); TOYS[s.toy](ctx); ctx.restore();
+          halo(ctx, x, y, 110, '255,240,150', 0.85 * (1 - f)); ctx.save(); ctx.translate(x, y); ctx.rotate(s.tilt * (1 - a) + Math.sin(s.t * 14) * 0.12); const z = 1.12 + Math.sin(a * PI) * 0.4 + 0.2 * a - f * 0.7; ctx.scale(z, z); toyArt(ctx, s.toy); ctx.restore();
         }
         if (st === 'ride') folk.map((id, i) => [id, i, U.ease(clamp((tm - 0.5 - i * 0.32) / 4.6, 0, 1)) * (1 - i * 0.088)]).sort((a, b) => at(a[2]).y - at(b[2]).y).forEach(([id, i, p]) => sled(ctx, id, p, i, tm > 5.6 ? 0 : t));
         ctx.fillStyle = TONE[k].dust; for (const d of dust) { ctx.globalAlpha = clamp(d.l * 1.6, 0, 1); ctx.beginPath(); ctx.arc(d.x, d.y, d.r * (0.5 + d.l * 0.5), 0, TAU); ctx.fill(); } ctx.globalAlpha = 1;

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const CP = window.CP = window.CP || {};
-  const { at, mission, lines, say, blob, face, dots, handDrag, hop, clamp, dist, sfx, burst, INK, TAU } = CP.kit;
+  const { at, mission, pack, lines, say, blob, face, dots, handDrag, hop, clamp, dist, sfx, burst, INK, TAU } = CP.kit;
 
   lines({
     'chase.hello': say('jifeng', '起飞！小队长，拖着我，去追风筝！', '风筝被吹跑啦！小队长，拖着我去追！'),
@@ -31,59 +31,61 @@
   function patch(c, path, fills) {
     path(); c.save(); c.clip(); fills(); c.restore(); path(); c.strokeStyle = INK; c.lineWidth = 6; c.lineJoin = 'round'; c.stroke();
   }
-  // 八种风筝：都以中心为原点，约 130 大；返回飘带的系绳点
-  const KITES = [
-    (c, p) => { // 菱形四色
+  // 内容表 chase：八种风筝，每局随机抽五到七种，不重复。再加一种，在新文件里 pack('chase', [{ … }]) 就会一起参加抽选
+  //   id
+  //   draw(c, p)   以中心为原点，约 130 大；p 是四种配色。返回一两个飘带的系绳点 [[x, y], …]
+  pack('chase', [
+    { id: 'diamond', draw(c, p) { // 菱形四色
       patch(c, () => poly(c, [[0, -70], [54, -12], [0, 72], [-54, -12]]), () => {
         [[-60, -80, 60, 68, 0], [0, -80, 60, 68, 1], [-60, -12, 60, 90, 3], [0, -12, 60, 90, 0]].forEach(q => { c.fillStyle = p[q[4]]; c.fillRect(q[0], q[1], q[2], q[3]); });
       });
       c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -68); c.lineTo(0, 70); c.moveTo(-52, -12); c.lineTo(52, -12); c.stroke();
       ring(c, 0, -8, 27); blob(c, p[2], 4); face(c, 0, -11, 0.72, true); return [[0, 72]];
-    },
-    (c, p) => { // 三角翼
+    } },
+    { id: 'delta', draw(c, p) { // 三角翼
       patch(c, () => { c.beginPath(); c.moveTo(0, -66); c.quadraticCurveTo(54, -10, 88, 46); c.quadraticCurveTo(44, 34, 0, 58); c.quadraticCurveTo(-44, 34, -88, 46); c.quadraticCurveTo(-54, -10, 0, -66); c.closePath(); }, () => {
         c.fillStyle = p[0]; c.fillRect(-100, -80, 200, 160);
         [[p[1], 34], [p[2], 4]].forEach(q => { c.fillStyle = q[0]; poly(c, [[0, q[1] - 60], [110, q[1] + 60], [110, q[1] + 92], [0, q[1] - 28], [-110, q[1] + 92], [-110, q[1] + 60]]); c.fill(); });
       });
       face(c, 0, 24, 0.75, true); return [[-86, 46], [86, 46]];
-    },
-    (c, p) => { // 六角拼块
+    } },
+    { id: 'hexagon', draw(c, p) { // 六角拼块
       const v = Array.from({ length: 6 }, (_, i) => [Math.cos(i * TAU / 6 - TAU / 4) * 64, Math.sin(i * TAU / 6 - TAU / 4) * 64]);
       patch(c, () => poly(c, v), () => v.forEach((q, i) => { c.fillStyle = p[i % 3]; poly(c, [[0, 0], q, v[(i + 1) % 6]]); c.fill(); }));
       ring(c, 0, 0, 30); blob(c, p[3], 4.5); face(c, 0, -3, 0.8, true); return [[-28, 50], [28, 50]];
-    },
-    (c, p) => { // 大圆环
+    } },
+    { id: 'ring', draw(c, p) { // 大圆环
       c.strokeStyle = INK; c.lineWidth = 5; c.beginPath(); c.moveTo(-58, 0); c.lineTo(58, 0); c.moveTo(0, -58); c.lineTo(0, 58); c.stroke();
       c.lineWidth = 34; c.strokeStyle = INK; ring(c, 0, 0, 52); c.stroke(); c.lineWidth = 23;
       for (let i = 0; i < 8; i++) { c.beginPath(); c.arc(0, 0, 52, i * TAU / 8, (i + 1) * TAU / 8 + 0.01); c.strokeStyle = p[i % 2 ? 2 : i % 4 ? 1 : 0]; c.stroke(); }
       ring(c, 0, 0, 25); blob(c, p[1], 4.5); face(c, 0, -3, 0.68, true); return [[0, 68]];
-    },
-    (c, p) => { // 双层方盒
+    } },
+    { id: 'box', draw(c, p) { // 双层方盒
       c.strokeStyle = INK; c.lineWidth = 5; c.beginPath(); for (const x of [-46, 12, 48]) { c.moveTo(x, -56); c.lineTo(x, 56); } c.stroke();
       for (const y of [-60, 16]) {
         poly(c, [[-50, y], [14, y + 8], [14, y + 48], [-50, y + 40]]); blob(c, y < 0 ? p[0] : p[3], 5);
         poly(c, [[14, y + 8], [52, y - 6], [52, y + 34], [14, y + 48]]); blob(c, y < 0 ? p[1] : p[2], 5);
       }
       c.save(); c.transform(1, 0.12, 0, 1, -18, -37); face(c, 0, 0, 0.7, true); c.restore(); return [[-46, 58], [48, 52]];
-    },
-    (c, p) => { // 四角风车
+    } },
+    { id: 'pinwheel', draw(c, p) { // 四角风车
       for (let i = 0; i < 4; i++) { c.save(); c.rotate(i * TAU / 4 + TAU / 8); c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -74); c.quadraticCurveTo(48, -56, 42, -10); c.closePath(); blob(c, p[i % 2], 5.5); c.beginPath(); c.moveTo(2, -10); c.lineTo(3, -58); c.quadraticCurveTo(22, -46, 26, -22); c.closePath(); c.fillStyle = 'rgba(255,255,255,.4)'; c.fill(); c.restore(); }
       ring(c, 0, 0, 27); blob(c, p[2], 5); face(c, 0, -3, 0.72, true); return [[0, 54]];
-    },
-    (c, p) => { // 半圆彩虹伞
+    } },
+    { id: 'rainbow', draw(c, p) { // 半圆彩虹伞
       const arch = r => { c.beginPath(); c.arc(0, 26, r, Math.PI, 0); c.closePath(); };
       patch(c, () => { c.beginPath(); c.arc(0, 26, 76, Math.PI, 0); for (let i = 0; i < 4; i++) c.arc(57 - i * 38, 26, 19, 0, Math.PI, true); c.closePath(); }, () => [[90, 0], [58, 1], [40, 2]].forEach(q => { arch(q[0]); c.fillStyle = p[q[1]]; c.fill(); }));
       face(c, 0, -2, 0.8, true); return [[-57, 12], [57, 12]];
-    },
-    (c, p) => { // 一串圆片
+    } },
+    { id: 'discs', draw(c, p) { // 一串圆片
       c.strokeStyle = INK; c.lineWidth = 5; c.beginPath(); c.moveTo(0, -30); c.lineTo(0, 70); c.stroke();
       [[62, 17, 3], [34, 25, 1]].forEach(q => { ring(c, 0, q[0], q[1]); blob(c, p[q[2]], 5); });
       ring(c, 0, -24, 44); blob(c, p[0], 6); ring(c, 0, -24, 31); c.fillStyle = p[2]; c.fill(); face(c, 0, -28, 0.85, true); return [[0, 78]];
-    }
-  ];
+    } }
+  ]);
   function kiteArt(c, k, x, y, s, rot, t, wind) {
     c.save(); c.translate(x, y); c.scale(s, s); c.rotate(rot); c.lineCap = c.lineJoin = 'round';
-    const tails = KITES[k.kind](c, k.pal);
+    const tails = k.kind.draw(c, k.pal);
     c.rotate(-rot);
     tails.forEach(([a, b], j) => {
       const q = a * Math.cos(rot) - b * Math.sin(rot), r = a * Math.sin(rot) + b * Math.cos(rot), L = tails.length > 1 ? 62 : 92, pt = u => [q - u * L * wind + Math.sin(t * 6 - u * 5 + j + k.seed) * 9 * u, r + u * L * (1.15 - wind * 0.7) + Math.cos(t * 5 - u * 5 + k.seed) * 7 * u];
@@ -117,7 +119,7 @@
     const FLY = at([170, 1060, 160, 570], [150, 560, 230, 1060]), PAD = at([430, 560], [300, 960]); // 疾风能飞到的范围、起飞的停机坪
     const ISLE = at([850, 560], [360, 940]), IN = () => CP.W + 120 + CP.view.mx;
     const home = g.times ? U.pick(ISLES) : 'rain'; // 送去哪座岛，也决定天空
-    const kinds = U.shuffle([0, 1, 2, 3, 4, 5, 6, 7]), pals = U.shuffle(PALS), sizes = [1, 0.92, 1.08];
+    const kinds = U.shuffle(pack('chase')), pals = U.shuffle(PALS), sizes = [1, 0.92, 1.08];
     const wild = i => g.level === 2 ? i % 2 === 1 : g.level === 1 && i === 3; // 会躲一下的风筝
     const kites = Array.from({ length: total }, (_, i) => ({
       i, kind: kinds[i], pal: pals[i % pals.length], seed: U.rand(0, 6), size: sizes[i % 3], x: IN(), y: 300, rot: 0, st: 'wait', t: 0,

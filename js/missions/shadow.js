@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const CP = window.CP;
-  const { at, mission, lines, say, blob, rr, face, dots, handTap, handDrag, clamp, dist, sfx, burst, INK, TAU } = CP.kit;
+  const { at, mission, pack, lines, say, blob, rr, face, dots, handTap, handDrag, clamp, dist, sfx, burst, INK, TAU } = CP.kit;
   const PI = Math.PI;
 
   lines({
@@ -27,8 +27,14 @@
     'shadow.end': say('momo', '大家一起谢幕啦！小队长，你的眼睛真亮。', '演出成功！嘻嘻，我都舍不得走啦。')
   });
 
-  // ---------- 十二件物品：都画在 ±70 的格子里 ----------
-  // draw(c, p, k)：p 是动作进度，k 是动作幅度；k 为 0 时就是静止的样子，影子也用它来画
+  // ---------- 十二件物品 ----------
+  // 内容表 shadow：每局用七到十二件，按完成次数接着往下轮。再加一件，在新文件里 pack('shadow', [{ … }]) 就行
+  //   id     同时要登记台词「shadow.<id>」，配对成功时说
+  //   col    代表色
+  //   draw(c, p, k)     画在 ±70 的格子里；p 是动作进度，k 是动作幅度。k 为 0 时就是静止的样子，影子也用它来画，外形要好认
+  //   extra(c, t, k)    活过来时旁边的小特效
+  //   face   [x, y, 大小]，活过来后的表情；自己在 draw 里画了表情就不写，或者写 own: true
+  //   follow(c, p, k)   身体会动时，让表情跟着动：和 draw 里一样的平移、旋转。不动就不写
   const shp = (c, col, path, lw) => { c.beginPath(); path(); blob(c, col, lw); };
   const shine = (c, path, w, a) => { c.save(); c.beginPath(); path(); c.strokeStyle = 'rgba(255,255,255,' + (a || 0.6) + ')'; c.lineWidth = w || 6; c.lineCap = 'round'; c.stroke(); c.restore(); };
   const bar = (c, pts, w, col) => { for (const [ww, cc] of [[w + 9, INK], [w, col]]) { c.beginPath(); pts.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.strokeStyle = cc; c.lineWidth = ww; c.lineCap = c.lineJoin = 'round'; c.stroke(); } };
@@ -52,6 +58,7 @@
     },
     can: {
       col: '#5bb6e0', face: [6, 20, 0.85],
+      follow(c, p, k) { c.translate(0, -14 * k); c.rotate(-0.34 * k * (0.7 + 0.3 * Math.sin(p * 4))); },
       draw(c, p, k) {
         c.save(); c.translate(0, -14 * k); c.rotate(-0.34 * k * (0.7 + 0.3 * Math.sin(p * 4)));
         for (const [w, s] of [[21, INK], [11, '#ffcf5a']]) { c.beginPath(); c.moveTo(40, -20); c.bezierCurveTo(84, -44, 84, 46, 40, 36); c.strokeStyle = s; c.lineWidth = w; c.lineCap = 'round'; c.stroke(); }
@@ -66,6 +73,7 @@
     },
     hat: {
       col: '#f2c766', face: [0, 2, 0.7],
+      follow(c, p, k) { c.translate(0, -Math.abs(Math.sin(p * 5)) * 26 * k); c.rotate(Math.sin(p * 5) * 0.12 * k); },
       draw(c, p, k) {
         const h = Math.abs(Math.sin(p * 5)) * 26 * k; c.save(); c.translate(0, -h); c.rotate(Math.sin(p * 5) * 0.12 * k);
         shp(c, '#f2c766', () => c.ellipse(0, 26, 72, 20, 0, 0, TAU));
@@ -77,6 +85,7 @@
     },
     boat: {
       col: '#e8705c', face: [0, 42, 0.62],
+      follow(c, p, k) { c.translate(0, Math.sin(p * 4) * 6 * k); c.rotate(Math.sin(p * 3) * 0.17 * k); },
       draw(c, p, k) {
         c.save(); c.translate(0, Math.sin(p * 4) * 6 * k); c.rotate(Math.sin(p * 3) * 0.17 * k);
         bar(c, [[-4, -62], [-4, 24]], 6, '#c98a4b');
@@ -90,6 +99,7 @@
     },
     key: {
       col: '#ffc845', face: [0, -30, 0.72],
+      follow(c, p, k) { c.rotate(Math.sin(p * 4) * 0.75 * k); },
       draw(c, p, k) {
         c.save(); c.rotate(Math.sin(p * 4) * 0.75 * k);
         shp(c, '#ffc845', () => { c.moveTo(-9, -6); c.lineTo(9, -6); c.lineTo(9, 24); c.lineTo(34, 24); c.lineTo(34, 38); c.lineTo(20, 38); c.lineTo(20, 46); c.lineTo(34, 46); c.lineTo(34, 62); c.lineTo(9, 62); c.lineTo(0, 70); c.lineTo(-9, 62); c.closePath(); });
@@ -110,6 +120,7 @@
     },
     glove: {
       col: '#6f9bea', face: [6, -10, 0.8],
+      follow(c, p, k) { c.translate(0, 58); c.rotate(Math.sin(p * 8) * 0.3 * k); c.translate(0, -58); },
       draw(c, p, k) {
         c.save(); c.translate(0, 58); c.rotate(Math.sin(p * 8) * 0.3 * k); c.translate(0, -58);
         shp(c, '#6f9bea', () => { c.moveTo(-28, 34); c.lineTo(-30, 12); c.bezierCurveTo(-74, -4, -70, -40, -48, -36); c.quadraticCurveTo(-36, -32, -30, -20); c.bezierCurveTo(-34, -80, 46, -86, 46, -20); c.lineTo(42, 34); c.closePath(); });
@@ -121,6 +132,7 @@
     },
     kite: {
       col: '#ffb14a', face: [0, -20, 0.75],
+      follow(c, p, k) { c.translate(Math.sin(p * 2.2) * 20 * k, (Math.cos(p * 4.4) * 9 - 12) * k); c.rotate(Math.sin(p * 2.2) * 0.2 * k); },
       draw(c, p, k) {
         c.save(); c.translate(Math.sin(p * 2.2) * 20 * k, (Math.cos(p * 4.4) * 9 - 12) * k); c.rotate(Math.sin(p * 2.2) * 0.2 * k);
         c.beginPath(); c.moveTo(0, 34); const w = x => Math.sin(x / 7 - p * 7) * 6 * k; for (let y = 34; y <= 70; y += 4) c.lineTo(Math.sin((y - 34) / 11) * 14 + w(y), y); c.strokeStyle = INK; c.lineWidth = 6; c.stroke();
@@ -133,6 +145,7 @@
     },
     ladder: {
       col: '#d99a54', face: [0, -3, 0.62],
+      follow(c, p, k) { const q = Math.sin(p * 6); c.translate(q * 14 * k, -Math.abs(q) * 7 * k + 66); c.rotate(q * 0.13 * k); c.translate(0, -66); },
       draw(c, p, k) {
         const s = Math.sin(p * 6); c.save(); c.translate(s * 14 * k, -Math.abs(s) * 7 * k + 66); c.rotate(s * 0.13 * k); c.translate(0, -66);
         for (const y of [-46, -16, 14, 44]) bar(c, [[-28 - y * 0.12, y], [28 + y * 0.12, y]], 8, '#ffd98f');
@@ -159,6 +172,7 @@
     },
     bell: {
       col: '#ffd05e', face: [0, 2, 0.85],
+      follow(c, p, k) { c.translate(0, -52); c.rotate(Math.sin(p * 8) * 0.42 * k); c.translate(0, 52); },
       draw(c, p, k) {
         const a = Math.sin(p * 8); c.save(); c.translate(0, -52); c.rotate(a * 0.42 * k); c.translate(0, 52);
         shp(c, '#e59a3c', () => c.arc(-a * 16 * k, 48, 14, 0, TAU));
@@ -185,21 +199,15 @@
     }
   };
   const ORDER = ['umbrella', 'key', 'boat', 'glove', 'mill', 'glasses', 'hat', 'bell', 'ladder', 'can', 'guitar', 'kite'];
+  pack('shadow', ORDER.map(id => ({ id, ...ITEMS[id] })));
+  const item = id => pack('shadow').find(q => q.id === id);
 
   // 物品本身的动作，表情跟着身体一起动
   function live(c, id, p, k) {
-    const m = ITEMS[id]; c.save(); m.draw(c, p, Math.max(0.001, k)); c.restore();
+    const m = item(id); c.save(); m.draw(c, p, Math.max(0.001, k)); c.restore();
     if (m.own || !m.face) return;
     const [x, y, s] = m.face; c.save();
-    if (id === 'umbrella') { /* 伞面在转，脸不动 */ }
-    else if (id === 'can') { c.translate(0, -14 * k); c.rotate(-0.34 * k * (0.7 + 0.3 * Math.sin(p * 4))); }
-    else if (id === 'hat') { c.translate(0, -Math.abs(Math.sin(p * 5)) * 26 * k); c.rotate(Math.sin(p * 5) * 0.12 * k); }
-    else if (id === 'boat') { c.translate(0, Math.sin(p * 4) * 6 * k); c.rotate(Math.sin(p * 3) * 0.17 * k); }
-    else if (id === 'key') c.rotate(Math.sin(p * 4) * 0.75 * k);
-    else if (id === 'glove') { c.translate(0, 58); c.rotate(Math.sin(p * 8) * 0.3 * k); c.translate(0, -58); }
-    else if (id === 'kite') { c.translate(Math.sin(p * 2.2) * 20 * k, (Math.cos(p * 4.4) * 9 - 12) * k); c.rotate(Math.sin(p * 2.2) * 0.2 * k); }
-    else if (id === 'ladder') { const q = Math.sin(p * 6); c.translate(q * 14 * k, -Math.abs(q) * 7 * k + 66); c.rotate(q * 0.13 * k); c.translate(0, -66); }
-    else if (id === 'bell') { c.translate(0, -52); c.rotate(Math.sin(p * 8) * 0.42 * k); c.translate(0, 52); }
+    if (m.follow) m.follow(c, p, k);
     face(c, x, y, s, true); c.restore();
   }
 
@@ -211,7 +219,7 @@
     // 影子最大放大到约 1.5 倍，贴图按这个备足像素
     const PX = clamp(Math.ceil(sharp() * 3) / 2, 2, 3);
     if (cache[id] && cache[id].PX >= PX) return cache[id];
-    const base = mk(BOX, BOX, PX); base.translate(BOX / 2, BOX / 2); ITEMS[id].draw(base, 0, 0);
+    const base = mk(BOX, BOX, PX); base.translate(BOX / 2, BOX / 2); item(id).draw(base, 0, 0);
     const tint = (col, k) => { const c = mk(BOX, BOX, k); c.drawImage(base.canvas, 0, 0, BOX, BOX); c.globalCompositeOperation = 'source-in'; c.fillStyle = col; c.fillRect(0, 0, BOX, BOX); return c.canvas; };
     return (cache[id] = { PX, full: base.canvas, dark: tint('#4b4a78', PX), glow: tint('#ffd23f', 2), white: tint('#fffdf0', 2) });
   }
@@ -271,7 +279,7 @@
     const U = CP.util, PLAN = [[2, 3, 3], [2, 3, 4], [3, 4, 5]][g.level], total = PLAN[0] + PLAN[1] + PLAN[2];
     const TILT = [0.4, 0.95, 1.9][g.level], TOL = [120, 104, 92][g.level];
     // 每次重玩从物品表的下一段开始取，再打乱
-    const from = g.times * total % 12, cast = U.shuffle(Array.from({ length: total }, (_, i) => ORDER[(from + i) % 12]));
+    const list = pack('shadow'), from = g.times * total % list.length, cast = U.shuffle(Array.from({ length: total }, (_, i) => list[(from + i) % list.length].id));
     const folk = U.shuffle(['rain', 'hoist', 'shells', 'bridge']).slice(0, 2);
     let act = -1, items = [], shades = [], st = 'open', tm = 0, open = 0, stuck = 0, sel = null, held = null, moved = 0, dx = 0, dy = 0, sx0 = 0, sy0 = 0, got = 0, morph = 0, cheer = 0;
     const done = []; // 谢幕名单
@@ -363,7 +371,7 @@
             const q = U.ease(it.t / 0.45); it.x = it.x0 + (it.hx - it.x0) * q; it.y = it.y0 + (it.hy - it.y0) * q - Math.sin(q * PI) * 40; it.rot *= 1 - Math.min(1, dt * 9); if (it.t > 0.45) { it.st = 'home'; it.rot = 0; }
           } else if (it.st === 'snap') {
             const q = U.ease(it.t / 0.28), s = it.sh; it.x = it.x0 + (s.x - it.x0) * q; it.y = it.y0 + (s.y - it.y0) * q; it.rot = it.r0 + (s.rot - it.r0) * q;
-            if (it.t > 0.28) { it.st = 'live'; it.t = 0; it.x = s.x; it.y = s.y; burst(s.x, s.y, ITEMS[it.id].col, 12); burst(s.x, s.y, '#fff3b0', 8); sfx('star'); if (!g.over) g.say('shadow.' + it.id); }
+            if (it.t > 0.28) { it.st = 'live'; it.t = 0; it.x = s.x; it.y = s.y; burst(s.x, s.y, item(it.id).col, 12); burst(s.x, s.y, '#fff3b0', 8); sfx('star'); if (!g.over) g.say('shadow.' + it.id); }
           } else if (it.st === 'live') {
             const big = it.t < 2.5 || st === 'cheer' || st === 'final'; it.k += ((big ? 1 : 0.22) - it.k) * Math.min(1, dt * 5); it.p += dt * (0.35 + it.k * 0.75); it.rot += -it.rot * Math.min(1, dt * 4);
           }
@@ -408,7 +416,7 @@
           const pop = 1 + Math.sin(clamp(it.t / 0.35, 0, 1) * PI) * 0.22 * (fin ? 0 : 1);
           ctx.save(); ctx.translate(it.x, it.y + hop + (1 - e) * 260);
           ctx.globalAlpha = 0.16; ctx.fillStyle = '#4b4a78'; ctx.beginPath(); ctx.ellipse(0, 76 * s, 56 * s, 9, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
-          ctx.scale(s * pop, s * pop); if (!fin && it.k > 0.3) { ctx.save(); ITEMS[it.id].extra(ctx, t, clamp((it.k - 0.3) / 0.6, 0, 1)); ctx.restore(); }
+          ctx.scale(s * pop, s * pop); if (!fin && it.k > 0.3) { ctx.save(); item(it.id).extra(ctx, t, clamp((it.k - 0.3) / 0.6, 0, 1)); ctx.restore(); }
           ctx.scale(Math.abs(f) < 0.1 ? 0.1 : f, 1); ctx.rotate(it.rot); live(ctx, it.id, it.p, fin ? it.k * 0.6 : it.k); ctx.restore();
         }
         // 幕帘
