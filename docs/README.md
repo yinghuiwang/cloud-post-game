@@ -3,9 +3,10 @@
 | 我想…… | 看这里 |
 |---|---|
 | 弄清楚代码怎么组织 | [架构](architecture.md) |
-| 加一位直升机角色 | [加角色](extend/hero.md) |
+| 加一位新角色 | [加角色](extend/hero.md) |
 | 给已有角色加新形态 | [加形态](extend/form.md) |
 | 加新任务，或给老任务加玩法、加内容 | [加任务和内容](extend/mission.md) |
+| 加云海里的新小岛 | [加远处的小岛](extend/land.md) |
 | 加新岛民 | [加岛民](extend/resident.md) |
 | 知道什么能做、什么不能做 | [儿童体验规则](rules.md) |
 | 画背景、做横竖屏排版 | [舞台与绘制](stage-and-art.md) |

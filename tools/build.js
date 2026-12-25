@@ -25,7 +25,7 @@ function put(file, text) {
   sizes.push([file, Buffer.byteLength(text), zlib.gzipSync(text).length]);
 }
 
-const NOTICE = '/*! 云朵快递队 © 2026 yinghuiwang | 代码 MIT，见 LICENSE | 角色、美术、配音、音乐、台词保留所有权利，见 LICENSE-ART.md */\n';
+const NOTICE = '/*! 天空有多大 © 2026 yinghuiwang | 代码 MIT，见 LICENSE | 角色、美术、配音、音乐、台词保留所有权利，见 LICENSE-ART.md */\n';
 const js = NOTICE + app.map(f => esbuild.transformSync(read(f), opts).code.trim()).join('\n');
 // 配音一句一个小文件，用到才下载；文件名算法和 js/audio.js 的 clipName 一致
 function clipName(key) {
@@ -60,7 +60,7 @@ const tags = [clips.length ? `<script>window.CP={voiceData:{},voiceDir:"${voiceD
 // ───────── 装到主屏幕、离线玩 ─────────
 fs.cpSync(path.join(root, 'icons'), path.join(out, 'icons'), { recursive: true });
 put('manifest.webmanifest', JSON.stringify({
-  id: './', name: '云朵快递队', short_name: '云朵快递队', description: '给 3~6 岁孩子的原创直升机小游戏', lang: 'zh-CN',
+  id: './', name: '天空有多大', short_name: '天空有多大', description: '和天心队一起送好天气、探索云海。给 3~6 岁孩子的原创小游戏', lang: 'zh-CN',
   start_url: './', scope: './', display: 'fullscreen', display_override: ['fullscreen', 'standalone'], orientation: 'landscape',
   background_color: '#8fd6ee', theme_color: '#8fd6ee', categories: ['games', 'kids', 'education'],
   icons: [['icon-192', 192, 'any'], ['icon-512', 512, 'any'], ['icon-mask-512', 512, 'maskable']].map(([f, n, purpose]) => ({ src: `icons/${f}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose }))

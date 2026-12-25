@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="description" content="和直升机小伙伴一起送包裹、帮助小岛上的朋友。给 3~6 岁孩子的原创小游戏，没有广告。">
+<meta name="description" content="和天心队一起送好天气、探索飞不到头的云海。给 3~6 岁孩子的原创小游戏，没有广告。">
 <meta name="theme-color" content="#8fd6ee">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="云朵快递队">
+<meta name="apple-mobile-web-app-title" content="天空有多大">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<title>云朵快递队</title>
+<title>天空有多大</title>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#8fd6ee;overscroll-behavior:none;font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
 canvas{position:fixed;left:0;top:0;transform-origin:0 0;display:block;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -44,10 +44,10 @@ button.main{background:#2a8a72;color:#fff;width:100%;font-size:20px;margin-top:8
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="云朵快递队游戏画面"></canvas>
+<canvas id="game" aria-label="天空有多大游戏画面"></canvas>
 <div id="boot" role="progressbar" aria-label="正在打开" aria-valuemin="0" aria-valuemax="100">
   <i style="left:7%;top:20%"></i><i style="right:9%;top:13%;animation-delay:-2s"></i><i style="right:16%;bottom:12%;animation-delay:-3s"></i>
-  <b>云朵快递队</b>
+  <b>天空有多大</b>
   <div class="way"><div class="fill"></div>
     <svg viewBox="0 0 200 130" stroke="#22304d" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
       <path d="M100 38V22" stroke-width="7"/><path class="rotor" d="M12 21H188" stroke="#35558f" stroke-width="8"/>
@@ -120,7 +120,9 @@ button.main{background:#2a8a72;color:#fff;width:100%;font-size:20px;margin-top:8
 <script src="js/scenes/islands.js"></script>
 <script src="js/scenes/common.js"></script>
 <script src="js/scenes/title.js"></script>
+<script src="js/scenes/lands.js"></script>
 <script src="js/scenes/map.js"></script>
+<script src="js/scenes/explore.js"></script>
 <script src="js/scenes/hangar.js"></script>
 <script src="js/scenes/fly.js"></script>
 <script src="js/scenes/arrive.js"></script>

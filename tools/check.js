@@ -32,8 +32,8 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
   }
   const page = await open();
   if (page.errs.size) { fail('页面加载报错：' + [...page.errs].join('；')); await browser.close(); process.exit(1); }
-  const all = await page.evaluate(() => ({ heroes: CP.heroIds, missions: Object.keys(CP.missions), forms: Object.fromEntries(CP.heroIds.map(k => [k, CP.hero.forms(k)])), plays: Object.fromEntries(Object.keys(CP.minigames).map(k => [k, CP.minigames[k].plays])), games: Object.keys(CP.minigames).filter(k => !CP.missions[k]), stories: Object.fromEntries(Object.keys(CP.minigames).map(k => [k, CP.minigames[k].stories.length])), tall: Object.keys(CP.minigames).filter(k => CP.minigames[k].tall) }));
-  const unknown = want.filter(k => !all.heroes.includes(k) && !all.missions.includes(k) && !all.games.includes(k));
+  const all = await page.evaluate(() => ({ lands: CP.lands.length, heroes: CP.heroIds, missions: Object.keys(CP.missions), forms: Object.fromEntries(CP.heroIds.map(k => [k, CP.hero.forms(k)])), plays: Object.fromEntries(Object.keys(CP.minigames).map(k => [k, CP.minigames[k].plays])), games: Object.keys(CP.minigames).filter(k => !CP.missions[k]), stories: Object.fromEntries(Object.keys(CP.minigames).map(k => [k, CP.minigames[k].stories.length])), tall: Object.keys(CP.minigames).filter(k => CP.minigames[k].tall) }));
+  const unknown = want.filter(k => k !== 'explore' && !all.heroes.includes(k) && !all.missions.includes(k) && !all.games.includes(k));
   if (unknown.length) fail('没有登记：' + unknown.join('、'));
   const pick = list => want.length ? list.filter(k => want.includes(k)) : list;
   if (!bad) pass(`${all.heroes.length} 位角色、${all.missions.length} 个任务都已登记`);
@@ -176,6 +176,34 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
       return n === 1 && !p.errs.size ? '' : `奖章 ${n}，报错 ${[...p.errs].join('；') || '无'}`;
     } catch (e) { return e.message.split('\n')[0]; } finally { await p.close(); }
   }
+  // ───────── 云海探索：从天心岛出发，照提示点，找到一座岛并送到好天气 ─────────
+  if (!want.length || want.includes('explore')) {
+    console.log('云海 explore');
+    await Promise.all([false, true].map(async tall => {
+      const p = await open(tall), name = tall ? '竖屏' : '横屏';
+      const r = await p.evaluate(async () => {
+        CP.save.lands = {}; CP.go('explore', {});
+        for (let i = 0; i < 200 && CP.sceneName !== 'explore'; i++) await new Promise(ok => setTimeout(ok, 20));
+        CP.paused = true;
+        const s = CP.scenes.explore, ids = CP.lands.map(l => l.id), issues = [], ctx = document.createElement('canvas').getContext('2d');
+        if (new Set(ids).size !== ids.length) issues.push('小岛 id 重复');
+        for (const l of CP.lands) if (!l.name || !l.say || l.say.length > 30 || l.col.length !== 3) issues.push(`${l.id} 缺名字、台词（30 字以内）或三种颜色`);
+        for (let i = -40; i < 40; i++) for (let j = -40; j < 40; j++) { const a = CP.world.at(i, j); if (a) for (const [x, y] of [[i + 1, j], [i, j + 1]]) { const b = CP.world.at(x, y); if (b && b.land === a.land) issues.push(`挨着的两座都是${a.land.name}`); } }
+        let sec = 0; const top = () => Math.max(0, ...Object.values(CP.save.lands).map(v => v[1]));
+        while (sec < 90 && top() < 2) { const g = s.guide(); if (g) { s.down(...g); s.update(1 / 60); s.up(...g); } for (let k = 0; k < 60; k++) { CP.time += 1 / 60; sec += 1 / 60; s.update(1 / 60); } s.draw(ctx); await 0; }
+        CP.persist(); const kept = JSON.stringify(CP.save.lands);
+        return { issues: [...new Set(issues)], top: top(), sec, kept };
+      });
+      if (r.issues.length || r.top < 2) fail(`${name}：${[...r.issues, r.top < 2 ? '90 秒内没有送到好天气' : ''].filter(Boolean).join('；')}`); else pass(`${name}：约 ${Math.round(r.sec)} 秒认识了第一座岛 ${r.kept}`);
+      await p.evaluate(() => { CP.paused = false; }); await p.waitForTimeout(600); await p.screenshot({ path: path.join(out, `explore${tall ? '-竖' : ''}.png`) });
+      if (!tall) {
+        await p.evaluate(() => { CP.paused = true; const n = Math.ceil(CP.lands.length / 4), c = document.createElement('canvas'); c.width = 1280; c.height = n * 260; c.style = 'position:fixed;left:0;top:0;z-index:99;background:#8fd6ee'; document.body.append(c); const x = c.getContext('2d'); CP.lands.forEach((l, i) => CP.world.drawLand(x, l, 160 + i % 4 * 320, 170 + Math.floor(i / 4) * 260, 1.1, 2)); });
+        await p.setViewportSize({ width: 1280, height: Math.ceil(all.lands / 4) * 260 }); await p.screenshot({ path: path.join(out, 'explore-小岛.png') });
+      }
+      if (p.errs.size) fail(`${name}报错：` + [...p.errs].join('；')); await p.close();
+    }));
+  }
+
   for (const id of pick([...all.games, ...all.missions])) {
     const job = all.missions.includes(id), tall = all.tall.includes(id);
     console.log((job ? '任务 ' : '小岛 ') + id);

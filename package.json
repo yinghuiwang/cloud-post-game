@@ -2,7 +2,7 @@
   "name": "cloud-post-game",
   "version": "1.0.0",
   "private": true,
-  "description": "云朵快递队：给 3~6 岁孩子的原创网页小游戏",
+  "description": "天空有多大：给 3~6 岁孩子的原创网页小游戏",
   "license": "SEE LICENSE IN LICENSE",
   "type": "commonjs",
   "scripts": {

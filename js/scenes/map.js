@@ -1,4 +1,4 @@
-// 地图：五座小岛、两个推荐任务、机库小屋和一排按钮。依赖 scenes/common、scenes/parent（长按齿轮打开家长设置）
+// 地图：中间是天心岛（点它进机库），五座小岛围着它；两个推荐任务、去云海探索的入口和一排按钮。依赖 scenes/common、scenes/parent（长按齿轮打开家长设置）
 (() => {
   const CP = window.CP, { util: U, scenes, save } = CP;
   const {
@@ -14,12 +14,12 @@
   });
   const level = id => Math.min(3, save.stickers[id] || 0);
   const map = { idle: 0, gear: 0, said: 0, puffs: [], spots: [] };
-  let W, H, SPOTS, ISLE, HOME, MB; // SPOTS：两个任务气泡；ISLE：小岛；HOME：机库小屋往下挪多少；MB：一排按钮
+  let W, H, SPOTS, ISLE, HOME, GO, MB; // SPOTS：两个任务气泡；ISLE：小岛；HOME：天心岛；GO：探索入口；MB：一排按钮
   CP.onStage(() => {
     W = CP.W; H = CP.H;
     ISLE = Object.fromEntries(IDS.map(k => [k, at([ISLANDS[k].x, ISLANDS[k].y], ISLANDS[k].tall)]));
-    SPOTS = at([[443, 235], [862, 235]], [[185, 520], [530, 470]]);
-    HOME = H - 720; MB = at([245, 370, 1065, 1195, 645], [255, 385, 520, 650, 1205]);
+    SPOTS = at([[442, 318], [838, 318]], [[105, 640], [615, 640]]);
+    HOME = at([640, 405], [360, 640]); GO = [95, at(632, 1180)]; MB = at([245, 370, 1065, 1195, 645], [255, 385, 520, 650, 1205]);
   });
   // 任务气泡：主角专长、一起出动；同类有好几个时推荐做得最少的
   const spotId = i => map.spots[i];
@@ -77,14 +77,14 @@
         missionFace(ctx, id, x, y, 0.96);
         text(ctx, MISSIONS[id].name, x, y0 + 90, 25, '#fff', MISSIONS[id].color);
       });
-      // 机库小屋
-      ctx.save(); ctx.lineJoin = 'round'; ctx.translate(0, HOME);
-      shape(ctx, '#ff9f5c', 6, () => { ctx.moveTo(8, 696); ctx.lineTo(8, 570); ctx.quadraticCurveTo(12, 490, 95, 488); ctx.quadraticCurveTo(178, 490, 182, 570); ctx.lineTo(182, 696); ctx.closePath(); });
-      shape(ctx, '#fff3d2', 5, () => { ctx.moveTo(24, 696); ctx.lineTo(24, 576); ctx.quadraticCurveTo(28, 510, 95, 508); ctx.quadraticCurveTo(162, 510, 166, 576); ctx.lineTo(166, 696); ctx.closePath(); });
-      ctx.restore();
-      CP.hero.pad(ctx, 95, 670 + HOME, 0.56, {});
-      stand(ctx, save.hero, 95, 672 + HOME - Math.abs(Math.sin(CP.time * 1.5)) * 5, 0.5, { morph: 0, happy: true });
-      mates().forEach((id, i, all) => portrait(ctx, id, 95 + (i - (all.length - 1) / 2) * 50, 486 + HOME, 24, { happy: true }));
+      // 天心岛：机库、邮局和停机坪上的主角
+      CP.homeland(ctx, ...HOME, at(1, 1.15), c => stand(c, save.hero, 8, 4 - Math.abs(Math.sin(CP.time * 1.5)) * 4, 0.36, { morph: 0, happy: true }));
+      mates().forEach((id, i, all) => portrait(ctx, id, HOME[0] + (i - (all.length - 1) / 2) * 50, HOME[1] + 82, 22, { happy: true }));
+      text(ctx, '天心岛', HOME[0], HOME[1] + 124, 32);
+      // 去云海探索：一架小飞机从云里飞出来
+      { const [x, y] = GO, b = Math.sin(CP.time * 2) * 3; shape(ctx, '#ffffff', 0, () => ctx.arc(x, y, 80, 0, TAU)); shape(ctx, '#6fc3ee', 0, () => ctx.arc(x, y, 71, 0, TAU));
+        ctx.save(); ctx.beginPath(); ctx.arc(x, y, 71, 0, TAU); ctx.clip(); CP.art.cloud(ctx, x - 44, y - 38, 0.26, {}); CP.art.cloud(ctx, x + 40, y + 46, 0.5, {}); CP.art.cloud(ctx, x - 40, y + 54, 0.5, {}); ctx.restore();
+        stand(ctx, save.hero, x, y + 34 + b, 0.42, { morph: 0, happy: true }); }
       CP.art.icon(ctx, 'hat', MB[0], MB[4], 52);
       CP.art.icon(ctx, 'two', MB[1], MB[4], 52);
       if (state.two) { ctx.save(); ctx.strokeStyle = '#ffcf4a'; ctx.lineWidth = 10; ctx.beginPath(); ctx.arc(MB[1], MB[4], 60, 0, TAU); ctx.stroke(); ctx.restore(); }
@@ -104,7 +104,8 @@
       if (hit(x, y, MB[2], MB[4], 64)) return click('toys');
       if (hit(x, y, MB[0], MB[4], 62)) return click('paint');
       if (hit(x, y, MB[1], MB[4], 62)) { state.two = !state.two; CP.audio.sfx('good'); talk(state.two ? T.two : T.one); return; }
-      if (x < 184 && y > 462 + HOME) return click('hangar');
+      if (hit(x, y, ...GO, 84)) return click('explore');
+      if (hit(x, y, ...HOME, 118)) return click('hangar');
       const m = SPOTS.findIndex(([a, b], i) => spotId(i) && hit(x, y, a, b, 78));
       if (m >= 0) { CP.fx.burst(x, y, MISSIONS[spotId(m)].color); return start(spotId(m)); }
       const id = IDS.find(k => hit(x, y, ...ISLE[k], 125));

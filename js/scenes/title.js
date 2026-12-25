@@ -34,7 +34,7 @@
         buddy(ctx, id, x + (i ? 1 : -1) * k * (480 + CP.view.mx) + Math.sin(CP.time * 0.9 + i * 2) * 16, y + Math.sin(CP.time * 1.7 + i * 2) * 12, s, { mode: 'heli', happy: true });
       });
       hero(ctx, STAR[0] + Math.sin(CP.time * 0.8) * 24, STAR[1] + Math.sin(CP.time * 2) * 12, STAR[2], { morph: picked ? U.clamp((picked - 0.1) / 1, 0, 1) : 0, happy: true, tilt: picked ? 0 : Math.sin(CP.time * 0.8) * 0.05 });
-      text(ctx, '云朵快递队', W / 2, at(110, 170), at(104, 118));
+      text(ctx, '天空有多大', W / 2, at(110, 170), at(104, 118));
       CP.art.icon(ctx, 'play', W / 2, at(612, 1110), at(76, 92) + Math.sin(CP.time * 4) * 5);
       if (titleT > 5 && !picked) { // 小手轮流指：出发、换一位主角
         const i = Math.floor((titleT - 5) / 3) % 4;

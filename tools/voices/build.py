@@ -1,4 +1,4 @@
-"""云朵快递队配音工具：全部在本机生成，声线由 voices.json 的文字描述设计，不用任何真人录音。
+"""天心队配音工具：全部在本机生成，声线由 voices.json 的文字描述设计，不用任何真人录音。
 
 用法（VENV=~/.cache/cloudpost-tts/venv）：
   $VENV/bin/python tools/voices/build.py refs      设计各角色、各情绪的参考音

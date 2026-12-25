@@ -1,4 +1,4 @@
-// 云朵快递队 · 美术：全部 Canvas 2D 矢量绘制，无外部资源
+// 天空有多大 · 美术：全部 Canvas 2D 矢量绘制，无外部资源
 (function () {
   'use strict';
   const CP = window.CP = window.CP || {};
@@ -399,6 +399,7 @@
     o = o || {};
     const c = ctx, t = now(), r = !!o.rain, gr = o.mood === 'grumpy';
     c.save(); c.translate(x, y); c.scale(s || 1, s || 1);
+    if (o.soft) { blob(c, CLOUD, o.soft); c.restore(); return; } // 远处的云：一个颜色，不描边
     if (r) for (let i = 0; i < 9; i++) {
       const p = (t * 1.5 + i * .37) % 1, dx = -52 + i * 13;
       c.save(); c.globalAlpha *= Math.min(1, (1 - p) * 3); c.translate(dx, 40 + p * 66);
