@@ -96,7 +96,7 @@
         const s = stage(q), pl = e.play && e.play.key === q.key ? U.clamp(1 - e.play.t / 1.6, 0, 1) : 0;
         if (!s) { // 睡着的岛：底下透出一点点影子
           const list = puffs(q); if (list.some(p => p.go)) { ctx.save(); ctx.globalAlpha = list.reduce((n, p) => n + p.k, 0) / 7; world.drawLand(ctx, q.land, q.x, q.y, 1.4, 1); ctx.restore(); }
-          list.forEach((p, i) => { if (p.k >= 1) return; const g = p.k * 260, d = Math.hypot(p.x, p.y) || 1; ctx.save(); ctx.globalAlpha = 1 - p.k; CP.art.cloud(ctx, q.x + p.x + p.x / d * g, q.y + p.y + p.y / d * g + Math.sin(CP.time * 1.4 + i) * 5, 1.12, { face: i === 5 }); ctx.restore(); });
+          [0, 1, 2, 3, 4, 6, 5].forEach(i => { const p = list[i]; if (p.k >= 1) return; /* 有小脸的那朵最后画 */ const g = p.k * 260, d = Math.hypot(p.x, p.y) || 1; ctx.save(); ctx.globalAlpha = 1 - p.k; CP.art.cloud(ctx, q.x + p.x + p.x / d * g, q.y + p.y + p.y / d * g + Math.sin(CP.time * 1.4 + i) * 5, 1.12, { face: i === 5 }); ctx.restore(); });
           continue;
         }
         const pop = e.show && e.show.q === q ? 1 + Math.sin(e.show.t * Math.PI) * 0.12 : 1; world.drawLand(ctx, q.land, q.x, q.y, 1.4 * pop, s, { play: pl, col: '#ff8a5c' });

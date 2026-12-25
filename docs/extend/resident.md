@@ -1,6 +1,6 @@
 # 加新岛民
 
-岛民可以当任务的主持人（`host`），也会出现在乐园里。一位一个文件 `js/residents/<id>.js`，在 `index.html` 里放在 `js/heroes/*.js` 之后、`js/kit.js` 之前。
+岛民可以当任务的主持人（`host`），也会出现在乐园里。一位一个文件 `js/residents/<id>.js`，在 `index.html` 里放在 `js/heroes/*.js` 之后、`js/kit.js` 之前。用 `npm run new -- resident <id> <名字>` 会生成文件并登记好。
 
 ```js
 CP.art.addResident('lulu', {

@@ -3,12 +3,22 @@
   'use strict';
   const CP = window.CP, { play, say, at, pack, blob, rr, face, pilot, dots, handTap, hop, clamp, dist, sfx, burst, TAU } = CP.kit;
   const R = (...a) => say('hoist', ...a);
-  // 内容表 cone：口味。id；col 雪糕颜色；bit 上面小点点的颜色
-  pack('cone', [{ id: 'milk', col: '#fff3dc', bit: '#ffb067' }, { id: 'berry', col: '#ff8f8a', bit: '#fff0d0' }, { id: 'mint', col: '#8fdcc0', bit: '#5b4a42' }, { id: 'cocoa', col: '#b98462', bit: '#ffe9b0' }, { id: 'mango', col: '#ffc84d', bit: '#ff8a3d' }, { id: 'blue', col: '#8fbdf5', bit: '#ffffff' }]);
+  // 内容表 cone：口味。id；col 雪糕颜色；bit 上面配料的颜色；mark 配料的形状（heart tri square star ring，不写就是小点点）。颜色不能是唯一线索，每种口味的配料形状都不一样
+  pack('cone', [{ id: 'milk', col: '#fff3dc', bit: '#ffb067' }, { id: 'berry', mark: 'heart', col: '#ff8f8a', bit: '#fff0d0' }, { id: 'mint', mark: 'tri', col: '#8fdcc0', bit: '#5b4a42' }, { id: 'cocoa', mark: 'square', col: '#b98462', bit: '#ffe9b0' }, { id: 'mango', mark: 'star', col: '#ffc84d', bit: '#ff8a3d' }, { id: 'blue', mark: 'ring', col: '#8fbdf5', bit: '#ffffff' }]);
   function ball(c, x, y, r, q, sq = 0) { // 一球雪糕
     c.save(); c.translate(x, y); c.scale(1 + sq * 0.16, 1 - sq * 0.2); c.beginPath(); c.arc(0, 0, r, Math.PI * 0.98, Math.PI * 0.02);
     for (let i = 0; i < 4; i++) c.arc(r * (0.75 - i * 0.5), r * 0.12, r * 0.27, 0, Math.PI); c.closePath(); blob(c, q.col, r > 34 ? 5.5 : 4);
-    c.fillStyle = q.bit; for (const [a, b] of [[-0.4, -0.4], [0.2, -0.65], [0.5, -0.2], [-0.05, -0.2], [-0.62, -0.05]]) { c.beginPath(); c.arc(a * r, b * r, r * 0.08, 0, TAU); c.fill(); }
+    c.fillStyle = q.bit;
+    if (!q.mark) for (const [a, b] of [[-0.4, -0.4], [0.2, -0.65], [0.5, -0.2], [-0.05, -0.2], [-0.62, -0.05]]) { c.beginPath(); c.arc(a * r, b * r, r * 0.08, 0, TAU); c.fill(); }
+    else { // 一个大大的配料，认形状也能分清
+      const m = r * 0.3; c.save(); c.translate(r * 0.08, -r * 0.36); c.beginPath();
+      if (q.mark === 'heart') { c.moveTo(0, m * 0.9); c.bezierCurveTo(-m * 1.5, -m * 0.1, -m * 0.6, -m * 1.2, 0, -m * 0.4); c.bezierCurveTo(m * 0.6, -m * 1.2, m * 1.5, -m * 0.1, 0, m * 0.9); }
+      else if (q.mark === 'tri') { c.moveTo(0, -m); c.lineTo(m, m * 0.8); c.lineTo(-m, m * 0.8); }
+      else if (q.mark === 'square') c.rect(-m * 0.8, -m * 0.8, m * 1.6, m * 1.6);
+      else if (q.mark === 'star') for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * TAU / 10, k = i % 2 ? m * 0.5 : m * 1.15; c.lineTo(Math.cos(a) * k, Math.sin(a) * k); }
+      else { c.arc(0, 0, m, 0, TAU); c.moveTo(m * 0.45, 0); c.arc(0, 0, m * 0.45, 0, TAU, true); }
+      c.closePath(); c.lineJoin = 'round'; c.strokeStyle = CP.kit.INK; c.lineWidth = Math.max(2.5, r * 0.07); c.stroke(); c.fill('evenodd'); c.restore();
+    }
     c.fillStyle = 'rgba(255,255,255,.5)'; c.beginPath(); c.ellipse(-r * 0.4, -r * 0.62, r * 0.2, r * 0.1, -0.6, 0, TAU); c.fill(); c.restore();
   }
   function wafer(c, x, y, r) { c.beginPath(); c.moveTo(x - r, y); c.lineTo(x + r, y); c.lineTo(x, y + r * 2.3); c.closePath(); blob(c, '#e6b06a', r > 34 ? 5.5 : 4); c.save(); c.clip(); c.strokeStyle = '#c98f45'; c.lineWidth = 3; for (let i = -3; i < 4; i++) { c.beginPath(); c.moveTo(x + i * r * 0.5 - r, y); c.lineTo(x + i * r * 0.5 + r, y + r * 2.3); c.moveTo(x + i * r * 0.5 + r, y); c.lineTo(x + i * r * 0.5 - r, y + r * 2.3); c.stroke(); } c.restore(); }

@@ -447,7 +447,7 @@
         if (tm > (g.two ? 4.9 : 3.6)) { set('ask'); askT = 0; g.say('team.' + s.k); sfx('pop'); }
       } else if (st === 'ask') {
         askT += dt;
-        if (wrongs > 3 && !trial && askT > glowAt + 3) { choose(s.hero); return; } // 同一个难题请错四次以上，又没去点发亮的那位，他就自己飞来
+        if (!trial && (wrongs > 3 ? askT > glowAt + 3 : askT > 30)) { choose(s.hero); return; } // 同一个难题请错四次以上，又没去点发亮的那位，他就自己飞来；一直没请到人（比如只点难题本身），半分钟后也自己来
         if (trial) {
           const h = crew[trial.id]; trial.t += dt;
           if (trial.t > 1.9 && !trial.said) { trial.said = true; h.shake = 1; sfx('pop'); g.say(s.k === 'rock' ? 'team.rock.' + trial.id : 'team.' + trial.id + '.no'); }

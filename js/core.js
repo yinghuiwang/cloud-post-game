@@ -323,7 +323,7 @@
     drawFx(ctx);
     drawWipe(ctx);
   }
-  // 从主屏幕打开时，请离线脚本把全部配音存下来（约 24 MB），开着省流量模式就不存
+  // 从主屏幕打开时，请离线脚本把全部配音存下来（约 27 MB），开着省流量模式就不存
   if (installed && 'serviceWorker' in navigator && !(navigator.connection && navigator.connection.saveData)) {
     let n = 0;
     const id = setInterval(() => { const w = navigator.serviceWorker.controller; if (++n > 40) clearInterval(id); if (w && !document.hidden) w.postMessage('save-voices'); }, 15000);

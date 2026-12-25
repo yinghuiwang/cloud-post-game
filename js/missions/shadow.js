@@ -277,7 +277,7 @@
   }, g => {
     CP.hero.warm('momo');
     const U = CP.util, PLAN = [[2, 3, 3], [2, 3, 4], [3, 4, 5]][g.level], total = PLAN[0] + PLAN[1] + PLAN[2];
-    const TILT = [0.4, 0.95, 1.9][g.level], TOL = [120, 104, 92][g.level];
+    const TILT = [0.4, 0.95, 1.9][g.level], TOL = [130, 120, 110][g.level];
     // 每次重玩从物品表的下一段开始取，再打乱
     const list = pack('shadow'), from = g.times * total % list.length, cast = U.shuffle(Array.from({ length: total }, (_, i) => list[(from + i) % list.length].id));
     const folk = U.shuffle(['rain', 'hoist', 'shells', 'bridge']).slice(0, 2);

@@ -2,6 +2,7 @@ name: 部署到 GitHub Pages
 on:
   push:
     branches: [main]
+    paths-ignore: ['docs/**', '**.md', '.claude/**'] # 只改文档不重新上线，免得大家白收一次更新
   workflow_dispatch:
 permissions:
   contents: read

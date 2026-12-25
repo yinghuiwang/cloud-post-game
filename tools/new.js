@@ -24,7 +24,7 @@ if (fs.existsSync(at(file))) die(`${file} 已经有了`);
 // 角色、任务、小岛、岛民共用 id，不能重名
 if (!two && [...heroes, ...missions, ...islands, ...list('js/residents'), 'boss', 'bird', 'star', 'cloud', 'balloon', 'hero', 'base', 'main'].includes(id)) die(`id「${id}」已经用过了`);
 if (kind === 'form' && !heroes.includes(id)) die(`没有主角「${id}」，现有：${heroes.join(' ')}`);
-if (kind === 'form' && !a3) die('还要写形态的名字，例如：form anan tide 潮汐飞甲');
+if (kind === 'form' && !a3) die('还要写形态的名字，例如：form anan tide 潮声飞甲');
 if (kind === 'play' && ![...missions, ...islands].includes(id)) die(`没有「${id}」，可以给这些加玩法：${[...islands, ...missions].join(' ')}`);
 const mainColor = k => /\bcolor: '(#[0-9a-f]{6})'/.exec(fs.readFileSync(at(`js/heroes/${k}.js`), 'utf8'))[1];
 

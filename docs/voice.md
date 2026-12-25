@@ -14,7 +14,7 @@
 
 - `js/voices.js`：安安和岛民；`js/voices-<主角>.js`：其他主角。都是工具生成的，不要手改。
 - 打包后一句一个小文件（约 16 KB），用到才下载；`CP.audio.preload` 提前下载下一步要用的。
-- 从主屏幕打开时才在后台存下全部配音（约 24 MB）。
+- 从主屏幕打开时才在后台存下全部配音（约 27 MB）。
 
 ## 生成
 
@@ -30,6 +30,6 @@ $PY tools/voices/build.py build <角色id...>     # 只补缺的句子
 
 1. 在 `tools/voices/voices.json` 的 `roles` 写声线描述，在 `samples` 加两句试听。
 2. 依次运行 `refs <id>`、`samples <id>`，听 `~/.cache/cloudpost-tts/samples-heroes/` 里的试听。
-3. **听过并同意后**再运行 `build <id>`，一位主角大约 150 句，要十几分钟。
+3. **听过并同意后**再运行 `build <id>`，一位主角大约 170 句，要十几分钟。
 
 多音字读错时，在 `voices.json` 的 `say` 里换成读音唯一的同音字，例如 `"队长": "队掌"`，只影响声音。自动校对查不出多音字读错，要亲自听。

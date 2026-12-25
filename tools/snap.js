@@ -90,7 +90,7 @@ const SAVE = { hero: 'anan', mates: ['paopao', 'dali'], stickers: { rain: 2, hoi
   const jobs = ids.heroes.map(h => [`角色-${h}`, false, 'hero', h]);
   for (const tall of [false, true]) {
     const w = tall ? '竖' : '横', S = (n, name, params, marks, taps) => jobs.push([`场景-${n}-${w}`, tall, 'scene', name, params, marks, taps]);
-    S('标题', 'title', {}, [1.5, 6]); S('标题换主角', 'title', {}, [2, 5], [[1.8, tall ? .22 : .17, tall ? .29 : .46]]); S('地图', 'map', { hello: true }, [2, 9]);
+    S('标题', 'title', {}, [1.5, 6]); S('标题换主角', 'title', {}, [2, 5], [[1.8, tall ? .22 : .17, tall ? .29 : .46]]); S('地图', 'map', { hello: true }, [2, 9]); S('云海', 'explore', {}, [2, 7], [[3, tall ? .5 : .85, tall ? .2 : .5]]);
     S('机库', 'hangar', {}, [1, 6], [[2, tall ? .74 : .38, tall ? .3 : .5]]); S('飞行', 'fly', { id: 'rain' }, [3, 9, 12, 18, 26], Array.from({ length: 24 }, (_, i) => [2 + i, .4 + i % 3 * .1, .3 + i % 5 * .1]));
     S('降落', 'arrive', { id: 'hoist' }, [2, 9, 13]); S('亮相', 'ready', { id: 'team' }, [1.5, 3]); S('庆祝岛', 'party', { id: 'bridge' }, [1.5, 5]); S('庆祝任务', 'party', { id: 'sea' }, [1.5, 5]);
     S('休息', 'rest', {}, [2, 12]); S('贴纸', 'book', {}, [1.5]); S('打扮', 'paint', {}, [1.5, 4], [[2, .5, .3]]); S('乐园', 'toys', {}, [1.5, 3], [[2, .3, .5]]);

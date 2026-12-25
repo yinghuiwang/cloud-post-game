@@ -3,7 +3,7 @@
 一个形态一个文件：`js/forms/<角色>-<形态>.js`。只写和本体不同的地方，直升机、机器人、超级三个阶段都会用上。角色有两种以上形态时，机库里会自动出现切换按钮。
 
 ```bash
-npm run new -- form anan tide 潮汐飞甲 '#2f8fd0'    # 角色、形态 id、名字、主色
+npm run new -- form anan tide 潮声飞甲 '#2f8fd0'    # 角色、形态 id、名字、主色
 npm run check -- anan
 ```
 
@@ -11,7 +11,7 @@ npm run check -- anan
 (function () {
   const { M, S, R } = CP.hero.svg;
   CP.hero.form('anan', 'tide', {
-    name: '潮汐飞甲',
+    name: '潮声飞甲',
     swap: { '#ff6b3d': '#2f8fd0' },          // 原色: 新色
     speed: 3,
     part: { wings: () => M(S(R([[40, -90], [250, -150], [250, 20], [50, 0]], 20), '#ff6b3d')) },  // 新零件也会跟着换色
@@ -19,7 +19,7 @@ npm run check -- anan
       ctx.globalAlpha *= Math.max(0, 1 - f.m * 3); ctx.fillStyle = '#ffd84d';
       for (const x of [-54, 138]) { ctx.beginPath(); ctx.ellipse(x, 198, 60, 18, 0, 0, Math.PI * 2); ctx.fill(); }
     },
-    lines: { superGo: ['潮汐飞甲，展开！'] }
+    lines: { superGo: ['潮声飞甲，展开！'] }
   });
 })();
 ```
