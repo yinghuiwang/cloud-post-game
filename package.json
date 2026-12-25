@@ -8,7 +8,8 @@
   "scripts": {
     "build": "node tools/build.js",
     "new": "node tools/new.js",
-    "check": "node tools/check.js"
+    "check": "node tools/check.js",
+    "snap": "node tools/snap.js"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

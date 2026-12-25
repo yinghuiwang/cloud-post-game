@@ -6,7 +6,7 @@ const stub = new Proxy(function () {}, {
   get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () {} : k === 'then' ? undefined : stub,
   set: () => true, apply: () => stub, construct: () => stub
 });
-const win = { CP: {}, console: { log() {}, warn() {}, error() {} }, document: stub, navigator: stub, location: stub,
+const win = { CP: {}, console: { log() {}, warn() {}, error() {} }, document: stub, navigator: stub, location: stub, screen: { width: 1280, height: 720 }, getComputedStyle: () => ({}),
   localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, performance: { now: () => 0 },
   addEventListener() {}, removeEventListener() {}, requestAnimationFrame() {}, setTimeout() {}, setInterval() {},
   innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1,

@@ -3,7 +3,7 @@
   'use strict';
   const CP = window.CP;
   const K = CP.kit;
-  const { at, mission, lines, say, blob, rr, dots, hop, clamp, dist, sfx, burst, INK, TAU } = CP.kit;
+  const { at, mission, pack, lines, say, blob, rr, dots, hop, clamp, dist, sfx, burst, INK, TAU } = CP.kit;
 
   lines({
     'clock.hello': say('tongtong', '小队长，音乐钟睡着啦。咱们一起把它叫醒！', '这座大钟不唱歌了。别急，咱们一层一层修！'),
@@ -22,18 +22,23 @@
     'clock.in.bridge': say('bridge', '大家好，我跳得慢，可是很认真。')
   });
 
-  // 四座钟楼：墙、砖纹、线脚、屋里、屋顶、点缀
-  const LOOK = [
-    { wall: '#f6dcae', brick: '#e8c48b', trim: '#fff6e0', room: '#8f6a5c', paper: '#a27a68', roof: '#3f8f86', acc: '#e8704f' },
-    { wall: '#bcd8ea', brick: '#9dc2da', trim: '#f6fbff', room: '#7b6a8e', paper: '#8a789c', roof: '#e58a4a', acc: '#ffcf4f' },
-    { wall: '#f2b79a', brick: '#e29d7f', trim: '#fff1dc', room: '#7a7358', paper: '#8b8469', roof: '#4a6fb0', acc: '#ffd86b' },
-    { wall: '#cfe0a8', brick: '#b5cb88', trim: '#fffbe6', room: '#7a6078', paper: '#8c7089', roof: '#d2603f', acc: '#5fb8c4' }
-  ];
-  // 每层一句自编小调，只用 do mi sol 高音 do
-  const TUNES = [
-    [[0, 1, 0, 2, 1, 2, 3, 2], [2, 2, 1, 3, 2, 1, 0, 1], [1, 0, 1, 2, 3, 3, 2, 3], [3, 2, 1, 1, 2, 0, 1, 2], [0, 2, 1, 3, 2, 3, 1, 0]],
-    [[2, 1, 2, 0, 1, 1, 2, 3], [3, 1, 3, 2, 2, 0, 1, 0], [0, 0, 2, 1, 3, 1, 2, 2], [1, 3, 2, 3, 0, 2, 1, 1], [3, 2, 0, 1, 2, 1, 3, 0]]
-  ];
+  // 内容表 clock.look：钟楼的样子，按完成次数轮换。再加一座，在新文件里 pack('clock.look', [{ … }]) 就行
+  //   id
+  //   top     屋顶形状：0 瓦片尖顶，1 圆顶，2 带两座小塔，3 三层叠顶
+  //   颜色    wall 墙、brick 砖纹、trim 线脚、room 屋里、paper 墙纸、roof 屋顶、acc 点缀
+  pack('clock.look', [
+    { id: 'gable', top: 0, wall: '#f6dcae', brick: '#e8c48b', trim: '#fff6e0', room: '#8f6a5c', paper: '#a27a68', roof: '#3f8f86', acc: '#e8704f' },
+    { id: 'dome', top: 1, wall: '#bcd8ea', brick: '#9dc2da', trim: '#f6fbff', room: '#7b6a8e', paper: '#8a789c', roof: '#e58a4a', acc: '#ffcf4f' },
+    { id: 'manor', top: 2, wall: '#f2b79a', brick: '#e29d7f', trim: '#fff1dc', room: '#7a7358', paper: '#8b8469', roof: '#4a6fb0', acc: '#ffd86b' },
+    { id: 'pagoda', top: 3, wall: '#cfe0a8', brick: '#b5cb88', trim: '#fffbe6', room: '#7a6078', paper: '#8c7089', roof: '#d2603f', acc: '#5fb8c4' }
+  ]);
+  // 内容表 clock.tune：钟楼的小调，按完成次数轮换，请自己编。再加一首，在新文件里 pack('clock.tune', [{ … }]) 就行
+  //   id
+  //   notes   五句，每句八个音，一层楼用一句；最后表演时奏第一句和第五句。只用 0~3：do mi sol 高音 do
+  pack('clock.tune', [
+    { id: 'morning', notes: [[0, 1, 0, 2, 1, 2, 3, 2], [2, 2, 1, 3, 2, 1, 0, 1], [1, 0, 1, 2, 3, 3, 2, 3], [3, 2, 1, 1, 2, 0, 1, 2], [0, 2, 1, 3, 2, 3, 1, 0]] },
+    { id: 'evening', notes: [[2, 1, 2, 0, 1, 1, 2, 3], [3, 1, 3, 2, 2, 0, 1, 0], [0, 0, 2, 1, 3, 1, 2, 2], [1, 3, 2, 3, 0, 2, 1, 1], [3, 2, 0, 1, 2, 1, 3, 0]] }
+  ]);
   const HW = 250, BASE = 44, FH = 268, TH = 300, RH = 210; // 半宽、台阶、楼层、钟面层、屋顶
   const BRASS = '#eebb52', COPPER = '#d08a52', MINT = '#6fbfa4', CREAM = '#fff6e0', WOOD = '#c98f58', RED = '#e8704f';
   const spring = t => { const u = clamp(t, 0, 1) - 1; return 1 + 2.7 * u * u * u + 1.7 * u * u; };
@@ -92,7 +97,7 @@
     }
   }, g => {
     CP.hero.warm('tongtong');
-    const U = CP.util, look = LOOK[g.times % 4], roofKind = g.times % 4, tunes = TUNES[g.times % 2];
+    const U = CP.util, turn = list => list[g.times % list.length], look = turn(pack('clock.look')), roofKind = look.top, tunes = turn(pack('clock.tune')).notes;
     const plan = [['gear', 'spring', 'door', 'face'], ['gear', 'door', 'spring', 'door', 'face'], ['spring', 'gear', 'door', 'door', 'face']][g.level];
     const NEED = [3.6, 3.7, 4.2][g.level] * TAU, EASY = [1.25, 1.1, 1][g.level], last = plan.length - 1;
     const folk = U.shuffle(['rain', 'hoist', 'stars', 'shells', 'bridge']);
@@ -175,7 +180,7 @@
     let scene = null;
     function build(px) {
       const mk = (w, h, k, draw) => { const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); const q = c.getContext('2d'); q.scale(k, k); q.lineJoin = q.lineCap = 'round'; draw(q); return c; };
-      const rnd = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(77 + g.times % 4);
+      const rnd = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(77 + pack('clock.look').indexOf(look));
       const M = CP.bleed() + 20, WW = CP.W + M * 2; // 两侧多画一点，铺满宽屏
       // 远处小镇：两层屋顶
       const town = mk(WW, 640, Math.min(px, 2), c => {

@@ -12,13 +12,13 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
   console.log('登记');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const refs = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
-  for (const d of ['heroes', 'missions']) for (const f of fs.readdirSync(path.join(root, 'js', d))) if (!refs.includes(`js/${d}/${f}`)) fail(`index.html 没有引用 js/${d}/${f}`);
+  const DIRS = ['heroes', 'forms', 'residents', 'islands', 'missions', 'packs', 'scenes'].filter(d => fs.existsSync(path.join(root, 'js', d)));
+  for (const d of DIRS) for (const f of fs.readdirSync(path.join(root, 'js', d))) if (!refs.includes(`js/${d}/${f}`)) fail(`index.html 没有引用 js/${d}/${f}`);
   for (const f of refs) if (!fs.existsSync(path.join(root, f))) fail(`index.html 引用的 ${f} 不存在`);
-  const pos = f => refs.indexOf(f);
-  for (const f of refs) {
-    if (f.startsWith('js/heroes/') && !(pos(f) > pos('js/heroes.js') && pos(f) < pos('js/minigames.js'))) fail(`${f} 要放在 heroes.js 之后、minigames.js 之前`);
-    if (f.startsWith('js/missions/') && !(pos(f) > pos('js/minigames.js') && pos(f) < pos('js/scenes.js'))) fail(`${f} 要放在 minigames.js 之后、scenes.js 之前`);
-  }
+  // 加载顺序：每一类都要排在前一类后面
+  const ORDER = ['js/core.js', 'js/audio.js', 'js/art.js', 'js/heroes.js', 'js/heroes/', 'js/forms/', 'js/residents/', 'js/kit.js', 'js/islands/', 'js/missions/', 'js/packs/', 'js/scenes/'];
+  let top = -1;
+  for (const f of refs) { const k = ORDER.findIndex(q => q.endsWith('/') ? f.startsWith(q) : f === q); if (k < 0) continue; if (k < top) fail(`${f} 的位置不对，要放在 ${ORDER[k + 1] || '最后'} 之前`); top = Math.max(top, k); }
 
   const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, channel: process.env.CHROME ? undefined : 'chrome', args: ['--mute-audio'] });
   const url = pathToFileURL(path.join(root, 'index.html')).href;
@@ -32,7 +32,7 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
   }
   const page = await open();
   if (page.errs.size) { fail('页面加载报错：' + [...page.errs].join('；')); await browser.close(); process.exit(1); }
-  const all = await page.evaluate(() => ({ heroes: CP.heroIds, missions: Object.keys(CP.missions), games: Object.keys(CP.minigames).filter(k => !CP.missions[k]), tall: Object.keys(CP.minigames).filter(k => CP.minigames[k].tall) }));
+  const all = await page.evaluate(() => ({ heroes: CP.heroIds, missions: Object.keys(CP.missions), forms: Object.fromEntries(CP.heroIds.map(k => [k, CP.hero.forms(k)])), plays: Object.fromEntries(Object.keys(CP.minigames).map(k => [k, CP.minigames[k].plays])), games: Object.keys(CP.minigames).filter(k => !CP.missions[k]), tall: Object.keys(CP.minigames).filter(k => CP.minigames[k].tall) }));
   const unknown = want.filter(k => !all.heroes.includes(k) && !all.missions.includes(k) && !all.games.includes(k));
   if (unknown.length) fail('没有登记：' + unknown.join('、'));
   const pick = list => want.length ? list.filter(k => want.includes(k)) : list;
@@ -87,22 +87,23 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
   }
 
   // ───────── 任务 ─────────
-  async function trial(id, level, two, tall, times = 0) {
+  async function trial(id, level, two, tall, play = 'main') {
     const p = await open(tall);
     try {
-      const r = await p.evaluate(async ([id, level, two, times]) => {
+      const r = await p.evaluate(async ([id, level, two, play]) => {
         CP.paused = true; CP.audio.stopSay();
-        const m = CP.missions[id] || { host: 'rain', ground: 'rain', name: '小岛' }, RES = ['rain', 'hoist', 'stars', 'shells', 'bridge', 'boss'], issues = [];
+        const m = CP.missions[id] || { host: 'rain', ground: 'rain', name: '小岛' }, RES = CP.art.residentIds(), LAND = Object.keys(CP.islands), issues = [], warn = [];
         for (const k of [m.by, ...(m.crew || [])]) if (k && !CP.heroIds.includes(k)) issues.push(`by 里没有这个角色：${k}`);
         if (!RES.includes(m.host)) issues.push(`host 要用现有居民：${RES.join(' ')}`);
-        if (!RES.slice(0, 5).includes(m.ground)) issues.push(`ground 要用现有场景：${RES.slice(0, 5).join(' ')}`);
+        if (!LAND.includes(m.ground)) issues.push(`ground 要用现有场景：${LAND.join(' ')}`);
+        for (const k of [m.by, ...(m.crew || [])]) if (k && m.form && !CP.hero.forms(k).includes(m.form)) warn.push(`${k} 没有形态 ${m.form}，会用平时的样子`);
         if (!m.name || m.name.length > 5) issues.push('name 要 1~5 个字，太长按钮放不下');
         if (issues.length) return { issues };
         if (m.by) CP.save.hero = m.by;
         const c = document.createElement('canvas'); c.width = CP.W; c.height = CP.H; const ctx = c.getContext('2d');
         let seed = 7 + level * 13 + (two ? 5 : 0), done = 0, t = 0, shot = '', said = 0, path = null, wait = 0.5;
         const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, R = (a, b) => a + rnd() * (b - a);
-        const g = CP.minigames[id].create({ level, times, two, say: () => { said++; return Promise.resolve(); }, done: () => done++ });
+        const g = CP.minigames[id].create({ level, times: play === 'main' ? 0 : 1, play, two, say: () => { said++; return Promise.resolve(); }, done: () => done++ });
         CP.hero.warm(CP.save.hero);
         const dt = 1 / 30;
         // 随机乱点乱划，模拟还不会玩的孩子
@@ -123,10 +124,10 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
         const sec = Math.round(t);
         if (done) for (let i = 0; i < 60; i++) g.update(dt); // 完成后不能再报一次
         // 停手不动：要有提示语，不能报错
-        const h0 = said; const idle = CP.minigames[id].create({ level, times: 1, two, say: () => { said++; return Promise.resolve(); }, done() {} });
+        const h0 = said; const idle = CP.minigames[id].create({ level, times: 1, play, two, say: () => { said++; return Promise.resolve(); }, done() {} });
         for (let i = 0; i < 30 * 30; i++) { CP.time += dt; idle.update(dt); if (i % 10 === 0) idle.draw(ctx); if (i % 60 === 0) await new Promise(ok => setTimeout(ok)); }
-        return { issues, done, sec, hints: said - h0, shot };
-      }, [id, level, two, times]);
+        return { issues, warn, done, sec, hints: said - h0, shot };
+      }, [id, level, two, play]);
       return { ...r, errs: [...p.errs] };
     } catch (e) { return { issues: ['运行报错：' + e.message.split('\n').slice(0, 3).join(' ')], errs: [...p.errs] }; }
     finally { await p.close(); }
@@ -152,10 +153,10 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
     if (!tall) warn('还没有竖版排版，竖着拿时会横着显示');
     // 几页并行；第四个数是不是竖版
     const runs = [[0, false], [1, false], [2, false], [0, true], ...(tall ? [[1, false, true], [0, true, true]] : [])];
-    if (id === 'rain') runs.push([0, false, false, 1], [1, false, true, 1]); // 萝卜岛隔一次换成客人吃饭
+    for (const w of all.plays[id].slice(1)) runs.push([0, false, false, w], [1, false, tall, w]); // 附加玩法
     const [f, ...rs] = await Promise.all([job ? flow(id) : '', ...runs.map(q => trial(id, ...q))]);
     rs.forEach((r, i) => {
-      const tag = `${runs[i][2] ? '竖版' : ''}难度 ${runs[i][0]}${runs[i][1] ? '（两人）' : ''}${runs[i][3] ? '（第二种玩法）' : ''}`;
+      const tag = `${runs[i][2] ? '竖版' : ''}难度 ${runs[i][0]}${runs[i][1] ? '（两人）' : ''}${runs[i][3] ? `（玩法 ${runs[i][3]}）` : ''}`;
       const probs = [...new Set([...r.issues, ...r.errs])];
       if (probs.length) return fail(tag + '：' + probs.join('；'));
       if (r.shot) fs.writeFileSync(path.join(out, `mission-${id}-${i}.png`), Buffer.from(r.shot.split(',')[1], 'base64'));

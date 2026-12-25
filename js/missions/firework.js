@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const CP = window.CP, U = CP.util, kit = CP.kit;
-  const { at, mission, lines, say, blob, dots, handDrag, hop, clamp, dist, sfx, INK, TAU } = CP.kit;
+  const { at, mission, pack, lines, say, blob, dots, handDrag, hop, clamp, dist, sfx, INK, TAU } = CP.kit;
 
   lines({
     'firework.hello': say('lanlan', '小队长，天黑啦！我们一起放烟花吧！', '烟花都装好啦！小队长，快来点亮天空！'),
@@ -62,12 +62,14 @@
       }
     }
   };
-  // 压轴大图案：一圈轮廓点，-1~1
-  const shapeOf = {
-    heart: t => { const a = t * TAU; return [Math.pow(Math.sin(a), 3), -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 15]; },
-    star: t => { const p = t * 10, i = Math.floor(p), v = q => { const a = q * TAU / 10 - Math.PI / 2, r = q % 2 ? 0.5 : 1.05; return [Math.cos(a) * r, Math.sin(a) * r]; }, a = v(i), b = v(i + 1); return [U.lerp(a[0], b[0], p - i), U.lerp(a[1], b[1], p - i)]; },
-    cloud: t => { const a = t * TAU, r = 0.78 + 0.2 * Math.abs(Math.sin(a * 2.5)); return [Math.cos(a) * r * 1.25, Math.sin(a) * r * 0.8]; }
-  };
+  // 内容表 firework：压轴大图案，按完成次数轮换。再加一种，在新文件里 pack('firework', [{ … }]) 就行
+  //   id
+  //   at(t)   轮廓上的点 [x, y]，都在 -1~1 左右；t 从 0 到 1 正好绕一圈，会取 72 个点
+  pack('firework', [
+    { id: 'heart', at: t => { const a = t * TAU; return [Math.pow(Math.sin(a), 3), -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 15]; } },
+    { id: 'star', at: t => { const p = t * 10, i = Math.floor(p), v = q => { const a = q * TAU / 10 - Math.PI / 2, r = q % 2 ? 0.5 : 1.05; return [Math.cos(a) * r, Math.sin(a) * r]; }, a = v(i), b = v(i + 1); return [U.lerp(a[0], b[0], p - i), U.lerp(a[1], b[1], p - i)]; } },
+    { id: 'cloud', at: t => { const a = t * TAU, r = 0.78 + 0.2 * Math.abs(Math.sin(a * 2.5)); return [Math.cos(a) * r * 1.25, Math.sin(a) * r * 0.8]; } }
+  ]);
 
   mission('firework', {
     name: '云上烟花', by: CREW, host: 'stars', ground: 'stars', color: '#5a63b8', music: 'party', tall: true,
@@ -100,7 +102,7 @@
       }
     }
   }, g => {
-    const order = g.times ? U.shuffle(CREW) : CREW.slice(), pic = Object.keys(shapeOf)[g.times % 3];
+    const order = g.times ? U.shuffle(CREW) : CREW.slice(), pics = pack('firework'), pic = pics[g.times % pics.length];
     const need = 10 + g.level * 2;            // 每位要开几朵
     const HOME = at([[115, 505], [1165, 505], [235, 625], [1045, 625]], [[100, 925], [620, 925], [100, 1070], [620, 1070]]);
     const CX = CP.W / 2, STAGE = at(545, 985), UP = i => at([250 + i * 260, i % 3 ? 555 : 520], [185 + i % 2 * 350, 802 + (i >> 1) * 238]); // 轮到谁站哪里、变身后站哪里
@@ -178,7 +180,7 @@
           const e = U.ease(finT / 1.1), n = 72;
           c.globalAlpha = 1;
           for (let ring = 0; ring < 2; ring++) for (let i = 0; i < n; i++) {
-            const [x, y] = shapeOf[pic](i / n), q = PIC[1] * (ring ? 0.62 : 1) * e;
+            const [x, y] = pic.at(i / n), q = PIC[1] * (ring ? 0.62 : 1) * e;
             dot(c, PAL[CREW[Math.floor(i / n * 4)]][ring], CX + x * q, PIC[0] + y * q, 17 + 5 * Math.sin(CP.time * 8 + i * 1.7));
           }
         }
