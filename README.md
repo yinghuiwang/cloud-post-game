@@ -2,7 +2,7 @@
 
 给 3~6 岁孩子的原创网页小游戏。八架会变身的直升机，带着好天气包裹飞去五座漂在天上的小岛，帮助住在那里的动物朋友。
 
-**▶️ [打开就能玩](https://yinghuiwang.github.io/cloud-post-game/)**（建议用电脑或横放的平板）
+**▶️ [打开就能玩](https://yinghuiwang.github.io/cloud-post-game/)**（手机、平板横着竖着都能玩，也可以用电脑）
 
 ![地图](docs/map.jpg)
 ![飞行](docs/fly.jpg)

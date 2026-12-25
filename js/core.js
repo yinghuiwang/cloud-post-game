@@ -210,21 +210,12 @@
     c.drawImage(v, -Math.round(view.ox * px) / ratio, -Math.round(view.oy * px) / ratio, v.width / ratio, v.height / ratio);
   };
 
-  // 屏幕比舞台宽时，背景要画到屏幕边上。bleed：两侧各多画多少；flood：用当前填充色铺满整宽；
-  // wide：画一张静态背景，两侧把靠边 fold 宽的一条来回折叠接上，不会多出一个月亮。sides：1 左 2 右 3 都要
+  // 屏幕比舞台宽时，背景要画到屏幕边上。bleed：两侧各多画多少；flood：用当前填充色铺满整宽
   CP.bleed = () => U.clamp(Math.ceil(view.mx / 20) * 20, 0, 480);
   // 从舞台顶开始的会一直铺到屏幕顶，到舞台底的会铺到屏幕底
   CP.flood = (c, y = 0, h = H - y) => {
     const a = y <= 0 ? y - view.my - 2 : y, b = y + h >= H ? y + h + view.my + 2 : y + h;
     c.fillRect(-view.mx - 2, a, W + view.mx * 2 + 4, b - a);
-  };
-  CP.wide = (c, img, y = 0, h = H, sides = 3, fold = 110) => {
-    const a = c.getTransform().a || 1, snap = v => Math.round(v * a) / a, R = snap(W), F = snap(Math.max(20, fold)), k = img.width / W; // 接缝对齐屏幕像素
-    c.drawImage(img, 0, y, R, h);
-    if (view.mx > 0.5) for (const s of [1, 2]) if (sides & s) for (let at = 0, flip = true; at < view.mx + 2; at += F, flip = !flip) {
-      c.save(); c.translate(s === 1 ? -at : R + at, 0); if (flip) c.scale(-1, 1);
-      c.drawImage(img, (s === 1 ? 0 : W - fold) * k, 0, fold * k, img.height, (s === 2) === flip ? -F : 0, y, F, h); c.restore();
-    }
   };
 
   // 舞台外的边：取舞台边缘的颜色，抹匀后延伸出去。每秒取一次色，慢慢过渡，不费电

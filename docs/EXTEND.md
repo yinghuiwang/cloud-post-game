@@ -67,26 +67,28 @@ CP.hero.add('xiaohong', {
     by: 'anan',                        // 谁的专长；写成 ['anan', 'dali'] 是合作任务，不写就由当前主角来做，这两种谁都能去
     host: 'rain', ground: 'rain',      // 庆祝时的居民和场景
     color: '#ff9f6e', music: 'play',
+    tall: true,                        // 有竖版排版；不写的话，竖着拿手机时会横着显示
     thanks: ['好亮呀，谢谢你们！'],      // 由 host 来说
     // emblem(ctx, { shape, poly }) {}  奖章图案，画在 100×100 的格子里；不写就是星星
     // toy: { play(n) {}, draw(ctx, { s, t, q, n }) {} }  可选：奖章里的小玩具，能在乐园里玩，见 clock、sea、firework
     //   以原点为中心，约 110×110；s 大小、t 时间、q 点下后过了几秒、n 点过几次；play 负责声音
   }, g => {
-    const on = [0, 0, 0], X = i => 340 + i * 300;
+    // at(横, 竖)：横屏舞台 1280×720、竖屏 720×1280，各给一个位置；进行中方向不会变
+    const { at } = CP.kit, on = [0, 0, 0], X = i => at(340 + i * 300, 360), Y = i => at(360, 420 + i * 280);
     return {
       hello: 'lamp.hello',
       hint: () => 'lamp.hint',         // 孩子停下来时说的提示
       tick(dt) {},
       draw(c) {
         CP.art.sky(c, 'map', 0);
-        on.forEach((v, i) => { c.beginPath(); c.arc(X(i), 360, 90, 0, TAU); blob(c, v ? '#ffe04f' : '#8ea3b5', 6); });
+        on.forEach((v, i) => { c.beginPath(); c.arc(X(i), Y(i), 90, 0, TAU); blob(c, v ? '#ffe04f' : '#8ea3b5', 6); });
       },
       down(x, y) {
-        const i = on.findIndex((v, k) => Math.hypot(x - X(k), y - 360) < 100);
+        const i = on.findIndex((v, k) => Math.hypot(x - X(k), y - Y(k)) < 100);
         if (i >= 0) on[i] = 1;
         if (on.every(Boolean)) g.finish('lamp.end');   // 完成，自动去庆祝并发奖章
       },
-      hand(c, p) { handTap(c, X(on.indexOf(0)), 360, p); },   // 停下约 5 秒后出现的手势
+      hand(c, p) { const i = on.indexOf(0); handTap(c, X(i), Y(i), p); },   // 停下约 5 秒后出现的手势
     };
   });
 })();

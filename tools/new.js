@@ -52,7 +52,7 @@ CP.hero.add('${id}', {
 (function () {
   'use strict';
   const CP = window.CP;
-  const { mission, lines, say, pilot, blob, dots, handTap, dist, sfx, burst, TAU } = CP.kit;
+  const { at, mission, lines, say, pilot, blob, dots, handTap, dist, sfx, burst, TAU } = CP.kit;
 
   lines({
     '${id}.hello': say('${who}', '小队长，点一点，把灯都点亮吧！'),
@@ -61,15 +61,15 @@ CP.hero.add('${id}', {
   });
 
   mission('${id}', {
-    name: '${name}',${owner} host: 'rain', ground: 'rain', color: '#3f8fc4', music: 'play',
+    name: '${name}',${owner} tall: true, host: 'rain', ground: 'rain', color: '#3f8fc4', music: 'play',
     thanks: ['好亮呀，谢谢你们！'],
     emblem(ctx, { shape }) { // 奖章图案，画在 100×100 的格子里
       shape(ctx, '#ffd84d', 5, () => ctx.arc(0, 0, 32, 0, TAU));
     }
   }, g => {
     // TODO 换成真正的玩法；下面是能跑通的最小例子
-    const n = 4 + g.level * 2, R = 62;
-    const lamps = Array.from({ length: n }, (_, i) => ({ x: 640 + (i - (n - 1) / 2) * 145, y: 480 + i % 2 * 70, on: false }));
+    const n = 4 + g.level * 2, R = 62; // at(横, 竖)：横屏 1280×720、竖屏 720×1280 各给一个位置
+    const lamps = Array.from({ length: n }, (_, i) => ({ x: at(640 + (i - (n - 1) / 2) * 145, 220 + i % 2 * 280), y: at(480 + i % 2 * 70, 620 + (i >> 1) * 160), on: false }));
     const left = () => lamps.filter(q => !q.on);
     return {
       hello: '${id}.hello',
@@ -77,7 +77,7 @@ CP.hero.add('${id}', {
       tick(dt) {},
       draw(ctx) {
         CP.art.sky(ctx, 'map', CP.time * 8);
-        pilot(ctx, 640, 230 + Math.sin(CP.time * 2) * 10, 0.9, { mode: 'heli', happy: g.over });
+        pilot(ctx, CP.W / 2, at(230, 330) + Math.sin(CP.time * 2) * 10, 0.9, { mode: 'heli', happy: g.over });
         for (const q of lamps) { ctx.beginPath(); ctx.arc(q.x, q.y, R, 0, TAU); blob(ctx, q.on ? '#ffe04f' : '#8ea3b5', 6); }
         dots(ctx, n - left().length, n, '#ffcf45');
       },

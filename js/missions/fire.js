@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const CP = window.CP, U = CP.util;
-  const { mission, lines, say, pilot, blob, rr, dots, clamp, dist, sfx, burst, INK, TAU } = CP.kit;
+  const { at, mission, lines, say, pilot, blob, rr, dots, clamp, dist, sfx, burst, INK, TAU } = CP.kit;
 
   lines({
     'fire.hello': say('lanlan', '小火苗溜出来玩啦！按住屏幕，喷水！', '小队长，小火苗口渴啦，按住它喷水吧！'),
@@ -25,7 +25,8 @@
   });
 
   // ───────── 离屏背景 ─────────
-  const W = 1280, HT = 720;
+  let W = 1280, HT = 720;
+  CP.onStage(() => { W = CP.W; HT = CP.H; });
   function layer(w, h, k, fn) {
     const c = document.createElement('canvas'), q = c.getContext('2d');
     c.width = Math.round(w * k); c.height = Math.round(h * k); q.scale(k, k); q.lineCap = q.lineJoin = 'round'; fn(q);
@@ -44,26 +45,34 @@
   const FLAGS = ['#ff8a5c', '#ffd35c', '#6cc2a8', '#6fb1ec'];
   let glowImg = null, warmImg = null;
 
-  function skyBack(q, d, horizon) {
-    q.fillStyle = vg(q, 0, horizon, ...d.sky); q.fillRect(0, 0, W, horizon + 4);
-    for (let i = 0; i < 46; i++) { q.fillStyle = `rgba(255,250,220,${0.25 + (i * 37 % 50) / 100})`; q.beginPath(); q.arc((i * 397 + 60) % W, (i * 71 + 14) % 190, 1 + (i % 3) * 0.7, 0, TAU); q.fill(); }
-    q.fillStyle = 'rgba(255,243,200,.16)'; q.beginPath(); q.arc(1010, 104, 66, 0, TAU); q.fill();
-    q.beginPath(); q.arc(1010, 104, 40, 0, TAU); q.fillStyle = '#fff1c4'; q.fill();
-    q.fillStyle = '#f3dca0'; for (const [x, y, r] of [[996, 94, 7], [1022, 114, 6]]) { q.beginPath(); q.arc(x, y, r, 0, TAU); q.fill(); }
-    [[d.hill[0], 120, 330, 0], [d.hill[1], 74, 250, 170]].forEach(([c, h, w, o]) => {
-      q.fillStyle = c; q.beginPath(); q.moveTo(-60, horizon + 6);
-      for (let x = -60 - o; x < W + w; x += w) q.quadraticCurveTo(x + w / 2, horizon - h * (1.1 + Math.sin(x) * 0.5), x + w, horizon - 8);
-      q.lineTo(W + 60, horizon + 6); q.fill();
+  // f 是屏幕露出来的整块范围；horizon 以上是天，以下是草地
+  function skyBack(q, d, horizon, f) {
+    const low = at(190, 430), mx = at(1010, 556), my = at(104, 214);
+    q.fillStyle = vg(q, at(0, -120), horizon, ...d.sky); q.fillRect(f.l, f.t, f.w, horizon + 4 - f.t);
+    const dot = (i, x, y) => { q.fillStyle = `rgba(255,250,220,${0.25 + (i * 37 % 50) / 100})`; q.beginPath(); q.arc(x, y, 1 + (i % 3) * 0.7, 0, TAU); q.fill(); };
+    for (let i = 0; i < 46; i++) dot(i, (i * 397 + 60) % W, (i * 71 + 14) % low);
+    for (let i = 0; i < 80; i++) { const x = f.l + (i * 397 + 90) % f.w, y = f.t + (i * 71 + 14) % (low - f.t); if (x < 0 || x > W || y < 0) dot(i, x, y); } // 舞台外也有星星
+    q.fillStyle = 'rgba(255,243,200,.16)'; q.beginPath(); q.arc(mx, my, 66, 0, TAU); q.fill();
+    q.beginPath(); q.arc(mx, my, 40, 0, TAU); q.fillStyle = '#fff1c4'; q.fill();
+    q.fillStyle = '#f3dca0'; for (const [x, y, r] of [[-14, -10, 7], [12, 10, 6]]) { q.beginPath(); q.arc(mx + x, my + y, r, 0, TAU); q.fill(); }
+    [[d.hill[0], at(120, 170), 330, 0], [d.hill[1], at(74, 104), 250, 170]].forEach(([c, h, w, o]) => {
+      const x0 = -60 - o - Math.max(0, Math.ceil((-60 - o - f.l) / w)) * w; let x = x0;
+      q.fillStyle = c; q.beginPath(); q.moveTo(x0, horizon + 6);
+      for (; x < f.r + w; x += w) q.quadraticCurveTo(x + w / 2, horizon - h * (1.1 + Math.sin(x) * 0.5), x + w, horizon - 8);
+      q.lineTo(x, horizon + 6); q.fill();
     });
-    q.fillStyle = vg(q, horizon, horizon + 90, mixc(d.hill[1], d.grass, 0.7), d.grass); q.fillRect(0, horizon - 6, W, HT);
+    q.fillStyle = vg(q, horizon, horizon + 90, mixc(d.hill[1], d.grass, 0.7), d.grass); q.fillRect(f.l, horizon - 6, f.w, f.b - horizon + 6);
   }
-  function cobble(q, d, y0, y1) {
-    q.fillStyle = vg(q, y0, y1, ...d.ground); q.fillRect(0, y0, W, y1 - y0);
-    q.strokeStyle = 'rgba(255,248,230,.8)'; q.lineWidth = 6; q.beginPath(); q.moveTo(0, y0 + 2); q.lineTo(W, y0 + 2); q.stroke();
+  function cobble(q, d, y0, f) {
+    q.fillStyle = vg(q, y0, HT, ...d.ground); q.fillRect(f.l, y0, f.w, f.b - y0);
+    q.strokeStyle = 'rgba(255,248,230,.8)'; q.lineWidth = 6; q.beginPath(); q.moveTo(f.l, y0 + 2); q.lineTo(f.r, y0 + 2); q.stroke();
     q.lineWidth = 3; q.strokeStyle = 'rgba(80,50,60,.16)';
-    for (let r = 0, y = y0 + 22; y < y1; r++, y += 16 + r * 5) for (let i = -1; i < 15; i++) {
-      if ((i * 7 + r * 5) % 4 === 0) continue;
-      const w = 40 + r * 7, x = i * (w * 2.3) + (r % 2) * w; rr(q, x, y, w, 9 + r * 2, 5 + r); q.stroke();
+    for (let r = 0, y = y0 + 22; y < f.b; r++, y += 16 + Math.min(r, 9) * 5) {
+      const n = Math.min(r, 9), w = 40 + n * 7;
+      for (let i = Math.floor(f.l / (w * 2.3)) - 1; i * w * 2.3 < f.r; i++) {
+        if ((i * 7 + r * 5) % 4 === 0) continue;
+        const x = i * (w * 2.3) + (r % 2) * w; rr(q, x, y, w, 9 + n * 2, 5 + n); q.stroke();
+      }
     }
   }
   // 小镇的房子：底边在 y
@@ -129,32 +138,38 @@
     q.restore();
   }
 
+  function well(q, x, y, s) {
+    q.save(); q.translate(x, y); q.scale(s, s); q.fillStyle = 'rgba(60,40,70,.2)'; oval(q, 0, 0, 100, 18); q.fill();
+    rr(q, -68, -78, 136, 78, 18); blob(q, '#b9b5c9', 6); q.lineWidth = 4; q.strokeStyle = 'rgba(70,60,90,.35)'; for (const [a, b] of [[-50, -52], [4, -52], [-24, -26], [30, -26]]) { rr(q, a, b, 34, 14, 6); q.stroke(); }
+    oval(q, 0, -76, 70, 17); blob(q, '#5aa9cf', 6); q.restore();
+  }
+
   // 场面：画法、火苗可以站的地方 [x, y, 大小]、观众、花盆
   const SCENES = {
     plaza: {
-      art(q, d) {
-        skyBack(q, d, 400);
+      art(q, d, f) {
+        skyBack(q, d, 400, f);
+        house(q, -112, 442, 186, 134, '#ffe6c2', '#5f8fc0', { win: [[-0.24, 0.64], [0.24, 0.64]], door: 0 }); house(q, 1420, 442, 200, 124, '#dfeee6', '#e2745a', { win: [[0.24, 0.6]], door: -0.2, chim: true }); tree(q, -262, 436, 1.1, d.grass); // 舞台外，宽屏才看得到
         tree(q, 60, 436, 1.1, d.grass); tree(q, 668, 430, 0.95, d.grass); tree(q, 1246, 440, 1.15, d.grass);
         house(q, 208, 442, 190, 118, '#fff0d6', '#e2745a', { win: [[-0.24, 0.6]], door: 0.2, chim: true });
         house(q, 488, 442, 210, 142, '#ffd9a6', '#5f8fc0', { win: [[-0.26, 0.66], [0.28, 0.66]], door: 0, doorCol: '#c8674e' });
         house(q, 868, 442, 226, 128, '#e4efe0', '#e39a4c', { win: [[0.26, 0.62], [-0.02, 0.62]], door: -0.3, doorCol: '#4f8f8a', chim: true });
         house(q, 1112, 442, 168, 156, '#fbe3cf', '#6f79b8', { win: [[-0.2, 0.68], [0.22, 0.68]], door: 0 });
-        cobble(q, d, 436, HT); bunting(q, -10, 226, 660, 214, 44, 11); bunting(q, 660, 214, 1290, 232, 40, 11);
+        cobble(q, d, 436, f); bunting(q, -10, 226, 660, 214, 44, 11); bunting(q, 660, 214, 1290, 232, 40, 11); bunting(q, -640, 214, -10, 226, 44, 11); bunting(q, 1290, 232, 1920, 214, 40, 11);
+        crate(q, -120, 600, 110, 60, '#ffd35c'); barrel(q, 1390, 596, 0.95);
         lampPost(q, 676, 470, 196);
-        // 井
-        q.fillStyle = 'rgba(60,40,70,.2)'; oval(q, 660, 578, 100, 18); q.fill();
-        rr(q, 592, 500, 136, 78, 18); blob(q, '#b9b5c9', 6); q.lineWidth = 4; q.strokeStyle = 'rgba(70,60,90,.35)'; for (const [x, y] of [[610, 526], [664, 526], [636, 552], [690, 552]]) { rr(q, x, y, 34, 14, 6); q.stroke(); }
-        oval(q, 660, 502, 70, 17); blob(q, '#5aa9cf', 6);
+        well(q, 660, 578, 1);
         barrel(q, 330, 556, 0.95); crate(q, 1000, 566, 116, 62, '#ff9a5c');
       },
       spots: [[200, 560, 0.86], [330, 478, 0.86], [470, 610, 1], [660, 506, 0.92], [830, 560, 0.92], [1000, 500, 0.88], [900, 664, 1.08], [610, 668, 1.08], [1112, 580, 0.9], [868, 330, 0.8], [208, 336, 0.8]],
       folk: [[112, 694, 0.76], [1168, 694, 0.76]], pots: [[300, 684], [1064, 690]]
     },
     roofs: {
-      art(q, d) {
-        skyBack(q, d, 420);
+      art(q, d, f) {
+        skyBack(q, d, 420, f);
         for (const [x, w, h, c] of [[330, 130, 120, 0.12], [760, 150, 150, 0.2], [1190, 130, 130, 0.12]]) { q.fillStyle = mixc(d.hill[0], '#ffffff', c); q.fillRect(x - w / 2, 440 - h, w, h + 20); poly(q, [[x - w * 0.62, 442 - h], [x, 442 - h - 64], [x + w * 0.62, 442 - h]]); q.fill(); q.fillStyle = '#ffe59a'; rr(q, x - 12, 480 - h, 24, 30, 8); q.fill(); }
-        cobble(q, d, 590, HT);
+        cobble(q, d, 590, f);
+        house(q, -160, 604, 270, 130, '#fbe3cf', '#6f79b8', { rh: 108, win: [[-0.26, 0.6], [0.26, 0.6]], door: 0 }); house(q, 1440, 604, 270, 140, '#fff0d6', '#e39a4c', { rh: 108, win: [[-0.26, 0.6], [0.26, 0.6]], door: 0 }); // 舞台外
         house(q, 214, 604, 316, 158, '#ffe6c2', '#e2745a', { rh: 112, chim: true, win: [[-0.3, 0.6, 1.15], [0.06, 0.6, 1.15]], door: 0.34 });
         house(q, 640, 604, 330, 120, '#dfeee6', '#5a93b8', { rh: 108, win: [[-0.33, 0.58, 1.05], [0.33, 0.58, 1.05]], door: 0, doorCol: '#e0914a' });
         house(q, 1062, 604, 316, 176, '#ffdcae', '#7f74b6', { rh: 104, chim: true, win: [[0.3, 0.62, 1.15], [-0.04, 0.62, 1.15]], door: -0.33, doorCol: '#4f8f8a' });
@@ -165,29 +180,91 @@
       folk: [[112, 700, 0.74], [1170, 700, 0.74]], pots: [[560, 690], [1010, 694]]
     },
     market: {
-      art(q, d) {
-        skyBack(q, d, 410);
-        for (const [x, c] of [[70, d.grass], [440, d.grass], [860, d.grass], [1230, d.grass]]) tree(q, x, 440, 1.2, c);
-        cobble(q, d, 430, HT);
+      art(q, d, f) {
+        skyBack(q, d, 410, f);
+        for (const x of [70, 440, 860, 1230, -240, 1540]) tree(q, x, 440, 1.2, d.grass);
+        cobble(q, d, 430, f);
+        stall(q, -152, 560, 250, '#f0b03f', ['#ff8a6b', '#fff0c4']); stall(q, 1430, 560, 250, '#6cc2a8', ['#ffd35c', '#ff9a5c']); // 舞台外
         stall(q, 236, 560, 264, '#ec7a5c', ['#ff9a5c', '#ffd35c']); stall(q, 646, 540, 278, '#5fa9c9', ['#a9d36b', '#ff8a6b']); stall(q, 1050, 560, 264, '#f0b03f', ['#8fc4ee', '#fff0c4']);
-        bunting(q, -10, 210, 440, 226, 50, 8); bunting(q, 440, 226, 860, 226, 50, 7); bunting(q, 860, 226, 1290, 206, 50, 8);
+        bunting(q, -10, 210, 440, 226, 50, 8); bunting(q, 440, 226, 860, 226, 50, 7); bunting(q, 860, 226, 1290, 206, 50, 8); bunting(q, -440, 226, -10, 210, 50, 8); bunting(q, 1290, 206, 1720, 226, 50, 8);
         barrel(q, 442, 590, 0.85); crate(q, 850, 596, 104, 56, '#ff9a5c');
       },
       spots: [[160, 316, 0.86], [310, 316, 0.86], [560, 296, 0.86], [730, 296, 0.86], [980, 316, 0.86], [1110, 316, 0.86], [442, 520, 0.9], [850, 536, 0.9], [300, 660, 1.04], [560, 640, 1.02], [760, 668, 1.06], [1010, 650, 1.02]],
       folk: [[112, 696, 0.76], [1168, 696, 0.76]], pots: [[410, 696], [900, 698]]
     },
     camp: {
-      back(q, d) { skyBack(q, d, 440); },
-      art(q, d) { // 前景单独一层，彩虹从房子和树后面升起
-        for (const [x, s] of [[70, 1.4], [190, 1.05], [1100, 1.1], [1226, 1.45]]) tree(q, x, 478, s, d.grass);
+      back(q, d, f) { skyBack(q, d, 440, f); },
+      art(q, d, f) { // 前景单独一层，彩虹从房子和树后面升起
+        for (const [x, s] of [[70, 1.4], [190, 1.05], [1100, 1.1], [1226, 1.45], [-66, 1.1], [-196, 1.5], [1356, 1.05], [1480, 1.5]]) tree(q, x, 478, s, d.grass);
         house(q, 346, 470, 128, 80, '#fff0d6', '#e2745a', { win: [[-0.2, 0.55, 0.75]], rh: 54 }); house(q, 934, 470, 132, 84, '#ffd9a6', '#5f8fc0', { win: [[0.2, 0.55, 0.75]], rh: 56 });
-        cobble(q, d, 466, HT); q.fillStyle = 'rgba(255,226,160,.28)'; oval(q, 640, 612, 420, 92); q.fill();
+        cobble(q, d, 466, f); q.fillStyle = 'rgba(255,226,160,.28)'; oval(q, 640, 612, 420, 92); q.fill();
         lampPost(q, 236, 520, 236); lampPost(q, 1044, 520, 236); bunting(q, 236, 244, 1044, 244, 34, 15);
         for (const [x, y, a] of [[330, 660, 0.12], [950, 660, -0.12]]) { q.save(); q.translate(x, y); q.rotate(a); rr(q, -74, -20, 148, 40, 18); blob(q, '#b57d55', 6); oval(q, 66, 0, 11, 18); blob(q, '#e8bf90', 5); q.restore(); }
         pit(q, 640, 622, 1.05);
       },
       spots: [[640, 610, 1], [420, 640, 1], [860, 640, 1]],
       folk: [[106, 694, 0.86], [246, 676, 0.76], [1030, 676, 0.76], [1174, 694, 0.86]], pots: [[430, 700], [850, 700]]
+    }
+  };
+
+  // 竖版：天空在上，房子叠成前后两排，石板地一直铺到手边，火苗上下散开
+  const TALL = {
+    plaza: {
+      art(q, d, f) {
+        skyBack(q, d, 566, f);
+        for (const [x, s] of [[-96, 1.4], [18, 1.1], [246, 1.15], [484, 1.1], [708, 1.2], [812, 1.4]]) tree(q, x, 604, s, d.grass);
+        house(q, 134, 612, 196, 134, '#fff0d6', '#e2745a', { win: [[-0.24, 0.6, 1.1]], door: 0.2, chim: true });
+        house(q, 366, 612, 200, 158, '#ffd9a6', '#5f8fc0', { win: [[-0.27, 0.66, 1.05], [0.27, 0.66, 1.05]], door: 0, doorCol: '#c8674e' });
+        house(q, 594, 612, 200, 138, '#e4efe0', '#e39a4c', { win: [[0.26, 0.62, 1.1]], door: -0.2, doorCol: '#4f8f8a', chim: true });
+        cobble(q, d, 606, f); bunting(q, -200, 330, 360, 330, 46, 10); bunting(q, 360, 330, 920, 330, 46, 10);
+        lampPost(q, 32, 800, 230); lampPost(q, 688, 800, 230);
+        q.fillStyle = 'rgba(255,226,160,.2)'; oval(q, 360, 930, 330, 120); q.fill(); well(q, 360, 950, 1.35);
+        barrel(q, 78, 1010, 1.1); crate(q, 646, 1016, 124, 66, '#ff9a5c'); crate(q, -70, 1100, 110, 60, '#ffd35c'); barrel(q, 794, 1110, 1.1);
+      },
+      spots: [[140, 496, 0.9], [590, 492, 0.9], [150, 740, 0.96], [360, 760, 0.96], [570, 740, 0.96], [360, 858, 1], [190, 930, 1.04], [540, 930, 1.04], [80, 926, 0.96], [250, 1080, 1.1], [480, 1080, 1.1], [360, 1200, 1.14], [640, 950, 0.96]],
+      folk: [[108, 1236, 0.86], [612, 1236, 0.86]], pots: [[232, 1240], [492, 1240]]
+    },
+    roofs: {
+      art(q, d, f) {
+        skyBack(q, d, 560, f);
+        for (const [x, w, h, c] of [[40, 130, 150, 0.12], [360, 130, 200, 0.2], [690, 130, 160, 0.12]]) { q.fillStyle = mixc(d.hill[0], '#ffffff', c); q.fillRect(x - w / 2, 580 - h, w, h + 20); poly(q, [[x - w * 0.62, 582 - h], [x, 582 - h - 74], [x + w * 0.62, 582 - h]]); q.fill(); q.fillStyle = '#ffe59a'; rr(q, x - 12, 620 - h, 24, 30, 8); q.fill(); }
+        house(q, -158, 700, 230, 150, '#dfeee6', '#5a93b8', { rh: 110, win: [[0.24, 0.6]] }); house(q, 878, 700, 230, 150, '#fbe3cf', '#6f79b8', { rh: 110, win: [[-0.24, 0.6]] });
+        cobble(q, d, 690, f);
+        house(q, 178, 706, 290, 156, '#ffe6c2', '#e2745a', { rh: 116, chim: true, win: [[-0.3, 0.6, 1.15], [0.06, 0.6, 1.15]], door: 0.34 });
+        house(q, 542, 706, 290, 170, '#ffdcae', '#7f74b6', { rh: 112, chim: true, win: [[0.3, 0.62, 1.15], [-0.04, 0.62, 1.15]], door: -0.33, doorCol: '#4f8f8a' });
+        bunting(q, 10, 760, 250, 806, 26, 5); bunting(q, 470, 806, 710, 760, 26, 5);
+        house(q, 360, 1010, 350, 138, '#dfeee6', '#5a93b8', { rh: 124, win: [[-0.33, 0.58, 1.2], [0.33, 0.58, 1.2]], door: 0, doorCol: '#e0914a' });
+        crate(q, 104, 1010, 100, 56, '#a9d36b'); barrel(q, 634, 1016, 0.95);
+      },
+      spots: [[110, 446, 0.94], [256, 540, 1], [470, 436, 0.94], [610, 530, 1], [270, 772, 0.96], [450, 772, 0.96], [360, 866, 1.02], [76, 860, 0.96], [650, 860, 0.96], [104, 946, 0.94], [180, 1100, 1.08], [540, 1100, 1.08], [360, 1190, 1.14]],
+      folk: [[108, 1240, 0.86], [612, 1240, 0.86]], pots: [[232, 1240], [492, 1240]]
+    },
+    market: {
+      art(q, d, f) {
+        skyBack(q, d, 550, f);
+        for (const x of [-60, 8, 360, 712, 790]) tree(q, x, 600, 1.35, d.grass);
+        cobble(q, d, 590, f);
+        stall(q, -130, 1000, 220, '#6cc2a8', ['#ffd35c', '#ff9a5c']); stall(q, 850, 1000, 220, '#ec7a5c', ['#a9d36b', '#fff0c4']);
+        stall(q, 180, 700, 270, '#ec7a5c', ['#ff9a5c', '#ffd35c']); stall(q, 540, 700, 270, '#f0b03f', ['#8fc4ee', '#fff0c4']);
+        bunting(q, -200, 350, 360, 350, 46, 10); bunting(q, 360, 350, 920, 350, 46, 10);
+        q.fillStyle = 'rgba(255,226,160,.2)'; oval(q, 360, 990, 300, 70); q.fill();
+        stall(q, 360, 1000, 290, '#5fa9c9', ['#a9d36b', '#ff8a6b']); barrel(q, 96, 1000, 1.05); crate(q, 632, 1000, 120, 64, '#ff9a5c');
+      },
+      spots: [[104, 456, 0.94], [256, 456, 0.94], [464, 456, 0.94], [616, 456, 0.94], [280, 756, 0.96], [440, 756, 0.96], [90, 800, 0.98], [630, 800, 0.98], [96, 912, 0.94], [632, 930, 0.94], [200, 1100, 1.1], [520, 1100, 1.1], [360, 1190, 1.14]],
+      folk: [[108, 1240, 0.86], [612, 1240, 0.86]], pots: [[232, 1240], [492, 1240]]
+    },
+    camp: {
+      back(q, d, f) { skyBack(q, d, 720, f); },
+      art(q, d, f) {
+        for (const [x, s] of [[-86, 1.7], [36, 1.5], [132, 1.1], [588, 1.1], [686, 1.5], [806, 1.7]]) tree(q, x, 766, s, d.grass);
+        house(q, 232, 760, 128, 84, '#fff0d6', '#e2745a', { win: [[-0.2, 0.55, 0.75]], rh: 56 }); house(q, 492, 760, 132, 88, '#ffd9a6', '#5f8fc0', { win: [[0.2, 0.55, 0.75]], rh: 58 });
+        cobble(q, d, 752, f); q.fillStyle = 'rgba(255,226,160,.28)'; oval(q, 360, 1000, 350, 170); q.fill();
+        lampPost(q, 40, 850, 300); lampPost(q, 680, 850, 300);
+        for (const [x, y, a] of [[118, 1090, 0.12], [602, 1090, -0.12]]) { q.save(); q.translate(x, y); q.rotate(a); rr(q, -74, -20, 148, 40, 18); blob(q, '#b57d55', 6); oval(q, 66, 0, 11, 18); blob(q, '#e8bf90', 5); q.restore(); }
+        pit(q, 360, 1000, 1.2);
+      },
+      spots: [[360, 984, 1.05], [186, 1010, 1], [534, 1010, 1]],
+      folk: [[102, 1226, 0.86], [256, 1244, 0.8], [464, 1244, 0.8], [618, 1226, 0.86]], pots: [[180, 1252], [540, 1252]]
     }
   };
 
@@ -270,7 +347,7 @@
   const BOW = ['#ff7f6b', '#ffb055', '#ffe269', '#8fdc93', '#78c8f4', '#a79cec'];
 
   mission('fire', {
-    name: '小小消防员', by: 'lanlan', host: 'bridge', ground: 'bridge', color: '#e0634a', music: 'play',
+    name: '小小消防员', by: 'lanlan', host: 'bridge', ground: 'bridge', color: '#e0634a', music: 'play', tall: true,
     thanks: ['谢谢你们！要记住哦，看见真的火，先喊大人！'],
     emblem(ctx, { shape }) { // 小火苗喝水滴
       shape(ctx, '#ff8a3d', 4, () => { ctx.moveTo(-10, 40); ctx.bezierCurveTo(-52, 40, -48, 0, -30, -14); ctx.quadraticCurveTo(-26, -4, -18, -4); ctx.quadraticCurveTo(-24, -32, 0, -46); ctx.quadraticCurveTo(0, -24, 16, -8); ctx.bezierCurveTo(34, 10, 26, 40, -10, 40); });
@@ -287,10 +364,19 @@
     const ids = U.shuffle(['rain', 'hoist', 'stars', 'shells', 'bridge']), brolly = U.shuffle(['#ffd35c', '#6cc2a8', '#6fb1ec', '#ff9a6b', '#b7a6ea']);
     let nf = 0;
     const newFlame = (s, big, i) => ({ x: s.x, y: s.y, z: s.z, spot: s, big, k: 0, hit: 0, seed: i * 2.3, wait: calm * (0.5 + (i % 3) * 0.35), jump: null, air: 0 });
+    // 竖版和横版各一套位置
+    const HOME = at([700, 470], [400, 800]), SKYAIM = at([640, 200], [360, 350]), CX = W / 2, LAND = at(470, 756);
+    const BOWR = { y: at(640, 640), r: at(520, 350), w: at(22, 24) };          // 彩虹：圆心高度、最外圈半径、每道多宽
+    const bowAt = k => { // 彩虹画到哪里了；竖版的弧下面接两段直的，一直插到房子后面
+      if (!CP.tall) return [640 - Math.cos(k * Math.PI) * 455, 640 - Math.sin(k * Math.PI) * 455];
+      const R = BOWR.r - 60, leg = LAND - BOWR.y, l = k * (Math.PI * R + leg * 2), a = clamp((l - leg) / R, 0, Math.PI);
+      return [CX - Math.cos(a) * R, BOWR.y - Math.sin(a) * R + Math.max(0, leg - l) + Math.max(0, l - leg - Math.PI * R)];
+    };
+    const layerOf = (c, S, part) => { const def = S.def; CP.backdrop(c, 'fire:' + S.id + part + DUSK.indexOf(dusk), (q, f) => def[part](q, dusk, f)); };
     const stages = [...ROUTE, 'camp'].map((id, i) => {
-      const def = SCENES[id], spots = def.spots.map(([x, y, z]) => ({ x, y, z })), last = id === 'camp';
+      const def = (CP.tall ? TALL : SCENES)[id], spots = def.spots.map(([x, y, z]) => ({ x, y, z })), last = id === 'camp';
       const st = {
-        id, spots, img: layer(W, HT, 1.5, q => def.art(q, dusk)), back: def.back && layer(W, HT, 1, q => def.back(q, dusk)), wet: [],
+        id, def, spots, wet: [],
         folk: def.folk.map(([x, y, s]) => ({ id: ids[nf % 5], x, y, s, wet: 0, k: 0, said: false, col: brolly[nf++ % 5] })), pots: def.pots.map(([x, y]) => ({ x, y, k: 0, on: false }))
       };
       if (last) st.flames = finale === 'two' ? [newFlame(spots[1], true, 0), newFlame(spots[2], true, 1)] : [newFlame(spots[0], true, 0)];
@@ -303,7 +389,8 @@
     });
     // st：play 喷水 → pan 飞往下一处 → rise 大水汽升空 → sky 洒水画彩虹 → end
     let si = 0, st = 'play', tm = 0, stall = 0, pan = 0, talkT = 0, spray = false, tail = 0, a = 0, b = 0, sound = 0, cheer = 0, bow = 0, bowStep = 0, morph = 0, sup = 0, light = 0, later = null, missT = 0, touched = false;
-    const mists = [], tip = { k: 0, x: 0, y: 0 }, aim = { x: 700, y: 470, tx: 700, ty: 470 }, fly = { x: 364, y: 146, tilt: 0 };
+    const mists = [], tip = { k: 0, x: 0, y: 0 }, aim = { x: HOME[0], y: HOME[1], tx: HOME[0], ty: HOME[1] }, fly = { x: at(364, 250), y: at(146, 270), tilt: 0 };
+    let warmed = -1; // 下一处的背景已经提前画好的是哪一处
     const cur = () => stages[si], left = () => cur().flames.filter(f => f.k < 1);
     const slack = () => clamp((g.t - 55) / 18, 0, 2);               // 玩得久了，火苗就更爱喝水、更好瞄准
     const wide = () => reach + Math.max(0, stall - 6) * 12 + slack() * 55; // 久没进展就悄悄放宽
@@ -318,7 +405,7 @@
       if (n) { g.say(n === 1 && si < 2 ? 'fire.last' : 'fire.good'); g.turn(); }
       else { tm = 0; st = si < 2 ? 'done' : 'rise'; g.turn(); }
     }
-    const point = (x, y) => { aim.tx = clamp(x, 40, 1240); aim.ty = clamp(y, st === 'sky' ? 80 : 250, 700); };
+    const point = (x, y) => { aim.tx = clamp(x, 40, W - 40); aim.ty = clamp(y, st === 'sky' ? at(80, 170) : at(250, 390), HT - 20); };
 
     return {
       hello: 'fire.hello',
@@ -344,7 +431,7 @@
         else if (guest) { tip.x = guest.x; tip.y = guest.y - 284 * guest.s; } // 水落在小雨伞上
         tip.k = clamp(tip.k + (drink || guest ? dt : -dt) * 8, 0, 1);
         // 主角跟着水柱飞
-        const sky = st === 'sky' || st === 'rise' && tm > 1.3 || g.over, gx = sky ? 640 : st === 'pan' ? 520 : clamp(aim.x - 270, 364, 900), gy = sky ? 430 : 146, q = 1 - Math.exp(-dt * (sky ? 2.4 : 3.2));
+        const sky = st === 'sky' || st === 'rise' && tm > 1.3 || g.over, gx = sky ? CX : st === 'pan' ? at(520, 360) : at(clamp(aim.x - 270, 364, 900), clamp(aim.x - 170, 150, 540)), gy = sky ? at(430, 640) : at(146, st === 'pan' ? 270 : clamp(aim.y - 470, 262, 560)), q = 1 - Math.exp(-dt * (sky ? 2.4 : 3.2));
         fly.x += (gx - fly.x) * q; fly.y += (gy - fly.y) * q; fly.tilt += (clamp((fly.x - px) / Math.max(dt, 0.001) / 1600, -0.16, 0.2) - fly.tilt) * (1 - Math.exp(-dt * 6));
         if (later && (later[1] -= dt) <= 0) { const k = later[0]; later = null; if (!g.over) { g.say(k); talkT = 3; } }
         for (let i = mists.length - 1; i >= 0; i--) { const m = mists[i]; m.t += dt; m.y -= dt * (40 + m.t * 34) * (m.s > 1.5 ? 2 : 1); if (m.t > m.life) mists.splice(i, 1); }
@@ -381,7 +468,7 @@
               continue;
             }
             if (f.hit > 0) continue; // 喝水的时候乖乖站着
-            if (seek && seek.f === f && seek.d > wide() * 0.7) { hop(f, clamp(aim.x, 110, 1170), clamp(aim.y + 40, S.id === 'camp' ? 560 : 330, 690), f.z, 420); f.spot = null; continue; }
+            if (seek && seek.f === f && seek.d > wide() * 0.7) { hop(f, clamp(aim.x, at(110, 80), W - at(110, 80)), clamp(aim.y + 40, S.id === 'camp' ? at(560, 900) : at(330, 460), at(690, 1200)), f.z, 420); f.spot = null; continue; }
             f.wait -= dt;
             if (f.wait > 0 || f.big && finale !== 'jump') continue;
             const free = S.spots.filter(s => s !== f.spot && dist(s.x, s.y, f.x, f.y) < (f.big ? 700 : 470) && !S.flames.some(o => o !== f && o.k < 1 && o.spot === s));
@@ -391,16 +478,16 @@
         } else if (st === 'done' && tm > 1.2) { st = 'pan'; tm = 0; pan = 0; later = null; sfx('whoosh'); if (si === 0) g.say('fire.next'); else g.say('fire.' + finale); }
         else if (st === 'pan') {
           pan = Math.min(1, tm / 1.7);
-          if (pan >= 1) { si++; st = 'play'; tm = 0; stall = 0; pan = 0; talkT = 1.5; aim.x = aim.tx = 700; aim.y = aim.ty = 470; }
+          if (pan >= 1) { si++; st = 'play'; tm = 0; stall = 0; pan = 0; talkT = 1.5; aim.x = aim.tx = HOME[0]; aim.y = aim.ty = HOME[1]; }
         } else if (st === 'rise') {
           if (tm > 1.8) { if (!morph) sfx('transform'); morph = Math.min(1, morph + dt * 1.2); }
           if (morph >= 1) sup = Math.min(1, sup + dt * 0.9);
           if (tm > 2.6 && tm - dt <= 2.6) { g.say('fire.sky'); }
-          if (tm > 3.9) { st = 'sky'; tm = 0; aim.x = aim.tx = 640; aim.y = aim.ty = 200; tail = 0; }
+          if (tm > 3.9) { st = 'sky'; tm = 0; aim.x = aim.tx = SKYAIM[0]; aim.y = aim.ty = SKYAIM[1]; tail = 0; }
         } else if (st === 'sky') {
           sup = Math.min(1, sup + dt * 0.9);
           if (wet) { g.wake(); bow = Math.min(1, bow + dt / 4.2); }
-          if (Math.floor(bow * 4) > bowStep) { bowStep = Math.floor(bow * 4); sfx('star'); burst(640 - Math.cos(bow * Math.PI) * 455, 640 - Math.sin(bow * Math.PI) * 455, '#fff3b0', 12); }
+          if (Math.floor(bow * 4) > bowStep) { bowStep = Math.floor(bow * 4); sfx('star'); burst(...bowAt(bow), '#fff3b0', 12); }
           if (bow >= 1) { st = 'end'; g.finish('fire.end'); }
         }
         if (g.over) light = Math.min(1, light + dt); else light = Math.max(light, bow * 0.6);
@@ -408,18 +495,21 @@
       },
       draw(ctx) {
         const t = g.t, e = U.ease(pan), sky = morph > 0 || g.over;
-        const scene = (S, dx, sides) => {
+        const scene = (S, dx) => {
           ctx.save(); ctx.translate(dx, 0);
-          if (S.back) {
-            CP.wide(ctx, S.back, 0, HT, sides); // 天亮起来，彩虹从左画到右
-            if (light > 0) { ctx.globalAlpha = light * 0.72; ctx.fillStyle = vg(ctx, 0, 466, '#7cc4f2', '#fff1c8'); CP.flood(ctx, 0, 470); ctx.globalAlpha = 1; }
+          if (S.def.back) {
+            layerOf(ctx, S, 'back'); // 天亮起来，彩虹从左画到右
+            if (light > 0) { ctx.globalAlpha = light * 0.72; ctx.fillStyle = vg(ctx, 0, LAND - 4, '#7cc4f2', '#fff1c8'); CP.flood(ctx, 0, LAND); ctx.globalAlpha = 1; }
             if (bow > 0) {
-              ctx.save(); ctx.lineCap = 'butt'; ctx.beginPath(); ctx.rect(-500, 0, W + 1000, 470); ctx.clip(); ctx.globalAlpha = 0.9;
-              BOW.forEach((c, i) => { ctx.strokeStyle = c; ctx.lineWidth = 23; ctx.beginPath(); ctx.arc(640, 640, 520 - i * 22, Math.PI, Math.PI * (1 + bow)); ctx.stroke(); });
+              ctx.save(); ctx.lineCap = 'butt'; ctx.beginPath(); ctx.rect(-500, -500, W + 1000, LAND + 500); ctx.clip(); ctx.globalAlpha = 0.9;
+              BOW.forEach((c, i) => { ctx.strokeStyle = c; ctx.lineWidth = BOWR.w + 1; const R = BOWR.r - i * BOWR.w, leg = LAND - BOWR.y; ctx.beginPath();
+                if (!CP.tall) ctx.arc(CX, BOWR.y, R, Math.PI, Math.PI * (1 + bow));
+                else { const all = Math.PI * R + leg * 2; ctx.setLineDash([all * bow, all * 2]); ctx.moveTo(CX - R, LAND); ctx.arc(CX, BOWR.y, R, Math.PI, TAU); ctx.lineTo(CX + R, LAND); }
+                ctx.stroke(); });
               ctx.restore();
             }
           }
-          CP.wide(ctx, S.img, 0, HT, sides);
+          layerOf(ctx, S, 'art');
           for (const p of S.wet) { ctx.globalAlpha = clamp(p.t / 2, 0, 0.42); ctx.fillStyle = '#a8def2'; oval(ctx, p.x, p.y + 10, 44, 14); ctx.fill(); } ctx.globalAlpha = 1;
           const items = [...S.folk.map(o => ({ y: o.y, o })), ...S.pots.map(p => ({ y: p.y, p })), ...S.flames.filter(f => f.k < 1).map(f => ({ y: f.y, f }))].sort((p, q) => p.y - q.y);
           for (const i of items) {
@@ -428,7 +518,12 @@
           }
           ctx.restore();
         };
-        if (st === 'pan') { scene(stages[si], -W * e, 1); scene(stages[si + 1], W * (1 - e), 2); } else scene(cur(), 0, 3);
+        // 换景：两处并排，一起往左滑过整块屏幕那么宽，接缝对齐屏幕像素
+        if (st === 'pan') { const px = ctx.getTransform().a || 1, D = Math.max(W, ctx.canvas.width / px), dx = Math.round(D * e * px) / px; scene(stages[si], -dx); scene(stages[si + 1], D - dx); }
+        else {
+          if (st === 'done' && tm > 0.3 && warmed !== si) { warmed = si; const S = stages[si + 1]; if (S.def.back) layerOf(ctx, S, 'back'); layerOf(ctx, S, 'art'); } // 先画好下一处，滑动时不卡
+          scene(cur(), 0);
+        }
         for (const m of mists) mistArt(ctx, m, t);
 
         const ex = aim.x + (tip.x - aim.x) * tip.k, ey = aim.y + (tip.y - aim.y) * tip.k; // 浇中时水落在火苗头顶，看得见它喝水的样子
@@ -446,11 +541,11 @@
           pilot(ctx, fly.x, y, k, { mode: 'heli', tilt: fly.tilt, happy: cheer > 0 });
         }
         if (b >= 1) splashArt(ctx, ex, ey, t, sky ? 0.8 : 1 - tip.k * 0.25);
-        if (g.over) for (let i = 0; i < 10; i++) { const x = 150 + i * 109, v = 0.5 + 0.5 * Math.sin(t * 4 + i * 1.9); ctx.globalAlpha = v; ctx.fillStyle = '#fffbe0'; ctx.beginPath(); const yy = 120 + (i * 67) % 210; for (let j = 0; j < 8; j++) { const r = j % 2 ? 4 : 15; ctx.lineTo(x + Math.cos(j * TAU / 8) * r, yy + Math.sin(j * TAU / 8) * r); } ctx.fill(); } ctx.globalAlpha = 1;
+        if (g.over) for (let i = 0; i < 10; i++) { const x = at(150 + i * 109, 54 + i * 68), v = 0.5 + 0.5 * Math.sin(t * 4 + i * 1.9); ctx.globalAlpha = v; ctx.fillStyle = '#fffbe0'; ctx.beginPath(); const yy = at(120 + (i * 67) % 210, 190 + (i * 97) % 400); for (let j = 0; j < 8; j++) { const r = j % 2 ? 4 : 15; ctx.lineTo(x + Math.cos(j * TAU / 8) * r, yy + Math.sin(j * TAU / 8) * r); } ctx.fill(); } ctx.globalAlpha = 1;
         dots(ctx, g.over ? 4 : si + (st === 'done' || st === 'pan' || sky ? 1 : 0), 4, '#ffcf45');
       },
       hand(ctx, p) { // 手指按住不放，水就一直喷
-        const n = left()[0], m = st === 'sky' ? { x: 640, y: 190 } : n ? mid(n) : null; if (!m) return;
+        const n = left()[0], m = st === 'sky' ? { x: SKYAIM[0], y: SKYAIM[1] - 10 } : n ? mid(n) : null; if (!m) return;
         const q = p % 3, k = clamp(q / 0.6, 0, 1), press = q > 0.6;
         if (press) splashArt(ctx, m.x, m.y, p, 0.8);
         CP.art.hand(ctx, m.x + (1 - k) * 50, m.y + 10 + (1 - k) * 60, { press });
