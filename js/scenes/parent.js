@@ -29,7 +29,7 @@
     $('p-rest').value = String(save.rest);
     $('msg').textContent = HINT;
     $('parent').classList.add('open');
-    refreshRec();
+    refreshRec(); showVersion();
   };
   $('p-name').addEventListener('input', e => { save.name = e.target.value.trim().slice(0, 8); CP.persist(); });
   for (const k of ['music', 'sfx', 'voice']) $('p-' + k).addEventListener('input', e => {
@@ -51,6 +51,25 @@
       else if (act === 'remove') { await CP.audio.rec.remove(s); $('msg').textContent = '已删除。'; }
       await refreshRec();
     } finally { busy = false; }
+  });
+  // 版本和检查更新：CP.updates 由打包版的 tools/loader.js 提供，直接打开源文件时没有
+  let fresh = false; // 新版已经下载好，等着换上
+  const updateButton = (label, off) => { $('p-update').textContent = label; $('p-update').disabled = off; };
+  async function showVersion() {
+    const u = CP.updates;
+    $('p-ver').textContent = u ? u.version : '本地开发版';
+    fresh = !!u && await u.waiting(); // 后台可能早就下载好了
+    updateButton(fresh ? '立即更新' : '检查更新', !u);
+    if (fresh) $('msg').textContent = '新版本已经准备好，点“立即更新”换上。';
+  }
+  $('p-update').addEventListener('click', async () => {
+    if (recording) { $('msg').textContent = '正在录音，先点“停止”再更新。'; return; }
+    if (fresh) { updateButton('更新中……', true); return CP.updates.apply(); }
+    updateButton('检查中……', true); $('msg').textContent = '正在检查，有新版本会一起下载。';
+    const r = await CP.updates.check();
+    fresh = r === 'new';
+    $('msg').textContent = { new: '发现新版本！点“立即更新”，贴纸和录音都会保留。', latest: '已经是最新版本。', offline: '没有连上网络，等会儿再试。' }[r];
+    updateButton(fresh ? '立即更新' : '检查更新', false);
   });
   $('p-close').addEventListener('click', async () => {
     await stopRec();

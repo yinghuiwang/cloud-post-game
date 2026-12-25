@@ -1,11 +1,12 @@
 // 离线脚本（打包时填入版本和文件清单，见 build.js）
-// 页面：先联网拿最新的，3 秒没回应或没网就用存好的；带指纹的脚本和配音：存过就直接用
+// 页面、带指纹的脚本和配音：存过就直接用，打开和刷新都不用等网络。
+// 浏览器每次打开会自己检查这个文件有没有新版；新版整套存好后先等着，由页面挑时候换上（见 loader.js）
 const SHELL = __SHELL__, VOICE = '__VOICE__';
 const APP = 'cloudpost-app-__VERSION__', CLIPS = 'cloudpost-clips-' + VOICE.replace(/\W/g, '');
 const at = f => new URL(f, self.registration.scope).href;
 
 self.addEventListener('install', e => e.waitUntil(
-  caches.open(APP).then(c => c.addAll(SHELL.map(f => new Request(at(f), { cache: 'reload' })))).then(() => self.skipWaiting())));
+  caches.open(APP).then(c => c.addAll(SHELL.map(f => new Request(at(f), { cache: /^game\./.test(f) ? 'default' : 'reload' }))))));
 
 self.addEventListener('activate', e => e.waitUntil((async () => {
   // 只清理本游戏的旧版本；同一个域名下可能还有别的网页
@@ -16,14 +17,14 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
 self.addEventListener('fetch', e => {
   const q = e.request, url = new URL(q.url);
   if (q.method !== 'GET' || !q.url.startsWith(self.registration.scope)) return;
-  if (q.mode === 'navigate') return e.respondWith(page(q));
+  if (q.mode === 'navigate') { // 只管游戏页面，别的网址（如许可文件）照常打开
+    if (url.pathname === new URL(at('./')).pathname || url.pathname === new URL(at('index.html')).pathname) e.respondWith(page(q));
+    return;
+  }
   e.respondWith(stored(q, VOICE && url.href.startsWith(at(VOICE)) ? CLIPS : APP));
 });
 async function page(q) {
-  const old = async () => (await (await caches.open(APP)).match(at('./'))) || fetch(q);
-  try {
-    return await Promise.race([fetch(q).then(r => r.ok ? r : old()), new Promise((_, no) => setTimeout(no, 3000))]);
-  } catch { return old(); }
+  return (await (await caches.open(APP)).match(at('./'))) || fetch(q);
 }
 async function stored(q, name) {
   const c = await caches.open(name), hit = await c.match(q.url);
@@ -35,6 +36,7 @@ async function stored(q, name) {
 
 // 装到主屏幕后，把全部配音慢慢存下来，没网也能听；已经存过的跳过
 let saving = false;
+self.addEventListener('message', e => { if (e.data === 'use-new') self.skipWaiting(); });
 self.addEventListener('message', e => { if (e.data === 'save-voices' && VOICE && !saving) { saving = true; e.waitUntil(saveVoices().catch(() => {}).then(() => { saving = false; })); } });
 async function saveVoices() {
   const c = await caches.open(CLIPS), have = new Set((await c.keys()).map(q => q.url));

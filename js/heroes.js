@@ -193,6 +193,7 @@
     if (big) { l.used = CP.time; if (!l.hi && !l.wait && !(l.rest > CP.time)) sharpen(l); }
     c.drawImage(big && l.hi || l.img, l.x, l.y, l.w, l.h);
   };
+  const ready = id => !!layer(now(id), 'heli').img; // 直升机贴图画好了没有
   function warm(id, key) { const h = now(id, key); for (const n in LAYERS) layer(h, n); } // 预热：提前画好贴图
 
   // ───────── 实时部分 ─────────
@@ -408,5 +409,5 @@
 
   CP.heroIds = IDS;
   CP.hero = { add, form, forms, look, now, info: HEROES, svg: { G, M, P, E, eD, S, cap, glow, core, seam, R, box, ST, GL, glass, mast, prop, wheel, ring, wingBlade, truss, bolts, fist, rivets, vent },
-    draw, portrait, reach, energy, hoop, pad, warm };
+    draw, portrait, reach, energy, hoop, pad, ready, warm };
 })();

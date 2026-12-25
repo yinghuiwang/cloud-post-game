@@ -51,7 +51,11 @@ for (const [key, data] of clips) {
   clipBytes += Buffer.byteLength(code);
   fs.writeFileSync(path.join(out, voiceDir, n + '.js'), code);
 }
-const tags = [clips.length ? `<script>window.CP={voiceData:{},voiceDir:"${voiceDir}"}</script>` : '', `<script src="${emit('game', js)}"></script>`];
+const gameFile = emit('game', js);
+// 给家长看的版本：提交日期 + 脚本指纹前四位
+let day = ''; try { day = require('child_process').execSync('git log -1 --format=%cs', { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim().replace(/-/g, '.') + ' · '; } catch { /* 不在 git 里 */ }
+const version = day + gameFile.split('.')[1].slice(0, 4);
+const tags = [clips.length ? `<script>window.CP={voiceData:{},voiceDir:"${voiceDir}"}</script>` : '', `<script>${esbuild.transformSync(read('tools/loader.js').replace('__FILE__', gameFile).replace('__SIZE__', Buffer.byteLength(js)).replace('__VERSION__', version), opts).code.trim()}</script>`];
 
 // ───────── 装到主屏幕、离线玩 ─────────
 fs.cpSync(path.join(root, 'icons'), path.join(out, 'icons'), { recursive: true });
@@ -63,7 +67,6 @@ put('manifest.webmanifest', JSON.stringify({
 }));
 if (clips.length) fs.writeFileSync(path.join(out, voiceDir, 'list.json'), JSON.stringify([...names]));
 html = html.replace('<title>', '<link rel="manifest" href="manifest.webmanifest">\n<title>');
-tags.push(`<script>if("serviceWorker"in navigator&&/^http/.test(location.protocol))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>`);
 
 html = html.replace(/<style>([\s\S]*?)<\/style>/, (_, css) => `<style>${esbuild.transformSync(css, { ...opts, loader: 'css' }).code.trim()}</style>`)
   .replace(/\s*<script src="[^"]+"><\/script>/g, '')
@@ -73,8 +76,8 @@ put('index.html', html);
 put('.nojekyll', '');
 // 离线脚本：外壳有变化就换新版本号
 const shell = ['./', 'manifest.webmanifest', ...sizes.map(q => q[0]).filter(f => /^game\./.test(f)), 'icons/icon-192.png', 'icons/icon-180.png'];
-const version = crypto.createHash('sha256').update(html + JSON.stringify(shell)).digest('hex').slice(0, 8);
-put('sw.js', read('tools/sw.js').replace('__SHELL__', JSON.stringify(shell)).replace('__VERSION__', version).replace('__VOICE__', clips.length ? voiceDir : ''));
+const stampAll = crypto.createHash('sha256').update(html + JSON.stringify(shell)).digest('hex').slice(0, 8);
+put('sw.js', read('tools/sw.js').replace('__SHELL__', JSON.stringify(shell)).replace('__VERSION__', stampAll).replace('__VOICE__', clips.length ? voiceDir : ''));
 for (const f of ['LICENSE', 'LICENSE-ART.md']) fs.copyFileSync(path.join(root, f), path.join(out, f));
 
 const kb = n => (n / 1024).toFixed(1) + ' KB';

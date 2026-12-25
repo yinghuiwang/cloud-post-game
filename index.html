@@ -26,10 +26,41 @@ button{font:inherit;border:0;border-radius:14px;padding:10px 16px;background:#cd
 button:disabled{opacity:.4}
 button.main{background:#2a8a72;color:#fff;width:100%;font-size:20px;margin-top:8px}
 #msg{min-height:1.4em;font-size:14px}
+/* 开场加载：直升机沿着进度往前飞。--p 是 0~1 的进度 */
+#boot{--p:0;position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(#74c9ec,#c9eef6 62%,#fff3d2);transition:opacity .35s;touch-action:none;-webkit-user-select:none;user-select:none}
+#boot.done{opacity:0;pointer-events:none}
+#boot b{font-size:clamp(38px,10vmin,76px);letter-spacing:.06em;color:#fff;text-shadow:0 3px 0 #2f7d86,0 0 14px #2f7d8666}
+#boot i{position:absolute;width:150px;height:46px;border-radius:46px;background:#fff;opacity:.8;animation:drift 5s ease-in-out infinite alternate}
+#boot i::before{content:"";position:absolute;left:34px;top:-34px;width:74px;height:74px;border-radius:50%;background:#fff}
+#boot .way{position:relative;width:min(66vw,460px);height:20px;margin-top:calc(26px + min(34vmin,170px));border-radius:20px;background:#ffffffb0;box-shadow:0 0 0 4px #2f7d8640}
+#boot .fill{height:100%;min-width:20px;width:calc(var(--p)*100%);border-radius:20px;background:#ffc93c;transition:width .3s}
+#boot svg{position:absolute;bottom:26px;left:calc(var(--p)*100%);width:min(34vmin,170px);margin-left:calc(min(34vmin,170px)/-2);transition:left .3s;animation:bob 1.1s ease-in-out infinite alternate}
+#boot .rotor{transform-origin:100px 21px;animation:spin .16s linear infinite alternate}
+#boot button{visibility:hidden;margin-top:26px;font-size:24px;padding:14px 30px;border-radius:40px;background:#ff8a3d;color:#fff}
+#boot.fail button{visibility:visible}
+@keyframes bob{to{transform:translateY(-9px)}}
+@keyframes spin{to{transform:scaleX(.25)}}
+@keyframes drift{to{transform:translateX(26px)}}
 </style>
 </head>
 <body>
 <canvas id="game" aria-label="云朵快递队游戏画面"></canvas>
+<div id="boot" role="progressbar" aria-label="正在打开" aria-valuemin="0" aria-valuemax="100">
+  <i style="left:7%;top:20%"></i><i style="right:9%;top:13%;animation-delay:-2s"></i><i style="right:16%;bottom:12%;animation-delay:-3s"></i>
+  <b>云朵快递队</b>
+  <div class="way"><div class="fill"></div>
+    <svg viewBox="0 0 200 130" stroke="#22304d" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M100 38V22" stroke-width="7"/><path class="rotor" d="M12 21H188" stroke="#35558f" stroke-width="8"/>
+      <path d="M72 104L66 118M136 104L142 118M50 119H160" fill="none" stroke-width="6"/>
+      <path d="M12 26L28 24L40 54L18 60Z" fill="#ff6b3d"/>
+      <path d="M18 54L78 48C98 34 140 34 160 50C178 62 188 76 184 88C180 102 160 106 142 106H92C72 106 62 88 52 74L18 70Z" fill="#f3f7fb"/>
+      <path d="M58 82C90 90 150 92 185 84C182 102 160 106 142 106H92C74 106 66 96 58 82Z" fill="#ff6b3d"/>
+      <path d="M124 44C150 42 172 60 180 78C160 84 138 82 120 78C116 64 117 54 124 44Z" fill="#26405f"/>
+      <path d="M137 61v5M156 62v5M140 73q7 6 14 0" fill="none" stroke="#ffe08a" stroke-width="5"/>
+      <circle cx="92" cy="70" r="10" fill="none" stroke="#ff6b3d" stroke-width="7"/><circle cx="22" cy="62" r="13" fill="#40506e"/>
+    </svg></div>
+  <button id="again" type="button">↻ 再试一次</button>
+</div>
 <div id="parent" role="dialog" aria-label="家长设置"><div class="card">
   <h2>家长设置</h2>
   <label class="row"><span>宝贝小名</span><input id="p-name" maxlength="8" placeholder="例如：豆豆"></label>
@@ -39,6 +70,7 @@ button.main{background:#2a8a72;color:#fff;width:100%;font-size:20px;margin-top:8
   <label class="row"><span>休息提醒</span><select id="p-rest"><option value="2">每送 2 件</option><option value="3">每送 3 件</option><option value="5">每送 5 件</option><option value="0">不提醒</option></select></label>
   <div class="row" data-slot="start"><span>出发时的录音</span><button data-act="rec">录音</button><button data-act="play">试听</button><button data-act="remove">删除</button></div>
   <div class="row" data-slot="cheer"><span>成功时的录音</span><button data-act="rec">录音</button><button data-act="play">试听</button><button data-act="remove">删除</button></div>
+  <div class="row"><span>版本</span><span id="p-ver" style="flex:1"></span><button id="p-update" type="button">检查更新</button></div>
   <div id="msg" role="status">录下家人的声音，小飞机会替你播放。录音只保存在这台设备上。</div>
   <button class="main" id="p-close">完成</button>
 </div></div>

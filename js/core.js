@@ -329,11 +329,20 @@
     const id = setInterval(() => { const w = navigator.serviceWorker.controller; if (++n > 40) clearInterval(id); if (w && !document.hidden) w.postMessage('save-voices'); }, 15000);
   }
 
-  addEventListener('load', () => {
+  // 开始游戏。平时等页面加载完；打包版的脚本来得更晚，由 tools/loader.js 直接叫
+  CP.boot = () => {
     if (started) return;
     started = true;
     CP.audio.setVolumes(save.volume);
     CP.go('title');
     requestAnimationFrame(frame);
-  });
+    // 主角画好了再收起开场画面，免得先看到一片空天空；最多等 2 秒
+    const box = document.getElementById('boot'), end = Date.now() + 2000;
+    if (!box) return;
+    (function wait() {
+      if (!CP.hero.ready(save.hero) && Date.now() < end) return setTimeout(wait, 40);
+      box.classList.add('done'); setTimeout(() => box.remove(), 500);
+    })();
+  };
+  addEventListener('load', CP.boot);
 })();
