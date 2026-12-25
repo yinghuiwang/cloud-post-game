@@ -488,7 +488,7 @@
   const own = new Set(); // 配音单独成文件、按需加载的主角
   let first = 'rain'; // 不认识的角色用第一位登记的主角
   function addVoice(id, v, file) {
-    if (first === 'rain') first = id;
+    if (first === 'rain' && !(CP.residents || {})[id]) first = id;
     VOICES[id] = { pitch: 1.2, rate: 1, cue: [76, 83], by: 'pluck', ...v };
     if (file) own.add(id);
   }

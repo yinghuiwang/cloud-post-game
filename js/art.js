@@ -177,6 +177,7 @@
     return .06 + Math.sin(t * 2 + d) * .05;
   }
 
+  // 岛民的画法：脚底为原点，头顶约 y=-200；o 含 happy、talk、wave、blink
   const folk = {
     // 兔子 跳跳：奶白毛、一只耳朵折下来、绿背带裤
     rain(c, o) {
@@ -365,8 +366,9 @@
     if (hide > .01) bush(c, id, hide, sink);
     c.restore();
   }
+  const BUSH = {};
   function bush(c, id, k, sink) {                                // 躲猫猫的花丛
-    const g = { hoist: ['#f4fbff', '#8fb8d6'], stars: ['#8f8ae0', '#46427e'], shells: ['#7fdcc4', '#2f8b7c'], bridge: ['#ffd76e', '#b0791a'] }[id] || ['#97d86c', '#4c8a3b'];
+    const g = { hoist: ['#f4fbff', '#8fb8d6'], stars: ['#8f8ae0', '#46427e'], shells: ['#7fdcc4', '#2f8b7c'], bridge: ['#ffd76e', '#b0791a'] }[id] || BUSH[id] || ['#97d86c', '#4c8a3b'];
     c.save(); c.scale(k * (1 + .03 * Math.sin(now() * 14) * sink), k);
     blob(c, [[-62, -20, 25], [-32, -36, 31], [4, -42, 34], [40, -33, 29], [66, -18, 23], [0, -14, 26], [-32, -12, 24], [34, -12, 24]], g[0], g[1], 5);
     [[-50, -30], [-12, -46], [30, -38], [58, -16], [4, -14], [-32, -10]].forEach((p, i) => flower(c, p[0], p[1], 12, ['#fff', '#ff9f8a', '#ffd06a'][i % 3], i % 3 ? '#fff' : '#ffb13b', i));
@@ -445,6 +447,7 @@
     shells: ['#4fcad0', '#ff8a70'], bridge: ['#ffc94a', '#5aa9ee'], boss: ['#5b9ad6', '#ffd35c']
   };
   const kit = id => KIT[id] || KIT.boss;
+  const MARK = {};                                               // 后来登记的岛民自己的小图案
 
   function emblem(c, id, r) {                                    // 每座岛的标志小图案
     c.save(); c.scale(r / 30, r / 30);
@@ -462,7 +465,8 @@
     } else if (id === 'bridge') {
       box(c, -25, 2, 23, 23, 4, '#5aa9ee', '#2c659f', 3.5); box(c, 2, 2, 23, 23, 4, '#ff8a70', '#a8443a', 3.5);
       c.beginPath(); c.moveTo(-17, 0); c.lineTo(0, -25); c.lineTo(17, 0); c.closePath(); paint(c, '#7ed08a', '#3a8a4a', 3.5);
-    } else { box(c, -24, -16, 48, 33, 6, '#fff', '#264f7e', 3.5); line(c, [-22, -13, 0, 5, 22, -13], '#264f7e', 3.5); }
+    } else if (MARK[id]) MARK[id](c);
+    else { box(c, -24, -16, 48, 33, 6, '#fff', '#264f7e', 3.5); line(c, [-22, -13, 0, 5, 22, -13], '#264f7e', 3.5); }
     c.restore();
   }
 
@@ -1019,5 +1023,22 @@
     c.restore();
   }
 
-  CP.art = { hat: hatArt, resident, chick, sky, ground, island, cloud, star, parcel, sticker, hand, icon, bubble, bird, balloon, jar, rainbow, FONT };
+  // 登记新岛民（不占小岛，可以当任务的 host、去乐园玩）。写在 js/residents/<id>.js，见 docs/extend/resident.md
+  // def：name 名字；draw(c, o, 工具) 画法；colors [主色, 辅色]；voice 系统语音参数；poke 被点到时说的话
+  //      可选 mark(c) 小图案（约 60×60）、bush [浅, 深] 躲猫猫的草丛、fit 在贴纸里的大小
+  const residents = {};
+  const TOOLS = { ell, circ, box, line, curve, blob, limb, paint, vgrad, ballGrad, shade, dotEye, blush, mouth, starShape, flower };
+  function addResident(id, def) {
+    if (folk[id] || !def.draw || !def.name) throw new Error('岛民 ' + id + ' 已经登记过，或缺 name、draw');
+    folk[id] = (c, o) => def.draw(c, o, TOOLS);
+    KIT[id] = def.colors || KIT.boss;
+    if (def.mark) MARK[id] = def.mark;
+    if (def.bush) BUSH[id] = def.bush;
+    if (def.fit) FIT[id] = def.fit;
+    residents[id] = def;
+    CP.audio.addVoice(id, def.voice);
+  }
+
+  CP.residents = residents;
+  CP.art = { addResident, residentIds: () => Object.keys(folk), hat: hatArt, resident, chick, sky, ground, island, cloud, star, parcel, sticker, hand, icon, bubble, bird, balloon, jar, rainbow, FONT };
 })();

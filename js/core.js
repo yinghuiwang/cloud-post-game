@@ -28,10 +28,15 @@
 
   // 存档
   const KEY = 'cloud-post-v1';
-  const save = CP.save = { name: '', stickers: {}, volume: { music: 0.6, sfx: 0.8, voice: 1 }, hero: 'anan', mates: [], paint: '', medals: {},
-    stars: 0, skill: {}, streak: {}, trail: 0, hat: '', toys: [], ground: 'rain', rest: 3 };
+  const VERSION = 2; // 存档结构变了就加一，并在 UPGRADE 里写怎么从上一版改过来；只增不改时不用动
+  const UPGRADE = {  // 键是旧版本号：把那一版的存档改成下一版。早先的存档没有 v，当作 1
+    1: d => d
+  };
+  const save = CP.save = { v: VERSION, name: '', stickers: {}, volume: { music: 0.6, sfx: 0.8, voice: 1 }, hero: 'anan', mates: [], paint: '', medals: {},
+    stars: 0, skill: {}, streak: {}, trail: 0, hat: '', toys: [], ground: 'rain', rest: 3, form: {} }; // form：每位主角选了哪种形态 { 角色: 形态 }，没写就是本体
   try {
     const d = JSON.parse(localStorage.getItem(KEY)) || {};
+    for (let v = d.v || 1; v < VERSION; v++) UPGRADE[v](d);
     if (typeof d.name === 'string') save.name = d.name.slice(0, 8);
     if (d.stickers && typeof d.stickers === 'object') save.stickers = d.stickers;
     for (const k in save.volume) {
@@ -43,7 +48,7 @@
     if (/^#[0-9a-f]{6}$/i.test(d.paint)) save.paint = d.paint;
     for (const k of ['stars', 'trail', 'rest']) if (Number.isFinite(d[k])) save[k] = d[k];
     for (const k of ['hat', 'ground']) if (typeof d[k] === 'string') save[k] = d[k];
-    for (const k of ['skill', 'streak', 'medals']) if (d[k] && typeof d[k] === 'object') save[k] = d[k];
+    for (const k of ['skill', 'streak', 'medals', 'form']) if (d[k] && typeof d[k] === 'object') save[k] = d[k];
     if (Array.isArray(d.toys)) save.toys = d.toys.filter(o => o && Number.isFinite(o.x) && Number.isFinite(o.y)).slice(0, 24);
   } catch { /* 存档损坏就用默认值 */ }
   CP.persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* 无痕模式 */ } };

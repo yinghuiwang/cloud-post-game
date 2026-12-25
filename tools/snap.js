@@ -23,8 +23,12 @@ function freeze(save) {
     async mute() { CP.audio.say = () => new Promise(() => {}); for (const k of ['preload', 'sfx', 'music', 'note', 'stopSay']) CP.audio[k] = () => {}; CP.audio.loadVoice = () => Promise.resolve(); CP.speaking = ''; },
     // 往前走 s 秒；act(i) 每帧先执行
     async run(s, act) { for (let i = 0; i < s * 30; i++) { if (act) act(i); step(1000 / 30); if (i % 15 === 0) await nap(0); } },
-    // 等贴图到齐，再原地重画一帧
-    async shot() { await nap(160); step(0); await nap(160); step(0); return document.getElementById('game').toDataURL('image/png'); }
+    // 等贴图到齐：原地重画，连续三次一样才算数（电脑忙时高清贴图会晚到）
+    async shot() {
+      const c = document.getElementById('game'); let last = '', same = 0;
+      for (let i = 0; i < 40 && same < 3; i++) { await nap(80); step(0); const d = c.toDataURL('image/png'); same = d === last ? same + 1 : 0; last = d; }
+      return last;
+    }
   };
 }
 // 每个用例返回 [[名字, 图], …]
