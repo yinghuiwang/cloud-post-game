@@ -22,7 +22,7 @@
     const LENS = [[1, 2, 3], [2, 3, 4], [3, 4, 5]][g.level];
     // compose 大人出题 / wait 等一句话 / demo 贝壳唱 / input 孩子唱 / win
     let st = 'wait', round = 0, seq = [], pos = 0, di = 0, wrong = false, replay = 0, notes = [];
-    let tm = 0, limit = 8, ready = false, ticket = 0, stuck = 0;
+    let tm = 0, limit = 8, ready = false, ticket = 0, stuck = 0, tries = 0; // stuck：同一个音错了几次；tries：这一局一共错了几次
 
     // 等一句话说完再唱；ready 由语音触发，limit 秒兜底
     function talkThen(key, max) {
@@ -87,7 +87,7 @@
         }
         if (st !== 'input') return;
         if (s.i !== seq[pos]) { // 只重播当前这个音，前面唱对的都算数
-          s.wob = 1; wrong = true; stuck++; g.miss(); replay = replay || 1; g.say('shells.hear');
+          s.wob = 1; wrong = true; stuck++; tries++; g.miss(); replay = replay || 1; g.say('shells.hear');
           return;
         }
         pos++; stuck = 0; wrong = false; replay = 0;
@@ -110,7 +110,7 @@
         } else if (st === 'input') {
           if (replay > 0 && (replay -= dt) <= 0) {
             sing(shells[seq[pos]]);
-            if (stuck >= 3) { stuck = 0; wrong = false; if (++pos >= seq.length) { st = 'win'; tm = 0; } } // 同一个音错三次，贝壳自己唱过去
+            if (stuck >= (tries > 6 ? 1 : 3)) { stuck = 0; wrong = false; if (++pos >= seq.length) { st = 'win'; tm = 0; } } // 同一个音错三次，贝壳自己唱过去；一局错多了，错一次就帮忙
           }
         } else if (st === 'win' && tm > 0.6) {
           sfx('good'); shells.forEach(s => burst(s.x, s.y - 40, s.color, 8));

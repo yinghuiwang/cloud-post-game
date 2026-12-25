@@ -47,7 +47,8 @@
     const gap = at(760, 560) / n, HOST = at([1165, 660], [600, 880]);
     const carrots = Array.from({ length: n }, (_, i) => ({
       x: at(270, 90) + gap * (i + 0.5) + CP.util.rand(-1, 1) * Math.max(0, gap - 145) * 0.3,
-      y: CP.tall ? (i % 2 ? 1130 : 985) + CP.util.rand(-10, 10) : CP.util.rand(565, 612), // 竖版前后错开两排 size: i === big ? 1.45 : CP.util.rand(0.84, 1.08),
+      y: CP.tall ? (i % 2 ? 1130 : 985) + CP.util.rand(-10, 10) : CP.util.rand(565, 612), // 竖版前后错开两排
+      size: i === big ? 1.45 : CP.util.rand(0.84, 1.08),
       big: i === big, need: need * (i === big ? 1.4 : 1),
       w: 0, step: 0, pop: 0, lift: 0, st: 'dry', tm: 0 // dry → ripe → fly → home
     }));
