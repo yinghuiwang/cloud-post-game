@@ -15,6 +15,7 @@
     two: false, // 两人轮流玩。map 改；game 读
     haul: 0, // 这趟路上接到的星星。fly 飞完时写，party 加进罐子后清零
     sinceRest: 0, // 上次休息后玩了几局，重玩也算。party 加一，rest 清零
+    grew: null, // 刚送完的小岛 { id, from 送之前几级 }，回地图时当面长大。party 写；map 用完清掉
     visit: null, // 最近一次降落的情况 { id 哪座岛, who 来玩的客人, … }。arrive 写；party 读
   };
 

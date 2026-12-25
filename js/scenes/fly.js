@@ -259,8 +259,9 @@
         f.px = U.lerp(f.px, f.x + (over ? 165 : -175), 0.07); f.py = U.lerp(f.py, f.y - (over ? 120 : 45), 0.07);
         CP.art.bird(ctx, f.px, f.py + Math.sin(CP.time * 5) * 8, 0.8, { flap: CP.time * 3, happy: true });
       }
+      CP.art.goods(ctx, CP.islands[f.id].need, f.x + (f.gift ? -28 : 4), f.y + 84 + Math.sin(CP.time * 3) * 3, 20); // 包裹里装着的好天气，从盒口探出头
       CP.art.parcel(ctx, f.x + (f.gift ? -28 : 4), f.y + 118, 0.5, f.id);
-      if (f.gift) CP.art.parcel(ctx, f.x + 38, f.y + 122, 0.42, 'stars');
+      if (f.gift) CP.art.parcel(ctx, f.x + 38, f.y + 122, 0.42, 'boss');
       if (f.seed) {
         CP.hero.booster(ctx, f.seed.x, f.seed.y + Math.sin(CP.time * 3) * 12, 1.05);
         if (f.seed.t > 3 && f.seed.t < 7) CP.art.hand(ctx, U.lerp(f.x, f.seed.x, (CP.time * 0.7) % 1), U.lerp(f.y, f.seed.y, (CP.time * 0.7) % 1), { press: true });

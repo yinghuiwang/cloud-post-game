@@ -105,10 +105,10 @@
     }
   ]);
   define('stars', g => {
-    const ROUNDS = 2, TX = at(160, 170), TY = at(510, 1010), HOST = at([1120, 665], [545, 1150]);
+    const ROUNDS = 3, TX = at(160, 170), TY = at(510, 1010), HOST = at([1120, 665], [545, 1150]);
     // 图案按横版坐标写，竖版放大 1.3 倍挪到上半屏
     const Z = at(1, 1.3), OX = at(0, 360 - 640 * Z), OY = at(0, 530 - 350 * Z);
-    let r = 0, pat, stars, lit, show = 0, line = 1, wrong = false, reachTo = null;
+    let r = 0, pat, stars, lit, show = 0, line = 1, wrong = false, reachTo = null, dry = 0; // dry：多久没点亮下一颗
 
     function load() {
       const list = pack('stars');
@@ -126,7 +126,7 @@
     const hit = (x, y) => near(stars, x, y, g.level ? 100 : 112);
 
     function light(s) {
-      lit++; line = 0; s.pop = 1; wrong = false; reachTo = { x: s.x, y: s.y, t: 0 };
+      lit++; dry = 0; line = 0; s.pop = 1; wrong = false; reachTo = { x: s.x, y: s.y, t: 0 };
       sfx('star'); burst(s.x, s.y, '#ffe27a', 16);
       if (lit < 5) { g.say('stars.n' + lit); g.turn(); return; }
       show = 0.001; sfx('good'); g.say('stars.' + pat.id);
@@ -148,6 +148,7 @@
       down(x, y) {
         if (lit >= 5) return;
         const s = hit(x, y);
+        if (dry > 8 && !(s && s.n === lit + 1)) { light(stars[lit]); return; } // 好一会儿没找到，点哪儿都帮忙点亮
         if (!s) { sfx('tap'); return; }
         if (s.n <= lit) { s.pop = 0.6; sfx('tap'); return; } // 点亮过的也会高兴地跳一下
         if (s.n === lit + 1) { light(s); return; }
@@ -160,7 +161,7 @@
         if (s && s.n === lit + 1 && dist(s.x, s.y, x, y) < 75) light(s);
       },
       tick(dt) {
-        line = Math.min(1, line + dt * 3);
+        line = Math.min(1, line + dt * 3); dry += dt;
         if (reachTo && (reachTo.t += dt) > 0.6) reachTo = null;
         for (const s of stars) { s.wob = Math.max(0, s.wob - dt * 1.6); s.pop = Math.max(0, s.pop - dt * 2); }
         if (!show || g.over) return;

@@ -32,7 +32,7 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
   }
   const page = await open();
   if (page.errs.size) { fail('页面加载报错：' + [...page.errs].join('；')); await browser.close(); process.exit(1); }
-  const all = await page.evaluate(() => ({ heroes: CP.heroIds, missions: Object.keys(CP.missions), forms: Object.fromEntries(CP.heroIds.map(k => [k, CP.hero.forms(k)])), plays: Object.fromEntries(Object.keys(CP.minigames).map(k => [k, CP.minigames[k].plays])), games: Object.keys(CP.minigames).filter(k => !CP.missions[k]), tall: Object.keys(CP.minigames).filter(k => CP.minigames[k].tall) }));
+  const all = await page.evaluate(() => ({ heroes: CP.heroIds, missions: Object.keys(CP.missions), forms: Object.fromEntries(CP.heroIds.map(k => [k, CP.hero.forms(k)])), plays: Object.fromEntries(Object.keys(CP.minigames).map(k => [k, CP.minigames[k].plays])), games: Object.keys(CP.minigames).filter(k => !CP.missions[k]), stories: Object.fromEntries(Object.keys(CP.minigames).map(k => [k, CP.minigames[k].stories.length])), tall: Object.keys(CP.minigames).filter(k => CP.minigames[k].tall) }));
   const unknown = want.filter(k => !all.heroes.includes(k) && !all.missions.includes(k) && !all.games.includes(k));
   if (unknown.length) fail('没有登记：' + unknown.join('、'));
   const pick = list => want.length ? list.filter(k => want.includes(k)) : list;
@@ -108,10 +108,11 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
   }
 
   // ───────── 任务 ─────────
-  async function trial(id, level, two, tall, play = 'main') {
+  async function trial(id, level, two, tall, play = 'main', row = -1) { // row ≥ 0：几幕连着玩的第几种安排
     const p = await open(tall);
     try {
-      const r = await p.evaluate(async ([id, level, two, play]) => {
+      const r = await p.evaluate(async ([id, level, two, play, row]) => {
+        const story = row >= 0, acts = story ? CP.minigames[id].stories[row].length : 1, skilled = play === '会玩'; if (story) play = undefined;
         CP.paused = true; CP.audio.stopSay();
         const m = CP.missions[id] || { host: 'rain', ground: 'rain', name: '小岛' }, RES = CP.art.residentIds(), LAND = Object.keys(CP.islands), issues = [], warn = [];
         for (const k of [m.by, ...(m.crew || [])]) if (k && !CP.heroIds.includes(k)) issues.push(`by 里没有这个角色：${k}`);
@@ -124,13 +125,20 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
         const c = document.createElement('canvas'); c.width = CP.W; c.height = CP.H; const ctx = c.getContext('2d');
         let seed = 7 + level * 13 + (two ? 5 : 0), done = 0, t = 0, shot = '', said = 0, path = null, wait = 0.5;
         const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, R = (a, b) => a + rnd() * (b - a);
-        const g = CP.minigames[id].create({ level, times: play === 'main' ? 0 : 1, play, two, say: () => { said++; return Promise.resolve(); }, done: () => done++ });
+        const g = CP.minigames[id].create({ level, times: story ? row : play === 'main' ? 0 : 1, play, two, say: () => { said++; return Promise.resolve(); }, done: () => done++ });
         CP.hero.warm(CP.save.hero);
         const dt = 1 / 30;
+        // 会玩的孩子：想一秒，再照着小手的位置点或拖
+        let H = null, p0 = 0, press = false, tick = 0, px = [0, 0]; if (skilled) CP.art.hand = (c2, x, y) => { H = [x, y]; };
+        const where = p => { H = null; g.guide(ctx, p); return H; };
+        const kid = () => {
+          if (press) { p0 += dt; const h = where(p0), still = h && Math.hypot(h[0] - press[0], h[1] - press[1]) < 24; if (h && !still) g.move(...(px = h)); if (!h || (!still && p0 > 2.1) || (still && p0 > (tick % 3 ? 0.6 : 3.5))) { g.up(...px); press = false; wait = 1; } }
+          else if ((wait -= dt) < 0) { const h = where(0.3); if (h) { press = px = h; p0 = 0.3; tick++; g.down(...h); } else wait = 0.2; }
+        };
         // 随机乱点乱划，模拟还不会玩的孩子
-        for (let i = 0; t < 180 && !done; i++) {
+        for (let i = 0; t < 180 * acts && !done; i++) {
           t += dt; CP.time += dt;
-          if (path) { path.k = Math.min(1, path.k + dt / path.d); const [x, y] = [0, 1].map(j => path.a[j] + (path.b[j] - path.a[j]) * path.k); if (g.move) g.move(x, y); if (path.k === 1) { if (g.up) g.up(x, y); path = null; wait = R(0.1, 0.4); } }
+          if (skilled) kid(); else if (path) { path.k = Math.min(1, path.k + dt / path.d); const [x, y] = [0, 1].map(j => path.a[j] + (path.b[j] - path.a[j]) * path.k); if (g.move) g.move(x, y); if (path.k === 1) { if (g.up) g.up(x, y); path = null; wait = R(0.1, 0.4); } }
           else if ((wait -= dt) < 0) {
             const a = [R(60, CP.W - 60), R(130, CP.H - 30)];
             g.down(...a);
@@ -139,16 +147,16 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
           g.update(dt);
           if (i % 5 === 0) g.draw(ctx);
           if (i % 30 === 0) await new Promise(ok => setTimeout(ok)); // 让台词回调和贴图加载有机会执行
-          if (!shot && t > 14) { g.draw(ctx); shot = c.toDataURL('image/png'); }
+          if (!shot && t > (story ? 60 : 14)) { g.draw(ctx); shot = c.toDataURL('image/png'); }
         }
         if (!shot) { g.draw(ctx); shot = c.toDataURL('image/png'); }
         const sec = Math.round(t);
         if (done) for (let i = 0; i < 60; i++) g.update(dt); // 完成后不能再报一次
         // 停手不动：要有提示语，不能报错
-        const h0 = said; const idle = CP.minigames[id].create({ level, times: 1, play, two, say: () => { said++; return Promise.resolve(); }, done() {} });
+        const h0 = said; const idle = CP.minigames[id].create({ level, times: story ? row : 1, play, two, say: () => { said++; return Promise.resolve(); }, done() {} });
         for (let i = 0; i < 30 * 30; i++) { CP.time += dt; idle.update(dt); if (i % 10 === 0) idle.draw(ctx); if (i % 60 === 0) await new Promise(ok => setTimeout(ok)); }
         return { issues, warn, done, sec, hints: said - h0, shot };
-      }, [id, level, two, play]);
+      }, [id, level, two, play, row]);
       return { ...r, errs: [...p.errs] };
     } catch (e) { return { issues: ['运行报错：' + e.message.split('\n').slice(0, 3).join(' ')], errs: [...p.errs] }; }
     finally { await p.close(); }
@@ -175,15 +183,21 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
     // 几页并行；第四个数是不是竖版
     const runs = [[0, false], [1, false], [2, false], [0, true], ...(tall ? [[1, false, true], [0, true, true]] : [])];
     for (const w of all.plays[id].slice(1)) runs.push([0, false, false, w], [1, false, tall, w]); // 附加玩法
-    const [f, ...rs] = await Promise.all([job ? flow(id) : '', ...runs.map(q => trial(id, ...q))]);
+    for (let k = 0; k < all.stories[id]; k++) runs.push([k % 3, false, tall && k % 2 === 0, '会玩', k]); // 几幕连着玩：量一量会玩的孩子要多久
+    if (all.stories[id]) runs.push([0, true, tall, '乱点', 0]);
+    const [no, of] = (process.env.PART || '1/1').split('/').map(Number); // PART=2/3：只跑这个关卡的第 2 份，方便分几个窗口同时跑
+    for (let i = runs.length; i--;) if (i % of !== no - 1) runs.splice(i, 1);
+    const rs = [], f = job && no === 1 ? await flow(id) : ''; let next = 0;
+    await Promise.all(Array.from({ length: 5 }, async () => { while (next < runs.length) { const i = next++; rs[i] = await trial(id, ...runs[i]); } })); // 最多同时 5 页
     rs.forEach((r, i) => {
-      const tag = `${runs[i][2] ? '竖版' : ''}难度 ${runs[i][0]}${runs[i][1] ? '（两人）' : ''}${runs[i][3] ? `（玩法 ${runs[i][3]}）` : ''}`;
+      const tag = `${runs[i][2] ? '竖版' : ''}难度 ${runs[i][0]}${runs[i][1] ? '（两人）' : ''}${runs[i][3] ? `（${runs[i][4] >= 0 ? `连玩 ${runs[i][4] + 1}，` : '玩法 '}${runs[i][3]}）` : ''}`;
       const probs = [...new Set([...r.issues, ...r.errs])]; for (const m of r.warn || []) warn(m);
       if (probs.length) return fail(tag + '：' + probs.join('；'));
-      if (r.shot) fs.writeFileSync(path.join(out, `mission-${id}-${i}.png`), Buffer.from(r.shot.split(',')[1], 'base64'));
-      if (!r.done) fail(`${tag}：乱点 180 秒还没完成，要加兜底`);
+      if (r.shot) fs.writeFileSync(path.join(out, `mission-${id}-${(i * of) + no - 1}.png`), Buffer.from(r.shot.split(',')[1], 'base64'));
+      if (!r.done) fail(`${tag}：${runs[i][4] >= 0 ? '9 分钟' : '乱点 180 秒'}还没完成，要加兜底`);
       else if (r.done > 1) fail(`${tag}：完成了 ${r.done} 次`);
       else if (!r.hints) fail(`${tag}：停手不动时没有提示语`);
+      else if (runs[i][4] >= 0) { pass(`${tag}：约 ${r.sec} 秒完成`); if (runs[i][3] === '会玩' && (r.sec < 60 || r.sec > 270)) warn('几幕连着玩，会玩的孩子按提示一路做完宜在 1~4 分钟'); }
       else { pass(`${tag}：乱点约 ${r.sec} 秒完成`); if (r.sec > 120) warn('偏久，建议放宽判定'); if (r.sec < 10) warn('偏短，孩子可能觉得没玩够'); }
     });
     if (f) fail('正式流程：' + f); else if (job) pass('亮相 → 任务 → 庆祝 → 奖章');

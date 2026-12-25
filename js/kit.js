@@ -172,6 +172,69 @@
     return n;
   }
 
+  // ---------- 几幕小故事：把一座岛的几种玩法接起来玩 ----------
+  // story(id, [[玩法 id, …], …])   每行是一趟的安排，按玩过的次数轮换；'main' 是主玩法，其余是用 play 登记的
+  // 每一幕就是一个普通玩法，照常写 g.finish(键)：不是最后一幕时，先庆祝一下，再飞到下一幕
+  const stories = Object.create(null);
+  const story = (id, plans) => { stories[id] = plans; };
+  const GAP = [2.8, 3.7, 4.6]; // 一幕结束后：几秒开始盖上云、换幕、云散开
+  function chain(g, setups) {
+    let i = -1, cur, ended = false, endT = 0;
+    const last = () => i === setups.length - 1;
+    function open(n) {
+      i = n; ended = false;
+      const c = Object.create(g, {
+        over: { get: () => ended || g.over },
+        finish: { value: key => {
+          if (ended || g.over) return;
+          if (last()) return g.finish(key);
+          ended = true; endT = 0; sfx('good'); CP.fx.confetti(); g.say(key);
+        } }
+      });
+      cur = setups[n](c);
+    }
+    const greet = () => { if (cur.start) cur.start(); else { g.say(cur.hello); g.turn(true); } };
+    let cover = 0; // 云盖住多少，0~1
+    open(0);
+    return {
+      start: greet,
+      hint: () => cur.hint(),
+      busy: () => ended || cover > 0 || !!(cur.busy && cur.busy()),
+      tick(dt) {
+        cur.tick(dt);
+        if (ended) {
+          endT += dt;
+          cover = clamp((endT - GAP[0]) / 0.5, 0, 1);
+          if (endT > GAP[1]) { g.release(); g.wake(); open(i + 1); cover = 1; endT = GAP[1]; sfx('whoosh'); }
+        } else if (cover > 0) {
+          endT += dt; cover = 1 - clamp((endT - GAP[1] - 0.45) / 0.45, 0, 1);
+          if (!cover) greet();
+        }
+      },
+      draw(ctx) { cur.draw(ctx); if (cover > 0) curtain(ctx, cover, i + (ended ? 1 : 0), setups.length, ended ? 0 : clamp((endT - GAP[1]) / 0.5, 0, 1)); },
+      down(x, y) { if (!ended && !cover) cur.down(x, y); },
+      move(x, y) { if (!ended && !cover && cur.move) cur.move(x, y); },
+      up(x, y) { if (!ended && !cover && cur.up) cur.up(x, y); },
+      hand(ctx, p) { if (!ended && !cover && cur.hand) cur.hand(ctx, p); }
+    };
+  }
+  // 换幕：云从两边合上，小飞机从一朵星星云飞到下一朵，看得出还有几幕。n 已经玩完几幕，k 飞到下一朵的进度
+  function curtain(ctx, cover, n, total, k) {
+    const W = CP.W, H = CP.H, f = CP.frame(), e = CP.util.ease(cover), gap = at(250, 210), y = H / 2 + 30, X = j => W / 2 + (j - (total - 1) / 2) * gap;
+    ctx.save();
+    for (const s of [-1, 1]) {
+      ctx.save(); ctx.translate(W / 2 + s * (1 - e) * (f.w / 2 + 160), 0); ctx.fillStyle = '#d9f1fb';
+      if (s < 0) ctx.fillRect(f.l - W, f.t, W * 1.5 - f.l + 2 - W / 2, f.h); else ctx.fillRect(-2, f.t, f.w, f.h);
+      ctx.fillStyle = '#ffffff'; for (let j = 0; j < 9; j++) { ctx.beginPath(); ctx.arc(-s * 8 * (1 - e), f.t + f.h * j / 8, 60 * (1 - e) + (j % 2) * 24 * (1 - e), 0, TAU); ctx.fill(); }
+      ctx.restore();
+    }
+    ctx.globalAlpha = clamp(cover * 2 - 1, 0, 1); ctx.lineCap = 'round';
+    ctx.strokeStyle = '#8fcbe4'; ctx.lineWidth = 9; ctx.setLineDash([2, 24]); ctx.beginPath(); ctx.moveTo(X(0), y); ctx.lineTo(X(total - 1), y); ctx.stroke(); ctx.setLineDash([]);
+    for (let j = 0; j < total; j++) { CP.art.cloud(ctx, X(j), y + 14, 0.72); CP.art.star(ctx, X(j), y + 4, 38, { glow: j < n, color: j < n ? '#ffd84d' : '#c9d3ea', face: j < n }); }
+    const a = Math.max(0, n - 1), q = CP.util.ease(k); pilot(ctx, X(a) + (X(Math.min(total - 1, n)) - X(a)) * (n ? q : 0), y - 120 - Math.sin(q * Math.PI) * 40, 0.62, { mode: 'heli', happy: true });
+    ctx.restore();
+  }
+
   // ---------- 公共外壳：台词、轮流、单指过滤、闲置提示、完成一次 ----------
   // setup(g) 返回 { hello|start(), hint(), busy?(), tick(dt), draw(ctx), down, move, up, hand(ctx,p) }
   // tall：这个小游戏有没有竖版排版；setup 每局重跑一次，进行中方向不变，里面直接看 CP.tall
@@ -181,6 +244,7 @@
     CP.minigames[id] = {
       tall: !!tall,
       get plays() { return ['main', ...playsOf(id).map(p => p.id)]; },
+      get stories() { return stories[id] || []; },
       create(api) {
         let held = false, lx = CP.W / 2, ly = CP.H / 2, ax = 0, ay = 0;
         let idle = 0, nextTalk = 9, over = false, overT = 0, sent = false, started = false;
@@ -223,9 +287,11 @@
             sfx('win'); CP.fx.confetti(); g.say(key);
           }
         };
-        const way = choose(id, g, api.play);
-        g.play = way ? way.id : 'main'; g.round = roundOf(id, g, way);
-        const game = (way ? way.setup : setup)(g);
+        const plan = !api.play && stories[id] && stories[id][g.times % stories[id].length]; // 这一趟玩哪几幕
+        const acts = plan ? plan.length : 1; // 幕多，允许的小失误也多
+        const way = plan ? undefined : choose(id, g, api.play);
+        g.play = plan ? 'story' : way ? way.id : 'main'; g.round = plan ? g.times : roundOf(id, g, way);
+        const game = plan ? chain(g, plan.map(k => k === 'main' ? setup : playsOf(id).find(p => p.id === k).setup)) : (way ? way.setup : setup)(g);
         const fix = (x, y) => {
           if (Number.isFinite(x) && Number.isFinite(y)) { lx = x; ly = y; }
         };
@@ -244,7 +310,7 @@
               overT += dt;
               if (overT >= 1.6 && !sent) {
                 sent = true;
-                api.done({ smooth: errs <= 1 && stalls === 0 });
+                api.done({ smooth: errs < acts * 2 && stalls < acts });
               }
               return;
             }
@@ -261,6 +327,7 @@
             form = undefined;
             ctx.restore();
           },
+          guide(ctx, p) { if (!over && !(game.busy && game.busy())) game.hand(ctx, p); }, // 检查工具用：现在该点哪里
           down(x, y) {
             if (held || over) return; // 第二根手指不管
             fix(x, y); held = true; ax = lx; ay = ly; wake();
@@ -331,5 +398,5 @@
   const at = (wide, tall) => CP.tall ? tall : wide;
 
   // 给 js/islands/*.js 和 js/missions/*.js 共用
-  CP.kit = { at, mission, define, play, pack, stages, lines, say, pilot, arm, blob, rr, face, dots, handTap, handDrag, hop, near, clamp, dist, sfx, burst, INK, FONT, TAU };
+  CP.kit = { at, mission, define, play, story, pack, stages, lines, say, pilot, arm, blob, rr, face, dots, handTap, handDrag, hop, near, clamp, dist, sfx, burst, INK, FONT, TAU };
 })();

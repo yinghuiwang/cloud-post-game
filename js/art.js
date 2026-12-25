@@ -482,6 +482,17 @@
     c.restore();
   }
 
+  // 五样好天气：rain 雨云、sun 暖阳、snow 彩雪、wind 小风、light 星光。在哪儿都长一个样，孩子靠它认出“从这里送到那里”
+  const GOODS = {
+    rain(c) { for (const x of [-13, 1, 15]) { c.beginPath(); c.moveTo(x, 12); c.quadraticCurveTo(x + 8, 24, x, 27); c.quadraticCurveTo(x - 8, 24, x, 12); paint(c, '#5fb4ea', '#3b84b8', 2); } cloud(c, 0, 0, 0.3, { face: true }); },
+    sun(c) { c.save(); c.rotate(CP.time * 0.4); for (let i = 0; i < 10; i++) { c.rotate(TAU / 10); c.beginPath(); c.moveTo(-5, -20); c.lineTo(0, -30); c.lineTo(5, -20); c.closePath(); paint(c, '#ffb52e', '#d98a1c', 2); } c.restore(); circ(c, 0, 0, 19, '#ffd84d', '#d98a1c', 3); smile(c); },
+    snow(c) { c.save(); c.lineCap = 'round'; for (const [w, k] of [[9, '#5d9cc4'], [5, '#ffffff']]) { c.strokeStyle = k; c.lineWidth = w; for (let i = 0; i < 3; i++) { c.save(); c.rotate(i * Math.PI / 3); c.beginPath(); c.moveTo(0, -21); c.lineTo(0, 21); for (const d of [-1, 1]) { c.moveTo(-7, d * 18); c.lineTo(0, d * 11); c.lineTo(7, d * 18); } c.stroke(); c.restore(); } } for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; circ(c, Math.sin(a) * 25, -Math.cos(a) * 25, 5, ['#ff9f8a', '#ffd84d', '#7fd6a4'][i % 3], '#5d9cc4', 2); } c.restore(); },
+    wind(c) { c.save(); c.lineCap = 'round'; for (const [w, k] of [[10, '#4d8fa8'], [5.5, '#d8f6f4']]) { c.strokeStyle = k; c.lineWidth = w; for (const [y, l, r] of [[-11, 8, 8], [2, 16, 9], [15, 2, 6]]) { c.beginPath(); c.moveTo(-26, y); c.lineTo(l, y); c.arc(l, y - r, r, Math.PI / 2, -Math.PI * 0.75, true); c.stroke(); } } c.restore(); },
+    light(c) { circ(c, 0, 0, 27, 'rgba(120,130,220,.55)', '#ffffff', 3); c.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 7 : 22 + Math.sin(CP.time * 3) * 2; c.lineTo(Math.sin(a) * r, -Math.cos(a) * r); } c.closePath(); paint(c, '#fff3a8', '#c99a2e', 2.5); }
+  };
+  function smile(c) { c.save(); c.strokeStyle = '#7a4d12'; c.lineWidth = 2.6; c.lineCap = 'round'; for (const d of [-1, 1]) { c.beginPath(); c.arc(d * 7, -1, 3, Math.PI, 0); c.stroke(); } c.beginPath(); c.arc(0, 4, 4, 0.2, Math.PI - 0.2); c.stroke(); c.restore(); }
+  function goods(ctx, kind, x, y, r) { if (!GOODS[kind]) return; ctx.save(); ctx.translate(x, y); ctx.scale(r / 30, r / 30); ctx.lineJoin = 'round'; GOODS[kind](ctx); ctx.restore(); }
+
   // 贴纸：锁定时是灰色剪影（缓存）
   const shadowCache = {};
   const FIT = { rain: 1.58, hoist: 1.6, stars: 1.56, shells: 1.38, bridge: 1.52, boss: 1.55 };
@@ -1040,5 +1051,5 @@
   }
 
   CP.residents = residents;
-  CP.art = { addResident, residentIds: () => Object.keys(folk), hat: hatArt, resident, chick, sky, ground, island, cloud, star, parcel, sticker, hand, icon, bubble, bird, balloon, jar, rainbow, FONT };
+  CP.art = { addResident, residentIds: () => Object.keys(folk), hat: hatArt, resident, chick, sky, ground, island, cloud, star, parcel, goods, sticker, hand, icon, bubble, bird, balloon, jar, rainbow, FONT };
 })();

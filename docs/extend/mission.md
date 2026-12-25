@@ -72,7 +72,17 @@ CP.kit.play('sea', 'glow', {
 }, g => ({ /* 和任务的玩法一样写 */ }));
 ```
 
-按玩过的次数轮换：第一次一定是主玩法，之后依次轮到。写了 `form` 的，孩子在机库换成那种形态就能直接玩到。现成例子：`js/islands/rain-feast.js`、`js/plays/sea-echo.js`（配安安的潮声飞甲）。
+### 一座岛连玩几幕
+
+五座小岛每趟连玩三幕，安排写在 `js/plays/stories.js`，一行是一趟，按去过的次数轮换：
+
+```js
+CP.kit.story('rain', [['seed', 'main', 'soup'], ['seed', 'main', 'feast']]);  // main 是主玩法，其余是 play 的 id
+```
+
+每一幕照常写 `g.finish(键)`，不是最后一幕时外壳会庆祝一下、盖上云、换到下一幕。给小岛加了新玩法，要加进这张表才会轮到。`npm run check -- <岛>` 会报告按提示一路做完要多久；想分开跑，用 `PART=1/3`。
+
+任务没有这张表时，按玩过的次数轮换：第一次一定是主玩法，之后依次轮到。写了 `form` 的，孩子在机库换成那种形态就能直接玩到。现成例子：`js/islands/rain-feast.js`、`js/plays/sea-echo.js`（配安安的潮声飞甲）。
 
 ## 内容表
 
@@ -84,7 +94,9 @@ CP.kit.pack('clock.tune', [{ id: 'morning', notes: [ /* 5 句，每句 8 个 0~3
 
 | 表 | 在哪里 | 每项要写（都要有不重复的 `id`） |
 |---|---|---|
-| `stars` | 星星岛的图案 | `color`；`pts` 正好 5 个点（横版坐标）；`draw(ctx, { color, poly })`；台词 `stars.<id>` |
+| `soup` | 煮汤的食材 | `color` 汤变成的颜色；`draw(c)` |
+| `cone` | 雪糕口味 | `col` `bit` 雪糕和小点的颜色 |
+| `stars` | 星星岛的图案（云朵翻翻也用） | `color`；`pts` 正好 5 个点（横版坐标）；`draw(ctx, { color, poly })`；台词 `stars.<id>` |
 | `paint` | 天空画画 | `make(pen)` 返回 `[[颜色, 点], …]`；`move(c, t)`；台词 `paint.<id>`。可选 `levels` 只在某些难度出现 |
 | `shadow` | 影子配对 | `col`；`draw(c, p, k)`；`extra(c, t, k)`；台词 `shadow.<id>` |
 | `snow` | 扫雪寻宝的玩具 | `draw(c)`；台词 `snow.<id>` |

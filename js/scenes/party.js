@@ -29,6 +29,7 @@
       const job = MISSIONS[id], before = trailMax(), from = save.stars, fresh = !job && !save.stickers[id];
       const box = job ? save.medals : save.stickers;
       box[id] = (box[id] || 0) + 1;
+      if (!job) state.grew = { id, from: state.grew && state.grew.id === id ? state.grew.from : box[id] - 1 };
       if (job) state.haul = 0; // 任务没有飞行路上的星星
       save.stars += state.haul;
       const unlock = trailMax() > before;

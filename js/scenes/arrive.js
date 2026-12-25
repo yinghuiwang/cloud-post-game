@@ -18,7 +18,7 @@
   CP.onStage(() => {
     W = CP.W; H = CP.H;
     [PX, PY] = at([400, 430], [220, 770]); PAD = PY + 162;
-    AR = at({ host: [880, 620], guest: [1150, 600], bubble: [830, 190], play: [640, 640] }, { host: [525, 965], guest: [600, 1190], bubble: [360, 300], play: [360, 1170] });
+    AR = at({ host: [880, 620], guest: [1150, 600], bubble: [830, 190], play: [640, 640], box: [1015, 630] }, { host: [525, 965], guest: [600, 1190], bubble: [360, 300], play: [360, 1170], box: [375, 985] });
   });
   scenes.arrive = {
     enter({ id, pal }) {
@@ -72,6 +72,12 @@
       });
       if (a.pal) CP.art.bird(ctx, W / 2 + Math.sin(CP.time) * 60, at(330, 520) + Math.sin(CP.time * 3) * 18, 0.8, { flap: CP.time * 3, happy: true });
       hero(ctx, a.x, a.y - (a.step === 2 ? Math.sin(m * Math.PI) * 40 : 0), 1.2, { morph: m, happy: a.step > 0, tilt: a.step ? 0 : U.clamp((a.tx - a.x) / 900, -0.15, 0.15) });
+      { // 包裹：跟着落地，放到居民脚边，打招呼时好天气升起来
+        const go = a.step === 0 ? 0 : a.step === 1 ? U.ease(a.s / 0.6) : 1, up = a.step === 3 ? U.ease(a.s / 1.4) : 0, need = ISLANDS[a.id].need;
+        const bx = U.lerp(a.x, AR.box[0], go), by = U.lerp(a.y + 142, AR.box[1], go);
+        if (need) CP.art.goods(ctx, need, bx, by - 40 - up * 120 + (up ? Math.sin(CP.time * 2.5) * 6 : 0), 24 + up * 26);
+        CP.art.parcel(ctx, bx, by, 0.6, a.id);
+      }
       if (a.step === 0 && a.idle > 1.8 && !a.auto) {
         const k = U.ease((CP.time * 0.7) % 1 * 1.3);
         CP.art.hand(ctx, U.lerp(a.x, PX, k), U.lerp(a.y, PY + a.gy, k), { press: true });

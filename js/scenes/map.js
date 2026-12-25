@@ -23,15 +23,25 @@
   });
   // 任务气泡：主角专长、一起出动；同类有好几个时推荐做得最少的
   const spotId = i => map.spots[i];
-  const suggest = () => IDS.find(id => !save.stickers[id]) || IDS[Math.floor(CP.time / 5) % IDS.length];
+  // 按“好天气转一圈”的顺序推荐：刚收到的那座岛，下一趟就是送东西的岛
+  const RING = [IDS[0]];
+  for (let k; (k = IDS.find(id => ISLANDS[id].from === RING[RING.length - 1])) && !RING.includes(k);) RING.push(k);
+  RING.push(...IDS.filter(k => !RING.includes(k)));
+  const suggest = () => RING.find(id => !save.stickers[id]) || RING[Math.floor(CP.time / 5) % RING.length];
   scenes.map = {
     enter(p) {
-      Object.assign(map, { idle: 0, gear: 0, said: 0, puffs: [], spots: [fewest(jobsOf(save.hero)), fewest(TEAMS)] });
+      Object.assign(map, { idle: 0, gear: 0, said: 0, puffs: [], grew: state.grew, grow: 0, spots: [fewest(jobsOf(save.hero)), fewest(TEAMS)] });
+      state.grew = null;
       CP.audio.music('map');
       talk(p.hello ? T.hello : p.wake ? T.wake : T.pick);
     },
     update(dt) {
       map.idle += dt;
+      if (map.grew) { // 刚帮过的小岛，当着孩子的面多出旗子和花
+        const was = map.grow; map.grow += dt;
+        if (was < 1.2 && map.grow >= 1.2) { CP.audio.sfx('grow'); CP.fx.burst(...ISLE[map.grew.id], '#ffd84d', 26); }
+        if (map.grow > 2.4) map.grew = null;
+      }
       for (const c of map.puffs) c.t += dt;
       map.puffs = map.puffs.filter(c => c.t < 1.6);
       if (map.idle > 14 && map.said < 2) { map.said++; map.idle = 5; talk(T.pick); }
@@ -46,8 +56,17 @@
       }
       for (const id of IDS) {
         const i = ISLANDS[id], [ix, iy] = ISLE[id], y = iy + Math.sin(CP.time * 1.3 + ix) * 7;
-        CP.art.island(ctx, id, ix, y, 1, { done: !!save.stickers[id], level: level(id), pulse: id === tip });
+        const g = map.grew && map.grew.id === id ? map.grew : null, old = g && map.grow < 1.2, z = g && !old ? 1 + Math.sin(U.clamp((map.grow - 1.2) / 0.6, 0, 1) * Math.PI) * 0.18 : 1;
+        ctx.save(); ctx.translate(ix, y); ctx.scale(z, z); CP.art.island(ctx, id, 0, 0, 1, { done: old ? g.from > 0 : !!save.stickers[id], level: old ? Math.min(3, g.from) : level(id), pulse: id === tip }); ctx.restore();
         text(ctx, i.name, ix, iy + 114, 30); // 字不跟着飘，看得清
+      }
+      const land = ISLANDS[tip];
+      if (!map.grew && land.need && ISLE[land.from]) { // 多的那座岛，把好天气送到缺的那座岛：淡淡的影子被填满
+        const [sx, sy] = ISLE[land.from], bx = ISLE[tip][0] - 92, by = ISLE[tip][1] - 88, k = U.ease(U.clamp(((CP.time % 5) / 5 - 0.2) / 0.5, 0, 1));
+        ctx.save(); ctx.globalAlpha = 0.92;
+        for (const [x, y, r] of [[bx, by, 36], [bx + 32, by + 35, 8], [bx + 45, by + 48, 5]]) shape(ctx, '#fff', 0, () => ctx.arc(x, y, r, 0, TAU));
+        ctx.globalAlpha = k < 1 ? 0.28 : 1; CP.art.goods(ctx, land.need, bx, by, 26); ctx.restore();
+        if (k < 1) CP.art.goods(ctx, land.need, U.lerp(sx, bx, k), U.lerp(sy - 75, by, k) - Math.sin(k * Math.PI) * 60, 28);
       }
       SPOTS.forEach(([x, y0], i) => {
         const id = spotId(i);

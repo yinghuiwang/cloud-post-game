@@ -1,14 +1,14 @@
-// 任务：雾海寻人（安安）。拖动探照灯找到小船，再点亮航标灯，带大家回灯塔。
+// 任务：雾海点灯（安安）。拖动探照灯找到小船，再点亮航标灯，带大家回灯塔。
 (function () {
   'use strict';
   const CP = window.CP, kit = CP.kit, { at, INK, TAU, clamp, dist, sfx, burst, blob, rr } = kit;
   const say = kit.say;
   kit.lines({
-    'sea.hello': say('anan', '海上起雾啦。小队长，拖动灯光，找找小船吧！', '小船迷路了，别担心，我们用灯光去接它们！'),
+    'sea.hello': say('anan', '海上起雾啦。小队长，拖动灯光，找找小船吧！', '小船在雾里打转转，我们用灯光去接它们！'),
     'sea.hint': say('anan', '手指按住灯光，慢慢移过去！', '看，那边有小灯在闪，照照它！'),
     'sea.rain': say('rain', '哇，看见光啦！我在这儿呀！'),
     'sea.hoist': say('hoist', '呼，好亮好暖和！谢谢你！'),
-    'sea.stars': say('stars', '太好啦，你们找到我啦！'),
+    'sea.stars': say('stars', '太好啦，灯照过来啦！'),
     'sea.shells': say('shells', '嘿嘿，我就知道你会来！'),
     'sea.bridge': say('bridge', '这里这里！我一点儿都不怕！'),
     'sea.bell': say('anan', '叮叮当，是小浮标在唱歌！'),
@@ -17,7 +17,7 @@
     'sea.home': say('anan', '全都找到啦！点亮航标灯，一起回家！'),
     'sea.homeHint': say('anan', '把灯光移到航标灯上，小船会跟上来！'),
     'sea.port': say('anan', '灯塔就在前面，带大家靠岸吧！'),
-    'sea.tower': say('anan', '最后，用灯光照亮灯塔，把雾赶跑吧！'),
+    'sea.tower': say('anan', '最后，用灯光照亮灯塔，请雾回去睡觉吧！'),
     'sea.clear': say('anan', '哇，雾散开啦！看，满天都是星星！'),
     'sea.end': [...say('anan', '大家都平安到家啦！小队长，你真可靠！'), ...say('boss', '灯塔亮堂堂，欢迎大家回家！')]
   });
@@ -165,7 +165,7 @@
   }
 
   kit.mission('sea', {
-    name: '雾海寻人', by: 'anan', host: 'shells', ground: 'shells', color: '#3f7fc4', music: 'night', tall: true,
+    name: '雾海点灯', by: 'anan', host: 'shells', ground: 'shells', color: '#3f7fc4', music: 'night', tall: true,
     thanks: ['小船都回家啦！你们的灯，比月亮还亮！'],
     emblem(ctx, { shape, poly }) { // 灯光照着小船
       shape(ctx, '#fff0a0cc', 0, poly(ctx, [-34, -46], [42, 6], [-14, 26]));
