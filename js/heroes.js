@@ -259,6 +259,36 @@
   }
   function drawHat(c, id, x, y, a, k) { c.save(); c.translate(x, y); c.rotate(a + Math.sin(CP.time * 3.4) * 0.03); c.scale(k, k); CP.art.hat(c, id); c.restore(); }
 
+  // ───────── 加速装备 ─────────
+  // 一只加速风扇：圆滚滚的筒，前面进气、后面喷气。不要画成尖头，会像武器
+  // 原点在中间，头朝右；wing 是顶上的稳定片弹开多少，fire 是喷气多大
+  function pod(c, col, tip, ink, wing, fire) {
+    if (fire > 0) for (const [w, q, f] of [[21, 1, '#7fdcff'], [12, 0.62, '#f2fdff']]) {
+      const L = (90 + Math.sin(CP.time * 40) * 14) * fire * q; c.beginPath(); c.moveTo(-62, -w); c.quadraticCurveTo(-62 - L * 0.55, -w * 1.1, -62 - L, 0); c.quadraticCurveTo(-62 - L * 0.55, w * 1.1, -62, w); c.closePath(); fillS(c, f);
+    }
+    if (wing > 0) { c.beginPath(); c.moveTo(-6, -26); c.quadraticCurveTo(-26, -30 - 30 * wing, -52, -30 - 32 * wing); c.quadraticCurveTo(-60, -40, -46, -22); c.closePath(); fillS(c, tip, ink, 5); }
+    c.beginPath(); c.moveTo(-42, -21); c.lineTo(-64, -25); c.lineTo(-64, 25); c.lineTo(-42, 21); c.closePath(); fillS(c, ST, ink, 5); // 喷口
+    const hull = () => { c.beginPath(); c.moveTo(-46, -23); c.quadraticCurveTo(-10, -42, 36, -36); c.lineTo(36, 36); c.quadraticCurveTo(-10, 42, -46, 23); c.closePath(); };
+    hull(); fillS(c, col); c.save(); c.clip();
+    c.fillStyle = tip; c.fillRect(2, -50, 15, 100); c.fillStyle = 'rgba(255,255,255,.36)'; c.fillRect(-60, -25, 120, 10); c.fillStyle = 'rgba(20,30,70,.18)'; c.fillRect(-60, 14, 120, 40);
+    c.restore(); hull(); fillS(c, null, ink, 5);
+    for (const x of [-30, -14]) { c.beginPath(); c.arc(x, 0, 4.5, 0, TAU); fillS(c, fire > 0.5 ? '#fff3a8' : ST, ink, 2.5); }
+    c.beginPath(); c.ellipse(38, 0, 17, 40, 0, 0, TAU); fillS(c, ST, ink, 5); c.beginPath(); c.ellipse(40, 0, 11, 30, 0, 0, TAU); fillS(c, '#26405f', ink, 3); // 圆圆的进气口
+    c.save(); c.translate(40, 0); c.scale(0.36, 1); c.rotate(CP.time * (6 + fire * 16)); c.fillStyle = '#d9ecf6';
+    for (let i = 0; i < 5; i++) { c.rotate(TAU / 5); c.beginPath(); c.moveTo(0, -4); c.lineTo(26, -8); c.lineTo(26, 5); c.lineTo(0, 4); c.fill(); }
+    c.beginPath(); c.arc(0, 0, 8, 0, TAU); fillS(c, tip); c.restore();
+  }
+  // 点缀色和主色太接近时，换成奶白，看得清
+  const accent = h => { const n = k => [1, 3, 5].map(i => parseInt(h[k].slice(i, i + 2), 16)), p = n('color'), q = n('tip'); return p.reduce((v, x, i) => v + Math.abs(x - q[i]), 0) < 90 ? '#fff3dc' : h.tip; };
+  // 左右各一只，从后面飞来扣上；k 是安装进度 0~1，最后一段才点火。near 是靠近我们这边的
+  function rig(c, h, near, k, power) {
+    const e = snap(seg(k, near ? 0.3 : 0, near ? 0.68 : 0.42)); if (e <= 0) return;
+    const [x, y] = h.boost || [-108, 72];
+    c.save(); c.globalAlpha *= clamp(e * 2, 0, 1); c.translate(x + (near ? 0 : 34) - (1 - e) * 380, y - (near ? 0 : 44) + (1 - e) * 70);
+    if (near) { c.beginPath(); c.moveTo(4, -30); c.lineTo(16, -54); c.lineTo(42, -54); c.lineTo(34, -30); c.closePath(); fillS(c, ST, h.ink, 5); } // 挂架
+    pod(c, h.color, accent(h), h.ink, near ? seg(k, 0.7, 0.88) : 0, seg(k, 0.88, 1) * (0.4 + 0.6 * power)); c.restore();
+  }
+
   // 直升机：侧推桨 → 机身贴图 → 尾桨 → 表情 → 帽子 → 主旋翼
   function drawHeli(c, h, o, fold) {
     if (h.side) { // 侧面看过去的尾部推进桨
@@ -328,7 +358,7 @@
     ctx.save(); h[name](ctx, { m, k, t: CP.time, power: o.power || 0 }); ctx.restore();
   }
 
-  // o={mode:'heli'|'robot', morph:0..1, sup:0..1, power, tilt, happy, sleepy, talk, hat, paint, noArm, form}
+  // o={mode:'heli'|'robot', morph:0..1, sup:0..1, boost:0..1（加速装备装上多少，只在直升机时有）, power, tilt, happy, sleepy, talk, hat, paint, noArm, form}
   function draw(ctx, id, x, y, s, o) {
     id = known(id);
     const h = now(id, o.form), sup = clamp(o.sup || 0, 0, 1);
@@ -339,7 +369,10 @@
     if (m < 0.5) { // 桨叶收拢，机头抬起，缩进光里
       const e = ease(seg(m, 0.08, 0.5));
       ctx.save(); ctx.rotate(-e * 1.35); ctx.scale(1 - e * 0.55, 1 - e * 0.55); ctx.globalAlpha *= 1 - ease(seg(m, 0.36, 0.5));
-      drawHeli(ctx, h, o, 1 - ease(seg(m, 0, 0.28))); ctx.restore();
+      if (o.boost > 0) rig(ctx, h, false, o.boost, o.power || 0);
+      drawHeli(ctx, h, o, 1 - ease(seg(m, 0, 0.28)));
+      if (o.boost > 0) rig(ctx, h, true, o.boost, o.power || 0);
+      ctx.restore();
     }
     if (m > 0.34) drawRobot(ctx, h, o, seg(m, 0.34, 1), sup);
     extra(ctx, h, 'over', m, sup, o);
@@ -370,20 +403,17 @@
   }
 
   // ───────── 道具与场地 ─────────
-  // 能量核：接住后变身
-  function energy(ctx, x, y, s) {
+  // 飞在路上的加速装备：接住后装到直升机上
+  function booster(ctx, x, y, s) {
     const t = CP.time;
-    ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round';
-    const g = ctx.createRadialGradient(0, 0, 10, 0, 0, 110); g.addColorStop(0, 'rgba(255,240,150,.95)'); g.addColorStop(1, 'rgba(120,230,255,0)');
-    ctx.fillStyle = g; ctx.fillRect(-110, -110, 220, 220);
-    for (const [r, v, c] of [[62, 1.4, '#ffb52e'], [50, -2, '#45c8f0']]) {
-      ctx.save(); ctx.rotate(t * v);
-      for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(0, 0, r, i * TAU / 3, i * TAU / 3 + 1.5); ctx.lineCap = 'round'; ctx.strokeStyle = '#22304d'; ctx.lineWidth = 14; ctx.stroke(); ctx.strokeStyle = c; ctx.lineWidth = 7; ctx.stroke(); }
-      ctx.restore();
-    }
-    const k = 1 + Math.sin(t * 5) * 0.07; ctx.scale(k, k);
-    ctx.beginPath(); ctx.moveTo(10, -34); ctx.lineTo(-20, 6); ctx.lineTo(-2, 6); ctx.lineTo(-10, 34); ctx.lineTo(20, -8); ctx.lineTo(2, -8); ctx.closePath(); fillS(ctx, '#fff', '#22304d', 6); fillS(ctx, '#ffd84d');
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = ctx.lineCap = 'round';
+    const g = ctx.createRadialGradient(0, 0, 10, 0, 0, 120); g.addColorStop(0, 'rgba(255,240,150,.95)'); g.addColorStop(1, 'rgba(120,230,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(-120, -120, 240, 240);
+    ctx.save(); ctx.rotate(t * 1.2); // 外面一圈转动的光
+    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(0, 0, 80, i * TAU / 4, i * TAU / 4 + 1); for (const [w, c] of [[14, '#22304d'], [7, i % 2 ? '#45c8f0' : '#ffb52e']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke(); } }
     ctx.restore();
+    const k = 0.66 + Math.sin(t * 5) * 0.04; ctx.rotate(-0.22); ctx.scale(k, k); ctx.translate(14, 0);
+    pod(ctx, '#ff8a3d', '#ffd84d', '#22304d', 1, 0.3); ctx.restore();
   }
   // 灯环：前后两半分开画，直升机从中间穿过
   function hoop(ctx, x, y, s, front, lit) {
@@ -409,5 +439,5 @@
 
   CP.heroIds = IDS;
   CP.hero = { add, form, forms, look, now, info: HEROES, svg: { G, M, P, E, eD, S, cap, glow, core, seam, R, box, ST, GL, glass, mast, prop, wheel, ring, wingBlade, truss, bolts, fist, rivets, vent },
-    draw, portrait, reach, energy, hoop, pad, ready, warm };
+    draw, portrait, reach, booster, hoop, pad, ready, warm };
 })();

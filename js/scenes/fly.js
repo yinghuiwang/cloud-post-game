@@ -1,4 +1,4 @@
-// 飞行：接星星、三种偶遇、超级形态、伙伴编队。依赖 scenes/common
+// 飞行：接星星、三种偶遇、加速装备、伙伴编队。全程都是直升机，不变机器人。依赖 scenes/common
 (() => {
   const CP = window.CP, { util: U, scenes, save } = CP;
   const {
@@ -15,13 +15,13 @@
     birdOk: L('hero', '小鸟跟我们一起飞啦！'),
     balloon: L('hero', '气球上挂着礼物，快去接住它！'),
     balloonOk: L('hero', '接到啦！里面全是亮晶晶的星星！'),
-    seed: L('hero', '哇，是能量核！快接住它！'),
-    superGo: each('superGo'),
+    seed: L('hero', '哇，是加速装备！快接住它！'),
+    gear: L('hero', '咔嗒，咔嗒！加速装备，装好啦！'),
     superOn: L('hero', '呼——！飞得好快呀！冲过灯环！', '抓稳咯，我们加速啦！'),
-    superOff: L('hero', '嘿嘿，变回来啦！刚才真痛快！'),
+    superOff: L('hero', '加速装备收好啦！刚才真痛快！'),
   });
   const FLY = 23; // 秒
-  const TOP = () => look(save.hero).speed; // 超级形态的速度
+  const TOP = () => look(save.hero).speed; // 加速时的速度
   let f, lastSkip = ''; // f：这一趟飞行的全部状态
   let W, H;
   CP.onStage(() => { W = CP.W; H = CP.H; });
@@ -40,14 +40,14 @@
       lastSkip = skip;
       f = { id, t: 0, x: -150 - CP.view.mx, y: fmid(), tx: at(330, 260), ty: fmid(), vy: 0, items: [], spawn: 1.2, wave: Math.floor(Math.random() * 4), stars: 0, bump: 0, joy: 0,
         touched: false, leaving: false, ev: null, plan: U.shuffle(['storm', 'bird', 'balloon'].filter(k => k !== skip)), pal: 0, gift: 0, bow: 0, trail: [], n: 0, said: false, mates: mates().map((id, i) => ({ id, x: -260 - CP.view.mx - i * 120, y: fmid(), joy: 0 })),
-        seed: null, seeds: 0, sup: null, m: 0, k: 0, lean: 0, scroll: 0, pops: [], calm: 0, combo: 0, roll: 0, press: null };
+        seed: null, seeds: 0, sup: null, k: 0, lean: 0, scroll: 0, pops: [], calm: 0, combo: 0, roll: 0, press: null };
       CP.audio.music(id === 'stars' ? 'night' : 'fly');
       voice('start', T.go);
     },
     update(dt) {
       const speed = this.boost(dt);
       f.scroll += dt * speed;
-      if (!f.sup) f.t += dt; // 超级形态是额外的时间，不占路程
+      if (!f.sup) f.t += dt; // 加速是额外的时间，不占路程
       f.roll = Math.max(0, f.roll - dt / 0.7);
       f.bump = Math.max(0, f.bump - dt); f.joy = Math.max(0, f.joy - dt); f.bow = Math.max(0, f.bow - dt);
       const ending = f.t > FLY;
@@ -55,7 +55,7 @@
       const k = 1 - Math.exp(-dt * (ending ? 1.6 : 5)), oy = f.y;
       f.x = U.lerp(f.x, f.tx, k); f.y = U.lerp(f.y, f.ty, k);
       f.vy = U.lerp(f.vy, (f.y - oy) / Math.max(dt, 0.001), 0.2);
-      f.lean = U.lerp(f.lean, f.sup && f.sup.step === 'on' ? 0.42 : 0, 1 - Math.exp(-dt * 5));
+      f.lean = U.lerp(f.lean, f.sup && f.sup.step === 'on' ? 0.13 : 0, 1 - Math.exp(-dt * 5));
       this.follow(dt);
       for (const p of f.trail) p.x -= 300 * speed * dt;
       f.trail.push({ x: f.x - 90, y: f.y, n: f.n += 0.3 });
@@ -126,7 +126,7 @@
       // 第一场偶遇过后，伙伴说一句
       if (!f.said && f.mates.length && f.plan.length < 2 && !f.ev && !f.sup && (f.calm > 1.8 || (f.calm > 0.4 && !CP.speaking))) { f.said = true; f.calm = 0; talk(T.mate, U.pick(f.mates).id); }
     },
-    // 能量核与超级形态；返回世界的速度倍数
+    // 加速装备：接住 → 装上（fit）→ 加速（on）→ 收起（off）。返回世界的速度倍数；f.k 是装上了多少
     boost(dt) {
       if (!f.sup) {
         if (!f.seed && !f.ev && f.seeds < 2 && f.t > (f.seeds ? 11 : 3.4) && f.t < 14) {
@@ -138,24 +138,24 @@
         if (q.t < 7) q.x = U.lerp(q.x, at(760, 520), 1 - Math.exp(-dt * 2)); else q.x -= 330 * dt;
         if (q.t > 0.6 && U.dist(q.x, q.y, f.x, f.y) < 165) {
           f.seed = null; f.seeds = 2; f.combo = 0; f.roll = 0;
-          f.sup = { step: 'morph', t: 0, mark: 0, wave: 0 };
-          CP.audio.sfx('transform'); CP.fx.burst(q.x, q.y, '#ffd84d', 30); talk(T.superGo);
+          f.sup = { step: 'fit', t: 0, mark: 0, wave: 0 };
+          CP.audio.sfx('good'); CP.fx.burst(q.x, q.y, '#ffd84d', 30); talk(T.gear);
         } else if (q.x < -150 - CP.view.mx) f.seed = null;
         return 1;
       }
       const u = f.sup;
       u.t += dt;
-      if (u.step === 'morph') {
-        f.m = U.clamp((u.t - 0.2) / 1.15, 0, 1); f.k = U.clamp((u.t - 1.35) / 1.4, 0, 1);
+      if (u.step === 'fit') {
+        f.k = U.clamp((u.t - 0.35) / 1.5, 0, 1);
         f.tx = at(470, 330); f.ty = fy(370);
-        // 每扣上一块装甲，响一声、亮一下
-        const marks = [0.12, 0.34, 0.5, 0.68, 0.86];
+        // 两只加速舱扣上、小翼弹开、点火，各响一声
+        const marks = [0.34, 0.6, 0.78, 0.9];
         if (u.mark < marks.length && f.k > marks[u.mark]) {
-          CP.audio.sfx(['pop', 'pop', 'click', 'star', 'good'][u.mark++]);
-          CP.fx.burst(f.x, f.y, U.pick(['#ffd84d', '#6ff2ff', '#ffffff']), 12);
+          CP.audio.sfx(['click', 'click', 'pop', 'star'][u.mark++]);
+          CP.fx.burst(f.x - 40, f.y + 40, U.pick(['#ffd84d', '#6ff2ff', '#ffffff']), 12);
         }
-        if (u.t > 3) { u.step = 'on'; u.t = 0; CP.audio.sfx('whoosh'); talk(T.superOn); }
-        return 0.2;
+        if (u.t > 2.3) { u.step = 'on'; u.t = 0; CP.audio.sfx('whoosh'); talk(T.superOn); }
+        return 0.35;
       }
       if (u.step === 'on') {
         u.wave -= dt;
@@ -166,12 +166,12 @@
           for (let i = 0; i < 3; i++) f.items.push({ kind: 'star', x: W + 330 + CP.view.mx + i * 95, y: U.clamp(y + U.rand(-120, 120), 130, fy(600)) });
           if (u.n % 2) f.items.push({ kind: 'cloud', x: W + 470 + CP.view.mx, y: fmid() + Math.sin((u.n + 0.5) * 1.25) * at(170, 260) });
         }
-        if (u.t > 9) { u.step = 'off'; u.t = 0; CP.audio.sfx('grow'); CP.fx.burst(f.x, f.y, tint(), 34); talk(T.superOff); }
+        if (u.t > 9) { u.step = 'off'; u.t = 0; CP.audio.sfx('drop'); CP.fx.burst(f.x, f.y, tint(), 20); talk(T.superOff); }
         return U.lerp(1, TOP(), U.ease(u.t / 0.6));
       }
-      f.k = 1 - U.clamp(u.t / 0.6, 0, 1); f.m = 1 - U.clamp((u.t - 0.55) / 0.9, 0, 1);
-      if (u.t > 1.5) { f.sup = null; f.m = f.k = 0; f.spawn = 0.6; }
-      return U.lerp(TOP(), 1, U.ease(u.t / 1.5));
+      f.k = 1 - U.clamp(u.t / 1.1, 0, 1);
+      if (u.t > 1.2) { f.sup = null; f.k = 0; f.spawn = 0.6; }
+      return U.lerp(TOP(), 1, U.ease(u.t / 1.2));
     },
     gain(x, y, n) {
       f.stars += n; f.joy = 0.6; CP.audio.sfx('star'); CP.fx.burst(x, y, '#ffd84d', 9 + n * 2);
@@ -202,10 +202,10 @@
       if (e.ok > 1.6 || e.x < -250 - CP.view.mx) { f.ev = null; f.calm = 0; f.spawn = 0.3; }
     },
     draw(ctx) {
-      const morphing = f.sup && f.sup.step === 'morph', fast = f.sup && f.sup.step === 'on';
+      const fitting = f.sup && f.sup.step === 'fit', fast = f.sup && f.sup.step === 'on';
       CP.art.sky(ctx, f.id, f.scroll * 190);
-      // 变身特写：镜头推近，光束从主角身后散开
-      const zoom = morphing ? U.ease(f.sup.t / 0.5) * (1 - U.ease((f.sup.t - 2.4) / 0.5)) : 0;
+      // 安装特写：镜头推近，光束从主角身后散开
+      const zoom = fitting ? U.ease(f.sup.t / 0.4) * (1 - U.ease((f.sup.t - 1.85) / 0.4)) : 0;
       ctx.save();
       this.gang(ctx, 1 - zoom);
       if (zoom) {
@@ -259,16 +259,15 @@
         f.px = U.lerp(f.px, f.x + (over ? 165 : -175), 0.07); f.py = U.lerp(f.py, f.y - (over ? 120 : 45), 0.07);
         CP.art.bird(ctx, f.px, f.py + Math.sin(CP.time * 5) * 8, 0.8, { flap: CP.time * 3, happy: true });
       }
-      const tuck = U.ease(f.m) * 34, ph = 1 - f.m * 0.25; // 变身后包裹换到身侧，不挡住身体
-      CP.art.parcel(ctx, f.x + (f.gift ? -28 : 4) + tuck * 2.6, f.y + 118 - tuck, 0.5 * ph, f.id);
-      if (f.gift) CP.art.parcel(ctx, f.x + 38 + tuck * 2.6, f.y + 122 - tuck * 0.6, 0.42 * ph, 'stars');
+      CP.art.parcel(ctx, f.x + (f.gift ? -28 : 4), f.y + 118, 0.5, f.id);
+      if (f.gift) CP.art.parcel(ctx, f.x + 38, f.y + 122, 0.42, 'stars');
       if (f.seed) {
-        CP.hero.energy(ctx, f.seed.x, f.seed.y + Math.sin(CP.time * 3) * 12, 1.05);
+        CP.hero.booster(ctx, f.seed.x, f.seed.y + Math.sin(CP.time * 3) * 12, 1.05);
         if (f.seed.t > 3 && f.seed.t < 7) CP.art.hand(ctx, U.lerp(f.x, f.seed.x, (CP.time * 0.7) % 1), U.lerp(f.y, f.seed.y, (CP.time * 0.7) % 1), { press: true });
       }
       const tilt = U.clamp(f.vy / 1400, -0.25, 0.25) + (f.bump ? Math.sin(f.bump * 26) * 0.2 * f.bump : 0), hy = f.y + Math.sin(CP.time * 3) * 6;
-      hero(ctx, f.x, hy - (morphing ? Math.sin(f.m * Math.PI) * 24 : 0), 0.92, { morph: f.m, sup: f.m === 1 ? f.k : 0, power: fast ? 1 : f.k * 0.5, happy: f.sup ? f.k > 0.6 : f.joy > 0 || f.roll > 0,
-        tilt: (tilt - U.ease(1 - f.roll) * TAU * (f.roll > 0)) * (1 - f.m * 0.6) + f.lean });
+      hero(ctx, f.x, hy, 0.92, { boost: f.k, power: fast ? 1 : 0.3, happy: f.sup ? f.k > 0.6 : f.joy > 0 || f.roll > 0,
+        tilt: tilt - U.ease(1 - f.roll) * TAU * (f.roll > 0) + f.lean });
       for (const o of f.items) if (o.kind === 'hoop') CP.hero.hoop(ctx, o.x, o.y, 1.15, true, o.lit);
       for (const o of f.pops) for (let i = 0; i < 3; i++) { ctx.save(); ctx.globalAlpha = 1 - o.t / 0.8; CP.art.star(ctx, o.x + (i - 1) * o.t * 200, o.y - Math.sin(o.t * 3.6) * 110, 30, { glow: true }); ctx.restore(); }
       ctx.restore();
@@ -288,14 +287,14 @@
       CP.art.icon(ctx, 'home', W - 65, 62, 42);
       if (!f.touched && f.t > 2 && !e && !f.seed && !f.sup) CP.art.hand(ctx, at(400, 330), fmid() + 20 + Math.sin(CP.time * 2.4) * at(110, 170), { press: true });
     },
-    // 伙伴们：平时是小直升机，主角变身时一起变
+    // 伙伴们：主角装上加速装备时，也一起装上
     gang(ctx, alpha) {
       if (!f.mates.length || alpha <= 0) return;
       ctx.save(); ctx.globalAlpha = alpha;
-      f.mates.forEach((w, i) => buddy(ctx, w.id, w.x, w.y + Math.sin(CP.time * 2.6 + i * 2) * 7, 0.42, { morph: f.m, sup: f.m === 1 ? f.k : 0, power: 0.8, happy: w.joy > 0 || f.joy > 0.3, tilt: U.clamp((f.y - w.y) / 1500, -0.1, 0.1) + f.lean }));
+      f.mates.forEach((w, i) => buddy(ctx, w.id, w.x, w.y + Math.sin(CP.time * 2.6 + i * 2) * 7, 0.42, { boost: f.k, power: 0.8, happy: w.joy > 0 || f.joy > 0.3, tilt: U.clamp((f.y - w.y) / 1500, -0.1, 0.1) + f.lean }));
       ctx.restore();
     },
-    // 超级飞行时，每位各有一点自己的味道（只是好看），画法在角色文件里
+    // 加速飞行时，每位各有一点自己的味道（只是好看），画法在角色文件里
     flair(ctx, k) {
       const draw = look(save.hero).flair;
       if (!draw) return;
@@ -321,7 +320,7 @@
       }
     },
     move(x, y) {
-      if (f.t > FLY || (f.sup && f.sup.step === 'morph')) return;
+      if (f.t > FLY || (f.sup && f.sup.step === 'fit')) return;
       f.touched = true;
       f.tx = U.clamp(x, 130, at(950, 590)); f.ty = U.clamp(y, at(120, 230), fy(600));
     },

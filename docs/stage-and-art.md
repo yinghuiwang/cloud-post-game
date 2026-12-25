@@ -41,6 +41,6 @@
 `CP.hero`（`js/heroes.js`）：
 
 - `draw(ctx, id, x, y, s, o)`：中心点，s=1 时直升机约 300×220，机器人约 280 高。机头朝右。`o` 的字段见[形态文档](extend/form.md)
-- `portrait` 头像、`reach` 机械臂、`energy` 能量核、`hoop` 灯环、`pad` 停机坪、`warm(id)` 预热贴图
+- `portrait` 头像、`reach` 机械臂、`booster` 路上的加速装备、`hoop` 灯环、`pad` 停机坪、`warm(id)` 预热贴图
 
 `CP.fx.burst(x, y, 颜色, 数量)`、`CP.fx.confetti()`：粒子，自动更新。

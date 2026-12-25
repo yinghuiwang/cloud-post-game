@@ -111,7 +111,7 @@
   const loadVoice = id => { try { return Promise.resolve(CP.audio.loadVoice && CP.audio.loadVoice(id)).catch(() => {}); } catch { return Promise.resolve(); } };
   // 提前下载：set 是一组 L() 台词，by 的取某位主角那一套
   const wordsOf = (id, ...sets) => sets.flatMap(q => { if (q && q.by) q = saysOf(q, id); return q && q.list ? q.list.map(t => [q.who === 'hero' ? id : q.who, t]) : []; });
-  const readyHero = () => CP.audio.preload(wordsOf(save.hero, T.hello, T.pick, T.go, T.land, T.landed, T.morph, T.praise, T.cheer, T.seed, T.superGo, T.superOn, T.superOff, T.medal, ...Object.values(T)));
+  const readyHero = () => CP.audio.preload(wordsOf(save.hero, T.hello, T.pick, T.go, T.land, T.landed, T.morph, T.praise, T.cheer, T.seed, T.gear, T.superOn, T.superOff, T.medal, ...Object.values(T)));
   const readyGame = id => CP.audio.preload([...CP.linesOf(id), ...wordsOf(save.hero, ...Object.values(ISLANDS[id] || MISSIONS[id] || {}))]);
   const tapHand = (ctx, x, y) => CP.art.hand(ctx, x, y, { press: CP.time % 1 < 0.5 });
   const click = (scene, params) => { CP.audio.sfx('click'); CP.go(scene, params); };
