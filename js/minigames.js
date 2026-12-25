@@ -179,10 +179,12 @@
 
   // ---------- 公共外壳：台词、轮流、单指过滤、闲置提示、完成一次 ----------
   // setup(g) 返回 { hello|start(), hint(), busy?(), tick(dt), draw(ctx), down, move, up, hand(ctx,p) }
-  function define(id, setup) {
+  // tall：这个小游戏有没有竖版排版；setup 每局重跑一次，进行中方向不变，里面直接看 CP.tall
+  function define(id, setup, tall) {
     CP.minigames[id] = {
+      tall: !!tall,
       create(api) {
-        let held = false, lx = 640, ly = 360, ax = 0, ay = 0;
+        let held = false, lx = CP.W / 2, ly = CP.H / 2, ax = 0, ay = 0;
         let idle = 0, nextTalk = 9, over = false, overT = 0, sent = false, started = false;
         let errs = 0, stalls = 0, kid = true;
         let queued = null, sayId = 0, sayT = 0, sayEnd = true; // queued：等前一句说完再说
@@ -284,11 +286,13 @@
   function mission(id, meta, setup) {
     const crew = Array.isArray(meta.by) ? meta.by : null;
     missions[id] = { color: '#4c86ee', music: 'play', ground: 'rain', host: 'rain', ...meta, crew, by: crew ? '' : meta.by || '' };
-    define(id, setup);
+    define(id, setup, meta.tall);
   }
+  // 横版、竖版各写一个值，取当前要用的
+  const at = (wide, tall) => CP.tall ? tall : wide;
 
   // 给 js/missions/*.js 共用
-  CP.kit = { mission, define, lines, say: (who, ...a) => a.map(t => [who, t]), pilot, arm, blob, rr, face, dots, handTap, handDrag, hop, near, clamp, dist, sfx, burst, INK, FONT, TAU };
+  CP.kit = { at, mission, define, lines, say: (who, ...a) => a.map(t => [who, t]), pilot, arm, blob, rr, face, dots, handTap, handDrag, hop, near, clamp, dist, sfx, burst, INK, FONT, TAU };
 
   // ==================== 1. 萝卜岛：浇水、拔萝卜；去过以后，隔一次换成客人来吃饭 ====================
   function carrot(ctx, t, k, s, big) {
@@ -317,9 +321,10 @@
   // 客人来吃饭：来了几位客人，就拔几根萝卜。一开始萝卜直接飞进盘子；难一点时先放进筐里，自己数够了再摇铃
   function feast(g) {
     const m = [3, 3, 4][g.level] + (Math.random() < 0.5 ? 1 : 0), own = g.level > 0, n = m + 2;
-    const guests = CP.util.shuffle(['shells', 'hoist', 'stars', 'bridge', 'boss']).slice(0, m).map((id, i) => ({ id, x: 640 + (i - (m - 1) / 2) * 150, full: 0 }));
-    const gap = 760 / n, BX = 135, BY = 645, TX = 135, TY = 455, BELL = [1165, 345], DISH = 398;
-    const veg = Array.from({ length: n }, (_, i) => ({ x: 270 + gap * (i + 0.5), y: i % 2 ? 612 : 588, size: 0.85, st: 'ripe', tm: 0, lift: 0 }));
+    const SP = at(150, 132), HOST = at([1165, 665], [630, 1235]); // 座位间距、小兔子的位置
+    const guests = CP.util.shuffle(['shells', 'hoist', 'stars', 'bridge', 'boss']).slice(0, m).map((id, i) => ({ id, x: CP.W / 2 + (i - (m - 1) / 2) * SP, full: 0 }));
+    const gap = 760 / n, top = Math.ceil(n / 2), BX = at(135, 112), BY = at(645, 1215), TX = at(135, 150), TY = at(455, 480), BELL = at([1165, 345], [590, 470]), DISH = at(398, 800);
+    const veg = Array.from({ length: n }, (_, i) => ({ ...(CP.tall ? i < top ? { x: 360 + (i - (top - 1) / 2) * 160, y: 985 } : { x: 370 + (i - top - (n - top - 1) / 2) * 140, y: 1125 } : { x: 270 + gap * (i + 0.5), y: i % 2 ? 612 : 588 }), size: 0.85, st: 'ripe', tm: 0, lift: 0 }));
     let up = null, picked = 0, asked = false, serving = false, ring = 9, spare = 0, wait = 0, endT = 0, morph = 0;
     const direct = () => !own || asked; // 直接送进盘子
     const crown = c => ({ x: c.x, y: c.y - (60 + c.lift * 70) * c.size });
@@ -373,7 +378,7 @@
         if (serving && (wait -= dt) <= 0) {
           const c = inBasket()[0]; wait = 0.45;
           if (c && nextSeat() >= 0) toDish(c);
-          else if (c) fly(c, { x: 1165, y: 560 }, 'spare');
+          else if (c) fly(c, { x: HOST[0], y: HOST[1] - 105 }, 'spare');
           else if (!veg.some(q => q.st === 'fly')) { serving = false; if (nextSeat() >= 0) { asked = true; sfx('pop'); g.say('feast.more'); } }
         }
         // 全都拔完了还没摇铃，铃铛自己响
@@ -387,17 +392,17 @@
         CP.art.ground(ctx, 'rain');
         for (const [i, q] of guests.entries()) CP.art.resident(ctx, q.id, q.x, DISH - 6 - (g.over ? hop(g.t + i) : Math.sin(q.hopT / 0.6 * Math.PI) * 26), 0.6, { happy: !!q.full, wave: !q.full && Math.sin(g.t * 1.3 + i * 2) > 0.4, talk: CP.speaking === q.id });
         // 长桌和盘子：空盘子一眼就能看见
-        const w = m * 150 + 30;
-        for (const k of [-1, 1]) { rr(ctx, 640 + k * (w / 2 - 34) - 10, 410, 20, 66, 6); blob(ctx, '#a9744f', 5); }
-        rr(ctx, 640 - w / 2, 388, w, 40, 16); blob(ctx, '#fff3d6', 5);
-        ctx.fillStyle = '#8fd0b5'; for (let x = 640 - w / 2 + 18; x < 640 + w / 2 - 22; x += 34) { ctx.beginPath(); ctx.arc(x + 8, 417, 6, 0, TAU); ctx.fill(); }
+        const w = m * SP + 30, mid = CP.W / 2, ty = DISH - 398;
+        for (const k of [-1, 1]) { rr(ctx, mid + k * (w / 2 - 34) - 10, 410 + ty, 20, 66, 6); blob(ctx, '#a9744f', 5); }
+        rr(ctx, mid - w / 2, 388 + ty, w, 40, 16); blob(ctx, '#fff3d6', 5);
+        ctx.fillStyle = '#8fd0b5'; for (let x = mid - w / 2 + 18; x < mid + w / 2 - 22; x += 34) { ctx.beginPath(); ctx.arc(x + 8, 417 + ty, 6, 0, TAU); ctx.fill(); }
         for (const q of guests) {
           ctx.beginPath(); ctx.ellipse(q.x, DISH, 46, 12, 0, 0, TAU); blob(ctx, '#ffffff', 4);
           if (!q.full && !g.over) { ctx.save(); ctx.setLineDash([8, 8]); ctx.strokeStyle = '#ff9a45'; ctx.lineWidth = 4; ctx.globalAlpha = 0.6 + Math.sin(g.t * 4) * 0.3; ctx.beginPath(); ctx.ellipse(q.x, DISH - 1, 32, 7, 0, 0, TAU); ctx.stroke(); ctx.restore(); }
         }
         const lying = (c, x, y, s) => { ctx.save(); ctx.translate(x, y); ctx.rotate(-1.35); ctx.translate(0, -18 * s); carrot(ctx, g.t, 1, s, false); ctx.restore(); };
         for (const c of veg) if (c.st === 'dish') lying(c, c.px - 8, c.py + 2, 0.4);
-        CP.art.resident(ctx, 'rain', 1165, 665 - (g.over ? hop(g.t) : 0), 0.95, { happy: spare > 0 || g.over, wave: g.over, talk: CP.speaking === 'rain' });
+        CP.art.resident(ctx, 'rain', HOST[0], HOST[1] - (g.over ? hop(g.t) : 0), 0.95, { happy: spare > 0 || g.over, wave: g.over, talk: CP.speaking === 'rain' });
         if (own) { // 开饭铃
           const [x, y] = BELL, glow = !asked && !serving && picked >= 1, a = ring < 1.4 ? Math.sin(ring * 22) * 0.35 * (1 - ring / 1.4) : 0;
           if (glow) { ctx.fillStyle = `rgba(255,226,120,${0.45 + Math.sin(g.t * 4) * 0.2})`; ctx.beginPath(); ctx.arc(x, y, 74, 0, TAU); ctx.fill(); }
@@ -433,19 +438,20 @@
     const giant = Math.random() < 0.35 || g.times % 3 === 2;
     const n = Math.min(giant ? 4 : 5, 3 + g.level + (Math.random() < 0.4 ? 1 : 0));
     const big = giant ? Math.floor(Math.random() * n) : -1;
-    const gap = 760 / n;
+    const gap = at(760, 560) / n, HOST = at([1165, 660], [600, 880]);
     const carrots = Array.from({ length: n }, (_, i) => ({
-      x: 290 + gap * (i + 0.5) - 20 + CP.util.rand(-1, 1) * (gap - 145) * 0.3,
-      y: CP.util.rand(565, 612), size: i === big ? 1.45 : CP.util.rand(0.84, 1.08),
+      x: at(270, 90) + gap * (i + 0.5) + CP.util.rand(-1, 1) * Math.max(0, gap - 145) * 0.3,
+      y: CP.tall ? (i % 2 ? 1130 : 985) + CP.util.rand(-10, 10) : CP.util.rand(565, 612), // 竖版前后错开两排 size: i === big ? 1.45 : CP.util.rand(0.84, 1.08),
       big: i === big, need: need * (i === big ? 1.4 : 1),
       w: 0, step: 0, pop: 0, lift: 0, st: 'dry', tm: 0 // dry → ripe → fly → home
     }));
-    const TX = 135, TY = 455, BX = 135, BY = 645; // 主角、菜筐
-    const cloud = { x: 1085, y: 200, tx: 1085, ty: 200 };
+    const TX = at(135, 140), TY = at(455, 745), BX = at(135, 112), BY = at(645, 1215); // 主角、菜筐
+    const [CX, CY] = at([1085, 200], [500, 330]), SKY = at([90, 1180, 170, 330], [90, 630, 230, 560]);
+    const cloud = { x: CX, y: CY, tx: CX, ty: CY };
     const drops = [];
     let dropT = 0, splashT = 0, count = 0, raining = false, morph = 0, press = '', pull = null, py = 0;
 
-    const aim = (x, y) => { raining = true; cloud.tx = clamp(x, 90, 1180); cloud.ty = clamp(y, 170, 330); };
+    const aim = (x, y) => { raining = true; cloud.tx = clamp(x, SKY[0], SKY[1]); cloud.ty = clamp(y, SKY[2], SKY[3]); };
     const byX = (st, x) => carrots.filter(c => c.st === st).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
     const scaleOf = c => c.size * (0.62 + 0.5 * c.w / c.need) + Math.sin(c.pop * 14) * c.pop * 0.12;
     const crown = c => { // 萝卜头顶（叶子根部）
@@ -539,7 +545,7 @@
         for (let i = drops.length - 1; i >= 0; i--) {
           const d = drops[i];
           d.v += 700 * dt; d.y += d.v * dt;
-          if (d.y > 590) drops.splice(i, 1);
+          if (d.y > at(590, 1050)) drops.splice(i, 1);
         }
         splashT -= dt;
         const c = raining && !g.over ? byX('dry', cloud.x) : null;
@@ -555,7 +561,7 @@
       },
       draw(ctx) {
         CP.art.ground(ctx, 'rain');
-        CP.art.resident(ctx, 'rain', 1165, 660 - (g.over ? hop(g.t) : 0), 0.95, { happy: count > 0, wave: g.over });
+        CP.art.resident(ctx, 'rain', HOST[0], HOST[1] - (g.over ? hop(g.t) : 0), 0.95, { happy: count > 0, wave: g.over });
         carrots.forEach(c => planted(ctx, c));
         ctx.save(); ctx.strokeStyle = '#6fbfee'; ctx.lineWidth = 6; ctx.lineCap = 'round';
         ctx.beginPath();
@@ -567,7 +573,7 @@
         // 菜筐
         ctx.save(); ctx.beginPath(); ctx.ellipse(BX, BY - 22, 88, 20, 0, 0, TAU); blob(ctx, '#b57d45');
         carrots.filter(c => c.st === 'home').forEach((c, i) => {
-          ctx.save(); ctx.translate(BX - 56 + i * (112 / Math.max(1, n - 1)), BY - 40); ctx.rotate((i % 2 ? 1 : -1) * 0.14);
+          ctx.save(); ctx.translate(BX - 46 + i * (92 / Math.max(1, n - 1)), BY - 44); ctx.rotate((i % 2 ? 1 : -1) * 0.14);
           carrotArt(ctx, 1, 0.5 * Math.min(1.3, c.size), c.big); ctx.restore();
         });
         ctx.beginPath(); ctx.moveTo(BX - 90, BY - 22); ctx.quadraticCurveTo(BX, BY + 4, BX + 90, BY - 22);
@@ -588,38 +594,39 @@
       hand(ctx, p) {
         const r = byX('ripe', cloud.x), c = byX('dry', cloud.x);
         if (r) handDrag(ctx, { x: r.x, y: r.y - 60 * r.size }, { x: r.x, y: r.y - 60 * r.size - 130 }, p);
-        else if (c) handDrag(ctx, { x: cloud.x, y: cloud.y + 20 }, { x: c.x, y: 290 }, p);
+        else if (c) handDrag(ctx, { x: cloud.x, y: cloud.y + 20 }, { x: c.x, y: at(290, 480) }, p);
       }
     };
-  });
+  }, true);
 
   // ==================== 2. 雪糕山：吊篮救小企鹅 ====================
   define('hoist', g => {
-    const FLY_Y = 185, PIVOT = 62, REST = 62;     // 飞行高度、绳子挂点、收起时绳长
-    const DECK_Y = 440, DECK_X = 240;             // 平台面、投放点
+    const FLY_Y = at(185, 290), PIVOT = 62, REST = 62;     // 飞行高度、绳子挂点、收起时绳长
+    const DECK_Y = at(440, 690), DECK_X = at(240, 110), EDGE = at(430, 215), DOWN = at(610, 1130); // EDGE：往左过了这条线就是雪台；DOWN：最低的冰台
+    const MID = CP.W / 2;             // 平台面、投放点
     const SNAP = [170, 135, 112][g.level];
-    const heli = { x: 640, vx: 0, tx: 640 };
+    const heli = { x: MID, vx: 0, tx: MID };
     const rope = { len: REST, a: 0.12, va: 0 };
     // 冰台：高低不同，偶尔两只挤在一起；总共四只小企鹅
     const pair = g.times % 2 === 1 || Math.random() < 0.4;
     const sizes = CP.util.shuffle(pair ? [2, 1, 1] : [1, 1, 1, 1]);
-    const step0 = 510 / (sizes.length - 1);
-    const heights = CP.util.shuffle(g.level === 0 ? [610, 580, 545, 610] : [610, 570, 525, 480]);
+    const step0 = at(510, 335) / (sizes.length - 1);
+    const heights = CP.tall ? (Math.random() < 0.5 ? [1130, 960, 1090, 920] : [960, 1130, 920, 1080]) : CP.util.shuffle(g.level === 0 ? [610, 580, 545, 610] : [610, 570, 525, 480]);
     const floes = sizes.map((num, i) => ({
-      x: 500 + i * step0 + CP.util.rand(-14, 14), y: heights[i], num, empty: false,
+      x: at(500, 292) + i * step0 + at(CP.util.rand(-14, 14), 0), y: heights[i], num, empty: false,
       chicks: Array.from({ length: num }, (_, j) => ({ x: 0, y: 0, off: num > 1 ? (j ? 1 : -1) : 0, st: 'ice', seed: i * 1.7 + j }))
     }));
     for (const f of floes) for (const c of f.chicks) { c.x = f.x + c.off * 34; c.y = f.y; }
     const all = floes.flatMap(f => f.chicks);
     // free 空篮飞 / lower 放下 / hopin 跳进 / raise 收绳 / carry 载着飞 / deliver 放到平台 / hopout 跳出
-    let st = 'free', want = false, tm = 0, riders = [], home = 0, misses = 0, talkCd = 0, goalY = 610;
+    let st = 'free', want = false, tm = 0, riders = [], home = 0, misses = 0, far = 0, cuts = 0, talkCd = 0, goalY = DOWN;
 
     const loaded = () => riders.length > 0;
     const flying = () => st === 'free' || st === 'carry';
     const tip = () => ({ x: heli.x + Math.sin(rope.a) * rope.len, y: FLY_Y + PIVOT + Math.cos(rope.a) * rope.len });
     const seat = (c, b) => ({ x: b.x + c.off * 23, y: b.y + 6 });
     const nearestFloe = x => floes.filter(f => !f.empty).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
-    const aim = x => { heli.tx = clamp(x, 130, 1050); };
+    const aim = x => { heli.tx = clamp(x, at(130, 100), at(1050, 645)); };
     const softSay = k => { if (talkCd <= 0) { talkCd = 3.5; g.say(k); } };
     const startHop = () => riders.forEach(c => { c.fx = c.x; c.fy = c.y; c.st = 'hop'; });
 
@@ -628,12 +635,12 @@
       if (!flying()) return;
       aim(x);
       if (loaded()) {
-        if (heli.tx < 430) { heli.tx = DECK_X; want = true; }
+        if (heli.tx < EDGE || ++far >= 3) { heli.tx = DECK_X; want = true; far = 0; } // 三次还没到，就自己飞过去
         else { rope.va += 1.2; sfx('oops'); softSay('hoist.far'); }
         return;
       }
       const f = nearestFloe(x);
-      goalY = 610;
+      goalY = DOWN;
       if (f && Math.abs(f.x - heli.tx) < SNAP + misses * 60) { heli.tx = f.x; goalY = f.y; } // 多试几次就更容易对准
       want = true;
     }
@@ -643,7 +650,7 @@
       tm += dt;
       if (flying()) {
         if (want && Math.abs(heli.x - heli.tx) < 6 && Math.abs(heli.vx) < 60) {
-          want = false; tm = 0; sfx('hoist');
+          want = false; cuts = 0; tm = 0; sfx('hoist');
           st = loaded() ? 'deliver' : 'lower';
         }
       } else if (st === 'lower') {
@@ -678,7 +685,7 @@
       } else if (st === 'hopout') {
         const k = clamp(tm / 0.55, 0, 1);
         riders.forEach((c, i) => {
-          const sx = 145 + (home + i) * 62;
+          const sx = at(145, 40) + (home + i) * at(62, 46);
           c.x = c.fx + (sx - c.fx) * k;
           c.y = c.fy + (DECK_Y - 38 - c.fy) * k - Math.sin(k * Math.PI) * 60;
         });
@@ -710,10 +717,11 @@
       ctx.restore();
     }
     function platform(ctx) {
-      ctx.save();
+      const low = CP.frame().b + 20;
+      ctx.save(); ctx.translate(at(0, -177), 0);
       ctx.beginPath(); ctx.moveTo(-500, DECK_Y); ctx.lineTo(372, DECK_Y);
       ctx.quadraticCurveTo(404, DECK_Y + 16, 372, DECK_Y + 52);
-      ctx.quadraticCurveTo(340, 600, 362, 730); ctx.lineTo(-500, 730); ctx.closePath();
+      ctx.quadraticCurveTo(340, DECK_Y + 160, 362, DECK_Y + 290); ctx.lineTo(362, low); ctx.lineTo(-500, low); ctx.closePath();
       blob(ctx, '#bfe3f5', 6);
       ctx.beginPath(); ctx.moveTo(-500, DECK_Y - 6); ctx.lineTo(374, DECK_Y - 6);
       ctx.quadraticCurveTo(410, DECK_Y + 30, 350, DECK_Y + 32);
@@ -731,7 +739,7 @@
       ctx.restore();
     }
     function floe(ctx, f) {
-      const w = f.num > 1 ? 92 : 68, top = f.y + 34, h = 694 - top;
+      const w = f.num > 1 ? at(92, 78) : at(68, 55), top = f.y + 34, h = at(694, 1245) - top;
       ctx.save();
       rr(ctx, f.x - w, top, w * 2, h, 22); blob(ctx, '#bfe3f5', 5);
       rr(ctx, f.x - w - 5, top - 6, w * 2 + 10, 28, 14);
@@ -743,9 +751,9 @@
       hello: 'hoist.hello',
       hint: () => loaded() ? 'hoist.carryHint' : 'hoist.hint',
       busy: () => !flying() || want,
-      down(x) { if (flying()) { want = false; aim(x); } },
-      move(x) { if (flying()) { want = false; aim(x); } },
-      up: release,
+      down(x) { if (flying() && !(want && ++cuts > 3)) { want = false; aim(x); } }, // 连着点会改主意，但改三次以后就先放下去
+      move(x) { if (flying() && !want) aim(x); },
+      up(x) { if (!want) release(x); },
       tick(dt) {
         talkCd -= dt;
         // 直升机平滑跟手
@@ -765,7 +773,7 @@
       draw(ctx) {
         CP.art.ground(ctx, 'hoist');
         platform(ctx);
-        CP.art.resident(ctx, 'hoist', 66, DECK_Y + 6 - (g.over ? hop(g.t) : 0), 0.8, { happy: home > 0, wave: loaded() || g.over });
+        CP.art.resident(ctx, 'hoist', at(66, 95), at(DECK_Y + 6, 1240) - (g.over ? hop(g.t) : 0), at(0.8, 0.95), { happy: home > 0, wave: loaded() || g.over });
         floes.forEach(f => floe(ctx, f));
         for (const c of all) {
           if (c.st === 'ride' || c.st === 'hop') continue;
@@ -787,12 +795,12 @@
       },
       hand(ctx, p) {
         const f = nearestFloe(heli.x);
-        const x = loaded() ? DECK_X : f ? f.x : 640;
-        if (Math.abs(x - heli.x) > 60 && !g.held) handDrag(ctx, { x: heli.x, y: 260 }, { x, y: 330 }, p);
-        else handTap(ctx, x, 330, p);
+        const x = loaded() ? DECK_X : f ? f.x : MID, y = at(330, 460);
+        if (Math.abs(x - heli.x) > 60 && !g.held) handDrag(ctx, { x: heli.x, y: y - 70 }, { x, y }, p);
+        else handTap(ctx, x, y, p);
       }
     };
-  });
+  }, true);
 
   // ==================== 3. 星星岛：按数字点亮星星 ====================
   // 八种原创图形，每种五颗星；按完成次数轮换，四次玩遍
@@ -807,7 +815,9 @@
     { id: 'tree', color: '#7ccf86', pts: [[640, 140], [850, 390], [735, 560], [545, 560], [430, 390]] }
   ];
   define('stars', g => {
-    const ROUNDS = 2, TX = 160, TY = 510;
+    const ROUNDS = 2, TX = at(160, 170), TY = at(510, 1010), HOST = at([1120, 665], [545, 1150]);
+    // 图案按横版坐标写，竖版放大 1.3 倍挪到上半屏
+    const Z = at(1, 1.3), OX = at(0, 360 - 640 * Z), OY = at(0, 530 - 350 * Z);
     let r = 0, pat, stars, lit, show = 0, line = 1, wrong = false, reachTo = null;
 
     function load() {
@@ -816,7 +826,7 @@
       const k = Math.floor(Math.random() * 5); // 从哪颗开始数，每次不同
       stars = pat.pts.map((_, i) => {
         const p = pat.pts[(i + k) % 5];
-        return { x: p[0], y: p[1], n: i + 1, wob: 0, pop: 0 };
+        return { x: p[0] * Z + OX, y: p[1] * Z + OY, n: i + 1, wob: 0, pop: 0 };
       });
     }
     load();
@@ -835,7 +845,7 @@
     function picture(ctx, k) {
       const poly = (...p) => { ctx.beginPath(); p.forEach(q => ctx.lineTo(q[0], q[1])); ctx.closePath(); };
       let fx = 640, fy = 0;
-      ctx.save(); ctx.globalAlpha = k;
+      ctx.save(); ctx.globalAlpha = k; ctx.translate(OX, OY); ctx.scale(Z, Z);
       switch (pat.id) {
         case 'house':
           poly([440, 540], [440, 310], [840, 310], [840, 540]); blob(ctx, '#ffe9c2', 6);
@@ -929,7 +939,7 @@
       },
       draw(ctx) {
         CP.art.ground(ctx, 'stars');
-        CP.art.resident(ctx, 'stars', 1120, 665 - (show ? hop(g.t) : 0), 0.95, { happy: lit > 0, wave: !!show });
+        CP.art.resident(ctx, 'stars', HOST[0], HOST[1] - (show ? hop(g.t) : 0), 0.95, { happy: lit > 0, wave: !!show });
         pilot(ctx, TX, TY - (show ? hop(g.t) : 0), 0.85, { mode: 'robot', happy: lit > 0, noArm: !!reachTo });
         if (show) picture(ctx, clamp(show * 1.5, 0, 1));
         // 连线
@@ -959,16 +969,17 @@
       },
       hand(ctx, p) { const s = stars[lit]; if (s) handTap(ctx, s.x, s.y + 12, p); }
     };
-  });
+  }, true);
 
   // ==================== 4. 贝壳湾：跟着贝壳唱歌 ====================
   define('shells', g => {
     const COL = ['#ff8f7a', '#ffcf5a', '#7fd6a4', '#7fb8f2'];
-    const shells = COL.map((color, i) => ({ i, color, x: 150 + i * 245, y: 550, on: 0, wob: 0 }));
+    const shells = COL.map((color, i) => ({ i, color, x: at(150 + i * 245, 190 + i % 2 * 340), y: at(550, 985 + (i >> 1) * 205), on: 0, wob: 0 }));
+    const HOST = at([1135, 640], [360, 850]), PEARL = at([517, 330, 74, 24], [360, 450, 100, 34]); // 螃蟹；小珍珠：中心、间距、大小
     const LENS = [[1, 2, 3], [2, 3, 4], [3, 4, 5]][g.level];
     // compose 大人出题 / wait 等一句话 / demo 贝壳唱 / input 孩子唱 / win
     let st = 'wait', round = 0, seq = [], pos = 0, di = 0, wrong = false, replay = 0, notes = [];
-    let tm = 0, limit = 8, ready = false, ticket = 0;
+    let tm = 0, limit = 8, ready = false, ticket = 0, stuck = 0;
 
     // 等一句话说完再唱；ready 由语音触发，limit 秒兜底
     function talkThen(key, max) {
@@ -1022,7 +1033,7 @@
       down(x, y) {
         const s = near(shells, x, y, 122);
         if (!s) {
-          if (st === 'input' && x > 1020 && y > 400) { di = 0; talkThen('shells.again', 4.5); } // 点螃蟹可以重听，进度保留
+          if (st === 'input' && at(x > 1020 && y > 400, dist(x, y, HOST[0], HOST[1] - 80) < 150)) { di = 0; talkThen('shells.again', 4.5); } // 点螃蟹可以重听，进度保留
           return;
         }
         sing(s); // 什么时候点都会唱
@@ -1033,10 +1044,10 @@
         }
         if (st !== 'input') return;
         if (s.i !== seq[pos]) { // 只重播当前这个音，前面唱对的都算数
-          s.wob = 1; wrong = true; g.miss(); replay = 1; g.say('shells.hear');
+          s.wob = 1; wrong = true; stuck++; g.miss(); replay = replay || 1; g.say('shells.hear');
           return;
         }
-        pos++; wrong = false; replay = 0;
+        pos++; stuck = 0; wrong = false; replay = 0;
         if (pos >= seq.length) { st = 'win'; tm = 0; }
       },
       tick(dt) {
@@ -1054,7 +1065,10 @@
             if (g.two) { g.setTurn(true); g.say('turn.kid'); } else g.say('shells.go');
           }
         } else if (st === 'input') {
-          if (replay > 0 && (replay -= dt) <= 0) sing(shells[seq[pos]]);
+          if (replay > 0 && (replay -= dt) <= 0) {
+            sing(shells[seq[pos]]);
+            if (stuck >= 3) { stuck = 0; wrong = false; if (++pos >= seq.length) { st = 'win'; tm = 0; } } // 同一个音错三次，贝壳自己唱过去
+          }
         } else if (st === 'win' && tm > 0.6) {
           sfx('good'); shells.forEach(s => burst(s.x, s.y - 40, s.color, 8));
           round++;
@@ -1064,12 +1078,12 @@
       },
       draw(ctx) {
         CP.art.ground(ctx, 'shells');
-        CP.art.resident(ctx, 'shells', 1135, 640 - (g.over ? hop(g.t) : 0), 0.95, { happy: st !== 'wait', wave: st === 'input' || g.over, talk: st === 'wait' });
+        CP.art.resident(ctx, 'shells', HOST[0], HOST[1] - (g.over ? hop(g.t) : 0), at(0.95, 1.15), { happy: st !== 'wait', wave: st === 'input' || g.over, talk: st === 'wait' });
         const total = LENS[Math.min(round, 2)];
         const shown = st === 'compose' ? seq.length : st === 'demo' ? di : pos;
         // 本轮的小珍珠：唱到第几个
         for (let i = 0; i < total; i++) {
-          ctx.save(); ctx.beginPath(); ctx.arc(517 + (i - (total - 1) / 2) * 74, 330, st === 'input' && i === pos ? 28 + Math.sin(g.t * 5) * 2 : 24, 0, TAU);
+          ctx.save(); ctx.beginPath(); ctx.arc(PEARL[0] + (i - (total - 1) / 2) * PEARL[2], PEARL[1], st === 'input' && i === pos ? PEARL[3] + 4 + Math.sin(g.t * 5) * 2 : PEARL[3], 0, TAU);
           blob(ctx, i < shown || g.over ? COL[seq[i]] : '#fffaf0', 5); ctx.restore();
         }
         // 需要时让正确的贝壳发光带路
@@ -1094,24 +1108,25 @@
         if (s) handTap(ctx, s.x, s.y + 20, p);
       }
     };
-  });
+  }, true);
 
   // ==================== 5. 积木岛：吊着积木补小桥 ====================
   define('bridge', g => {
-    const TOP = 390, HY = 457, SNAP = [165, 135, 115][g.level];
+    const TOP = at(390, 740), HY = TOP + 67, L = at(236, 92), RIVER = at(540, 890), SNAP = [165, 135, 115][g.level];
     // 六种形状里每次挑四种，桥洞和托盘的顺序都随机
     const KINDS = CP.util.shuffle([
       { k: 'circle', color: '#ff8b7b' }, { k: 'square', color: '#6db7ee' }, { k: 'triangle', color: '#ffc94f' },
       { k: 'star', color: '#7fce8c' }, { k: 'heart', color: '#ff9f6b' }, { k: 'plus', color: '#a9a2ee' }
     ]).slice(0, 4);
-    const holes = KINDS.map((d, i) => ({ d, x: 355 + i * 190, y: HY, full: false, glow: 0 }));
+    const holes = KINDS.map((d, i) => ({ d, x: at(355 + i * 190, 162 + i * 132), y: HY, full: false, glow: 0 }));
     let order = CP.util.shuffle([0, 1, 2, 3]);
     if (order.every((v, i) => v === i)) order = [1, 0, 3, 2]; // 避免正好上下对齐
     const pieces = order.map((k, i) => {
-      const x = 340 + i * 200;
-      return { d: KINDS[k], hole: holes[k], x, y: 630, hx: x, hy: 630, done: false, err: false, wob: 0, pop: 0 };
+      const x = at(340 + i * 200, 225 + i % 2 * 270), y = at(630, 1035 + (i >> 1) * 150);
+      return { d: KINDS[k], hole: holes[k], x, y, hx: x, hy: y, tries: 0, done: false, err: false, wob: 0, pop: 0 };
     });
-    const heli = { x: 640, y: 165, vx: 0 };
+    const MID = CP.W / 2, AIR = at([120, 165, 250], [250, 400, 540]); // 主角的高度：最高、平时、最低
+    const heli = { x: MID, y: AIR[1], vx: 0 };
     let drag = null, ox = 0, oy = 0, placed = 0, walk = 0, stepT = 0, holdT = 0, hook = 0;
 
     function shape(ctx, k, R) {
@@ -1156,14 +1171,14 @@
         if (!drag) return;
         ox = drag.x - x; oy = drag.y - y; holdT = 0; hook = 0; sfx('hoist');
       },
-      move(x, y) { if (drag) { drag.x = clamp(x + ox, 60, 1220); drag.y = clamp(y + oy, 60, 670); } },
+      move(x, y) { if (drag) { drag.x = clamp(x + ox, 60, CP.W - 60); drag.y = clamp(y + oy, 60, CP.H - 50); } },
       up() {
         const p = drag; drag = null;
         if (!p) return;
         const d = dist(p.x, p.y, p.hole.x, p.hole.y);
         const other = near(holes.filter(h => !h.full && h !== p.hole), p.x, p.y, 130);
         // 以自己的洞为准，吸附范围大；明显放到别的洞上才提醒
-        if (d < SNAP && !(other && dist(p.x, p.y, other.x, other.y) < d)) {
+        if (++p.tries > 3 || (d < SNAP && !(other && dist(p.x, p.y, other.x, other.y) < d))) { // 试了三次还没对，就自己回家
           p.done = true; p.pop = 1; p.hole.full = true; placed++;
           sfx('drop'); sfx('good'); burst(p.hole.x, p.hole.y, p.d.color, 16);
           g.say(placed === 4 ? 'bridge.fixed' : placed === 3 ? 'bridge.last' : 'bridge.good');
@@ -1183,8 +1198,8 @@
           p.x += (tx - p.x) * f; p.y += (ty - p.y) * f;
         }
         // 主角在积木上方跟着飞；没有积木时停在空中等
-        const gx = drag ? drag.x : 640 + Math.sin(g.t * 0.8) * 40;
-        const gy = drag ? clamp(drag.y - 205, 120, 250) : 165;
+        const gx = drag ? drag.x : MID + Math.sin(g.t * 0.8) * 40;
+        const gy = drag ? clamp(drag.y - 205, AIR[0], AIR[2]) : AIR[1];
         const q = 1 - Math.exp(-dt * (drag ? 11 : 3)), x0 = heli.x;
         heli.x += (gx - heli.x) * q; heli.y += (gy - heli.y) * q;
         heli.vx += ((heli.x - x0) / Math.max(dt, 1e-3) - heli.vx) * f;
@@ -1200,31 +1215,31 @@
         CP.art.ground(ctx, 'bridge');
         ctx.save();
         // 小河
-        ctx.fillStyle = '#8fd6ee'; CP.flood(ctx, 540, 180 + CP.view.my);
+        ctx.fillStyle = '#8fd6ee'; CP.flood(ctx, RIVER);
         ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 6; ctx.lineCap = 'round';
-        for (let i = 0; i < 9; i++) {
-          const x = (i * 170 + g.t * 26) % 1530 - 100, y = 566 + (i % 3) * 58;
+        for (let i = 0; i < 9 * at(1, 3); i++) {
+          const x = (i * 170 + g.t * 26) % 1530 - 100, y = RIVER + 26 + (i % at(3, 8)) * 58;
           ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 22, y - 10, x + 44, y); ctx.stroke();
         }
         // 两岸
         for (const m of [0, 1]) {
-          ctx.save(); if (m) { ctx.translate(1280, 0); ctx.scale(-1, 1); }
-          rr(ctx, -540, TOP, 790, 900, 34); blob(ctx, '#d9a878', 6);
-          rr(ctx, -540, TOP, 790, 48, 24); blob(ctx, '#8ed07c', 6);
+          ctx.save(); if (m) { ctx.translate(CP.W, 0); ctx.scale(-1, 1); }
+          rr(ctx, -540, TOP, 554 + L, 900, 34); blob(ctx, '#d9a878', 6);
+          rr(ctx, -540, TOP, 554 + L, 48, 24); blob(ctx, '#8ed07c', 6);
           ctx.restore();
         }
         // 桥面
-        rr(ctx, 236, TOP, 808, 132, 22); blob(ctx, '#e9bd84', 6);
+        rr(ctx, L, TOP, CP.W - L * 2, 132, 22); blob(ctx, '#e9bd84', 6);
         for (const h of holes) {
           ctx.save(); ctx.translate(h.x, h.y); shape(ctx, h.d.k, 59 + h.glow * Math.sin(g.t * 6) * 3);
           blob(ctx, h.glow > 0 ? '#fff3a8' : '#8a6248', 6); ctx.restore();
         }
         // 积木托盘
-        if (placed < 4) { rr(ctx, 246, 556, 788, 150, 40); ctx.globalAlpha = 0.85; ctx.fillStyle = '#fff6e2'; ctx.fill(); ctx.globalAlpha = 1; }
+        if (placed < 4) { rr(ctx, ...at([246, 556, 788, 150], [125, 950, 470, 320]), 40); ctx.globalAlpha = 0.85; ctx.fillStyle = '#fff6e2'; ctx.fill(); ctx.globalAlpha = 1; }
         ctx.restore();
         pieces.forEach(p => { if (p !== drag) drawPiece(ctx, p); });
-        const ex = 118 + 1040 * walk, moving = walk > 0 && walk < 1;
-        CP.art.resident(ctx, 'bridge', ex, TOP + 10 - (moving ? Math.abs(Math.sin(g.t * 6.3)) * 12 : g.over ? hop(g.t) : 0), 0.95, { happy: placed > 0, wave: g.over || (!placed && g.t < 4) });
+        const ex = at(118 + 1040 * walk, 100 + 530 * walk), moving = walk > 0 && walk < 1;
+        CP.art.resident(ctx, 'bridge', ex, TOP + 10 - (moving ? Math.abs(Math.sin(g.t * 6.3)) * 12 : g.over ? hop(g.t) : 0), at(0.95, 0.85), { happy: placed > 0, wave: g.over || (!placed && g.t < 4) });
         const hy = heli.y + Math.sin(g.t * 2) * 5;
         if (drag) { // 吊绳和小夹子
           const y0 = hy + 40, x1 = heli.x + (drag.x - heli.x) * hook, y1 = y0 + (drag.y - 52 - y0) * hook;
@@ -1233,7 +1248,7 @@
           ctx.restore(); drawPiece(ctx, drag);
           ctx.save(); ctx.beginPath(); ctx.arc(x1, y1, 13, 0, TAU); blob(ctx, '#ffb13b'); ctx.restore();
         }
-        pilot(ctx, heli.x, hy, 0.7, { mode: 'heli', tilt: clamp(heli.vx / 900, -0.2, 0.2), happy: placed > 0 || !!drag });
+        pilot(ctx, heli.x, hy, at(0.7, 0.85), { mode: 'heli', tilt: clamp(heli.vx / 900, -0.2, 0.2), happy: placed > 0 || !!drag });
         dots(ctx, placed, 4, '#6db7ee');
       },
       hand(ctx, p) {
@@ -1241,5 +1256,5 @@
         if (q) handDrag(ctx, { x: q.x, y: q.y }, { x: q.hole.x, y: q.hole.y }, p);
       }
     };
-  });
+  }, true);
 })();

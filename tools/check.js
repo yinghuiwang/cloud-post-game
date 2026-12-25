@@ -22,8 +22,8 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
 
   const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, channel: process.env.CHROME ? undefined : 'chrome', args: ['--mute-audio'] });
   const url = pathToFileURL(path.join(root, 'index.html')).href;
-  async function open() {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  async function open(tall) {
+    const page = await browser.newPage({ viewport: tall ? { width: 720, height: 1280 } : { width: 1280, height: 720 } });
     page.errs = new Set();
     page.on('pageerror', e => page.errs.add(e.message));
     await page.goto(url);
@@ -32,8 +32,8 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
   }
   const page = await open();
   if (page.errs.size) { fail('页面加载报错：' + [...page.errs].join('；')); await browser.close(); process.exit(1); }
-  const all = await page.evaluate(() => ({ heroes: CP.heroIds, missions: Object.keys(CP.missions) }));
-  const unknown = want.filter(k => !all.heroes.includes(k) && !all.missions.includes(k));
+  const all = await page.evaluate(() => ({ heroes: CP.heroIds, missions: Object.keys(CP.missions), games: Object.keys(CP.minigames).filter(k => !CP.missions[k]), tall: Object.keys(CP.minigames).filter(k => CP.minigames[k].tall) }));
+  const unknown = want.filter(k => !all.heroes.includes(k) && !all.missions.includes(k) && !all.games.includes(k));
   if (unknown.length) fail('没有登记：' + unknown.join('、'));
   const pick = list => want.length ? list.filter(k => want.includes(k)) : list;
   if (!bad) pass(`${all.heroes.length} 位角色、${all.missions.length} 个任务都已登记`);
@@ -87,22 +87,22 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
   }
 
   // ───────── 任务 ─────────
-  async function trial(id, level, two) {
-    const p = await open();
+  async function trial(id, level, two, tall, times = 0) {
+    const p = await open(tall);
     try {
-      const r = await p.evaluate(async ([id, level, two]) => {
+      const r = await p.evaluate(async ([id, level, two, times]) => {
         CP.paused = true; CP.audio.stopSay();
-        const m = CP.missions[id], RES = ['rain', 'hoist', 'stars', 'shells', 'bridge', 'boss'], issues = [];
+        const m = CP.missions[id] || { host: 'rain', ground: 'rain', name: '小岛' }, RES = ['rain', 'hoist', 'stars', 'shells', 'bridge', 'boss'], issues = [];
         for (const k of [m.by, ...(m.crew || [])]) if (k && !CP.heroIds.includes(k)) issues.push(`by 里没有这个角色：${k}`);
         if (!RES.includes(m.host)) issues.push(`host 要用现有居民：${RES.join(' ')}`);
         if (!RES.slice(0, 5).includes(m.ground)) issues.push(`ground 要用现有场景：${RES.slice(0, 5).join(' ')}`);
         if (!m.name || m.name.length > 5) issues.push('name 要 1~5 个字，太长按钮放不下');
         if (issues.length) return { issues };
         if (m.by) CP.save.hero = m.by;
-        const c = document.createElement('canvas'); c.width = 1280; c.height = 720; const ctx = c.getContext('2d');
+        const c = document.createElement('canvas'); c.width = CP.W; c.height = CP.H; const ctx = c.getContext('2d');
         let seed = 7 + level * 13 + (two ? 5 : 0), done = 0, t = 0, shot = '', said = 0, path = null, wait = 0.5;
         const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, R = (a, b) => a + rnd() * (b - a);
-        const g = CP.minigames[id].create({ level, times: 0, two, say: () => { said++; return Promise.resolve(); }, done: () => done++ });
+        const g = CP.minigames[id].create({ level, times, two, say: () => { said++; return Promise.resolve(); }, done: () => done++ });
         CP.hero.warm(CP.save.hero);
         const dt = 1 / 30;
         // 随机乱点乱划，模拟还不会玩的孩子
@@ -110,9 +110,9 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
           t += dt; CP.time += dt;
           if (path) { path.k = Math.min(1, path.k + dt / path.d); const [x, y] = [0, 1].map(j => path.a[j] + (path.b[j] - path.a[j]) * path.k); if (g.move) g.move(x, y); if (path.k === 1) { if (g.up) g.up(x, y); path = null; wait = R(0.1, 0.4); } }
           else if ((wait -= dt) < 0) {
-            const a = [R(60, 1150), R(130, 690)];
+            const a = [R(60, CP.W - 60), R(130, CP.H - 30)];
             g.down(...a);
-            if (rnd() < 0.5) { if (g.up) g.up(...a); wait = R(0.1, 0.4); } else path = { a, b: [R(60, 1150), R(130, 690)], k: 0, d: R(0.25, 0.9) };
+            if (rnd() < 0.5) { if (g.up) g.up(...a); wait = R(0.1, 0.4); } else path = { a, b: [R(60, CP.W - 60), R(130, CP.H - 30)], k: 0, d: R(0.25, 0.9) };
           }
           g.update(dt);
           if (i % 5 === 0) g.draw(ctx);
@@ -126,7 +126,7 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
         const h0 = said; const idle = CP.minigames[id].create({ level, times: 1, two, say: () => { said++; return Promise.resolve(); }, done() {} });
         for (let i = 0; i < 30 * 30; i++) { CP.time += dt; idle.update(dt); if (i % 10 === 0) idle.draw(ctx); if (i % 60 === 0) await new Promise(ok => setTimeout(ok)); }
         return { issues, done, sec, hints: said - h0, shot };
-      }, [id, level, two]);
+      }, [id, level, two, times]);
       return { ...r, errs: [...p.errs] };
     } catch (e) { return { issues: ['运行报错：' + e.message.split('\n').slice(0, 3).join(' ')], errs: [...p.errs] }; }
     finally { await p.close(); }
@@ -146,12 +146,16 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
       return n === 1 && !p.errs.size ? '' : `奖章 ${n}，报错 ${[...p.errs].join('；') || '无'}`;
     } catch (e) { return e.message.split('\n')[0]; } finally { await p.close(); }
   }
-  for (const id of pick(all.missions)) {
-    console.log('任务 ' + id);
-    const runs = [[0, false], [1, false], [2, false], [0, true]]; // 四页并行
-    const [f, ...rs] = await Promise.all([flow(id), ...runs.map(q => trial(id, ...q))]);
+  for (const id of pick([...all.games, ...all.missions])) {
+    const job = all.missions.includes(id), tall = all.tall.includes(id);
+    console.log((job ? '任务 ' : '小岛 ') + id);
+    if (!tall) warn('还没有竖版排版，竖着拿时会横着显示');
+    // 几页并行；第四个数是不是竖版
+    const runs = [[0, false], [1, false], [2, false], [0, true], ...(tall ? [[1, false, true], [0, true, true]] : [])];
+    if (id === 'rain') runs.push([0, false, false, 1], [1, false, true, 1]); // 萝卜岛隔一次换成客人吃饭
+    const [f, ...rs] = await Promise.all([job ? flow(id) : '', ...runs.map(q => trial(id, ...q))]);
     rs.forEach((r, i) => {
-      const tag = `难度 ${runs[i][0]}${runs[i][1] ? '（两人）' : ''}`;
+      const tag = `${runs[i][2] ? '竖版' : ''}难度 ${runs[i][0]}${runs[i][1] ? '（两人）' : ''}${runs[i][3] ? '（第二种玩法）' : ''}`;
       const probs = [...new Set([...r.issues, ...r.errs])];
       if (probs.length) return fail(tag + '：' + probs.join('；'));
       if (r.shot) fs.writeFileSync(path.join(out, `mission-${id}-${i}.png`), Buffer.from(r.shot.split(',')[1], 'base64'));
@@ -160,7 +164,7 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
       else if (!r.hints) fail(`${tag}：停手不动时没有提示语`);
       else { pass(`${tag}：乱点约 ${r.sec} 秒完成`); if (r.sec > 120) warn('偏久，建议放宽判定'); if (r.sec < 10) warn('偏短，孩子可能觉得没玩够'); }
     });
-    if (f) fail('正式流程：' + f); else pass('亮相 → 任务 → 庆祝 → 奖章');
+    if (f) fail('正式流程：' + f); else if (job) pass('亮相 → 任务 → 庆祝 → 奖章');
     console.log(`  → 看图 ${path.join(out, `mission-${id}-*.png`)}`);
   }
 

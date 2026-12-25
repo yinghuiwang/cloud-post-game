@@ -65,7 +65,7 @@ title、map、fly、arrive、game、party、book、paint、parent 场景。
 
 ## 屏幕与安装
 
-- 舞台固定 1280×720，居中并避开安全区；画布铺满屏幕，舞台外的边由 `core.js` 取边缘颜色延伸。触屏竖着拿时整个画面横过来。换算都在 `CP.view`，场景里只用舞台坐标。
+- 舞台居中并避开安全区，横竖各一套排版（见“两种舞台”）。小游戏进行中不换方向：转了屏幕，画面相对手机不动；没有竖版的小游戏竖着拿时横着显示。换算都在 `CP.view`，场景里只用舞台坐标。
 - 打包时生成 `manifest.webmanifest` 和 `sw.js`（模板 `tools/sw.js`）。页面先联网、没网用存好的；脚本和配音带指纹，存过就直接用。从主屏幕打开时才在后台存全部配音。
 
 ## 奖励约定
@@ -139,7 +139,14 @@ title、map、fly、arrive、game、party、book、paint、parent 场景。
 - `CP.hero.draw(ctx,id,x,y,s,o)`：中心点，s=1 时直升机约 300 宽、220 高，机器人约 280 高。`o={mode:'heli'|'robot', morph:0..1, sup:0..1（需 morph:1）, power:0..1 喷焰, tilt, happy, sleepy, talk, hat, paint, noArm}`。直升机机头朝右；超级形态正面朝前，向右飞时 tilt 约 0.45。正在说话的角色会自动动嘴（`CP.speaking`）。
 - `CP.hero.portrait(ctx,id,x,y,r,{on,happy})` 圆头像；`reach(ctx,id,x1,y1,x2,y2,grab)` 机械臂；`energy(ctx,x,y,s)` 能量核；`hoop(ctx,x,y,s,front,lit)` 灯环；`pad(ctx,x,y,s,{wind,glow})` 停机坪；`warm(id)` 预热贴图。
 - 清晰度：画布按屏幕真实像素画（最多约 800 万像素），连续掉帧时自动降一档；角色贴图放大时换用高清版。主画布不要开 `imageSmoothingQuality = 'high'`，高分屏会从 60 帧掉到 10 帧。
-- 铺满屏幕：舞台是 1280×720，手机横屏两侧还会多出 `CP.view.mx`（最宽约 260）。背景必须画到屏幕边：整宽铺色用 `CP.flood(ctx, y, h)`，1280 宽的静态背景图用 `CP.wide(ctx, img)`，自己画的把范围加上 `CP.bleed()`。从屏幕外飞进、飞出的位置也要加上 `CP.view.mx`。`CP.debugEdge = true` 会把没画到的边标成洋红色。
+- **两种舞台**：横版 `CP.W×CP.H` = 1280×720，竖版 = 720×1280，`CP.tall` 为真时是竖版。屏幕比例和舞台不同，舞台外还会露出 `CP.view.mx`（左右各）和 `CP.view.my`（上下各，iPad 横屏约 120，手机竖屏约 140），`CP.frame()` 给出露出来的整块范围 `{l,t,r,b,w,h}`（舞台坐标）。
+- **背景要画满整块屏幕，上下左右都要**：
+  - 静态背景用 `CP.backdrop(ctx, 键, (c, f) => {…})`：按屏幕像素只画一次再贴上去，不发糊。`f` 是 `CP.frame()`。内容会变时换一个键（最多留三张，别每帧换键）。
+  - 整宽铺色用 `CP.flood(ctx, y, h)`：碰到舞台顶/底时会自动铺到屏幕顶/底；不写 y、h 就是整块屏幕。
+  - `CP.wide` 是旧办法（只补左右），新代码不要用。
+  - `CP.art.sky / ground` 已经处理好；竖版地面整体下移 340，地平线约 y=860，左右各裁 280。
+  - 从屏幕外进出的位置加上 `CP.view.mx` / `my`。`CP.debugEdge = true` 会把没画到的地方标成洋红色。
+- **小游戏竖版**：`mission(id, { …, tall: true }, g => …)`。`setup(g)` 每局重跑，进行中方向不会变，所以在 setup 里用 `at(横, 竖)`（`CP.kit.at`）取坐标就行；文件加载时算好的常量不能依赖方向，要挪进 setup。横版的位置和手感保持原样。竖版不是把横版缩小：东西和横版一样大或更大，往高处摆开，占满 720×1280；左上角圆点、右上角回家按钮（655,62，半径 60）要让开；常用的东西放在 y 700~1200，拇指够得着。
 - 角色细节：零件表里加 `fine: { heli, chest }`，用 `CP.hero.svg` 的 `seam`（面板缝）、`rivets(x1,y1,x2,y2,n)`、`vent(x,y,w,h,n)`。
 - `CP.kit`（minigames.js）：`mission(id, 信息, g => ({hello, hint(), busy?(), tick(dt), draw(ctx), down, move, up, hand(ctx,p)}))`、`lines({键:[...]})`、`say(who, ...文本)`（生成 lines 的值）、`pilot, dots, handTap, handDrag, hop, near, blob, rr, clamp, dist, sfx, burst…`。define 已负责单指过滤、闲置提示、两人轮流、`g.finish(键)` 和难度 `g.level`，请参照 minigames.js 里现有五个游戏的写法。
 - 任务文件：`js/missions/<id>.js`，每个一个 IIFE，各自登记台词，只用 `CP.kit`、`CP.art`、`CP.hero`、`CP.fx`、`CP.util`。
