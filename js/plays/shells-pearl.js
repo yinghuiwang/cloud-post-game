@@ -40,8 +40,8 @@
         if (st === 'show' && tm > (round ? 2.6 : 3.8)) { home().want = 0; st = 'hide'; tm = 0; sfx('drop'); }
         else if (st === 'hide' && tm > 0.9) { st = 'mix'; left = SW[round]; swap(); }
         else if (st === 'mix') { sw.t += dt / T; const k = CP.util.ease(clamp(sw.t, 0, 1)), h = Math.sin(k * Math.PI) * 74; sw.a.x = sw.ax + (sw.bx - sw.ax) * k; sw.b.x = sw.bx + (sw.ax - sw.bx) * k; sw.a.y = Y + h; sw.b.y = Y - h; if (sw.t >= 1) { const s = sw.a.slot; sw.a.slot = sw.b.slot; sw.b.slot = s; sw.a.y = sw.b.y = Y; if (--left > 0) swap(); else { st = 'ask'; tm = 0; g.wake(); g.say('pearl.ask'); } } }
-        else if (st === 'found' && tm > 2.4) { if (round === 2) { if (!g.over) g.finish('pearl.end'); } else { round++; for (const q of list) q.want = 0; pearl = Math.floor(Math.random() * n); st = 'again'; tm = 0; } }
-        else if (st === 'again' && tm > 0.7) { home().want = 1; st = 'show'; tm = 0; g.say('pearl.next'); }
+        else if (st === 'found' && tm > 2.4) { if (round === 2) { if (!g.over) g.finish('pearl.end'); } else { round++; for (const q of list) q.want = 0; st = 'again'; tm = 0; } }
+        else if (st === 'again' && tm > 0.7) { pearl = Math.floor(Math.random() * n); home().want = 1; st = 'show'; tm = 0; g.say('pearl.next'); }
       },
       draw(ctx) {
         CP.art.ground(ctx, 'shells'); CP.art.resident(ctx, 'shells', HOST[0], HOST[1] - (g.over || st === 'found' ? hop(g.t) : 0), 0.9, { happy: st === 'found' || round > 0, wave: st === 'ask', talk: CP.speaking === 'shells' }); pilot(ctx, ME[0], ME[1] + Math.sin(g.t * 2.2) * 8, 0.62, { mode: 'heli', happy: st === 'found' });

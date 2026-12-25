@@ -28,7 +28,7 @@
     for (let i = 0; i < 5; i++) { make(i % 2 ? goal() : (goal() + i) % 4); list[i].y = at(620, 1080) - i * at(80, 130); }
     function pop(b) {
       b.dead = true; CP.audio.note(b.c + (st === 'free' ? made++ % 4 : 0)); sfx('pop'); burst(b.x, b.y, COL[b.c], 14);
-      if (st === 'free') { free++; return; } if (b.c !== goal()) return;
+      if (st === 'free') { free++; return; } if (st !== 'pop' || b.c !== goal()) return; // 换旗子的那一会儿戳到的不算，不然这一轮一直换不了
       got++; dry = 0; g.turn();
       if (got >= need) { sfx('good'); burst(HOST[0], HOST[1] - 150, COL[goal()], 20); st = 'next'; tm = 0; }
     }

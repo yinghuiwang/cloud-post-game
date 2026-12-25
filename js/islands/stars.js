@@ -113,7 +113,7 @@
     function load() {
       const list = pack('stars');
       pat = list[(g.times * ROUNDS + r) % list.length];
-      lit = 0; show = 0; line = 1; wrong = false;
+      lit = 0; show = 0; line = 1; wrong = false; dry = 0; // 上一幅展示的时间不算在这一幅头上
       const k = Math.floor(Math.random() * 5); // 从哪颗开始数，每次不同
       stars = pat.pts.map((_, i) => {
         const p = pat.pts[(i + k) % 5];

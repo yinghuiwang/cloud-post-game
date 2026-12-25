@@ -33,7 +33,7 @@
     const tray = foods.map((q, i) => ({ q, x: at(640 + (i - (foods.length - 1) / 2) * 165, foods.length > 4 ? [140, 360, 580, 250, 470][i] : [230, 490, 230, 490][i]), y: at(650, i < Math.ceil(foods.length / 2) ? 960 : 1130), wob: 0, hop: 0 }));
     const NOTE = at({ x: 640, y: 120, s: 104 }, { x: 360, y: 230, s: 100 }), HOST = at([1100, 560], [628, 850]), ME = at([165, 330], [120, 430]);
     const need = [15, 20, 26][g.level]; // 要搅多少弧度
-    let at1 = 0, fly = [], soup = '#cfeaf2', goal = soup, st = 'add', turned = 0, ang = 0.6, last = null, wrong = 0, slow = 0, endT = 0, splash = 0, bowls = 0;
+    let at1 = 0, fly = [], soup = '#cfeaf2', goal = soup, from = soup, soupK = 1, st = 'add', turned = 0, ang = 0.6, last = null, wrong = 0, slow = 0, endT = 0, splash = 0, bowls = 0;
     const next = () => list[at1];
     return {
       hello: 'soup.hello', hint: () => st === 'add' ? 'soup.hint' : 'soup.stirHint', busy: () => endT > 0,
@@ -52,10 +52,10 @@
       },
       up() { last = null; },
       tick(dt) {
-        splash = Math.max(0, splash - dt * 2); soup = mix(soup, goal, Math.min(1, dt * 1.6));
+        splash = Math.max(0, splash - dt * 2); soupK = Math.min(1, soupK + dt * 0.9); soup = mix(from, goal, CP.util.ease(soupK)); // 记进度再算颜色：每帧在上一帧的颜色上挪一点，取整后会停在半路
         for (const q of tray) { q.wob = Math.max(0, q.wob - dt * 1.6); q.hop = Math.max(0, q.hop - dt * 2); }
         for (const f of fly) if ((f.t += dt) > 0.7 && !f.in) {
-          f.in = true; splash = 1; goal = f.q.color; sfx('splash'); CP.audio.note(Math.min(7, at1)); burst(POT.x, POT.y - 20, f.q.color, 14);
+          f.in = true; splash = 1; from = soup; goal = f.q.color; soupK = 0; sfx('splash'); CP.audio.note(Math.min(7, at1)); burst(POT.x, POT.y - 20, f.q.color, 14);
           if (fly.filter(k => k.in).length === len) { st = 'stir'; g.say('soup.stir'); g.wake(); } else { if (fly.length % 2) g.say('soup.good'); g.turn(); }
         }
         if (st === 'stir') {

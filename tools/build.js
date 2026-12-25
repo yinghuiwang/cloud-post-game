@@ -37,17 +37,18 @@ const box = { window: {} };
 box.CP = box.window.CP = {};
 vm.createContext(box);
 for (const f of fs.readdirSync(path.join(root, 'js')).sort()) if (/^voices(-\w+)?\.js$/.test(f)) vm.runInContext(read('js/' + f), box, { filename: f });
-const clips = Object.entries(box.CP.voiceData || {}), names = new Set();
-const stamp = crypto.createHash('sha256').update(JSON.stringify(clips)).digest('hex').slice(0, 8); // 目录带指纹，重录后不会读到旧缓存
-const voiceDir = `voice-${stamp}/`;
+const clips = Object.entries(box.CP.voiceData || {}), names = {};
+// 目录和文件名都不变，重录、加台词只换有变化的那几句：还在用旧版页面的人照样听得到，装到主屏幕的也不用整套重下。
+// 每句的内容指纹记在 list.json 里，离线脚本换版本时对比，把变了的旧缓存删掉（见 sw.js）
+const voiceDir = 'voice/';
 let clipBytes = 0;
 if (clips.length) fs.mkdirSync(path.join(out, voiceDir));
 else console.warn('提示：没有 js/voices*.js，将使用系统语音');
 for (const [key, data] of clips) {
   const n = clipName(key);
-  if (names.has(n)) throw new Error('配音文件名重复：' + key);
-  names.add(n);
+  if (n in names) throw new Error('配音文件名重复：' + key);
   const code = `CP.voiceData[${JSON.stringify(key)}]="${data}"`;
+  names[n] = crypto.createHash('sha256').update(code).digest('hex').slice(0, 6);
   clipBytes += Buffer.byteLength(code);
   fs.writeFileSync(path.join(out, voiceDir, n + '.js'), code);
 }
@@ -61,11 +62,11 @@ const tags = [clips.length ? `<script>window.CP={voiceData:{},voiceDir:"${voiceD
 fs.cpSync(path.join(root, 'icons'), path.join(out, 'icons'), { recursive: true });
 put('manifest.webmanifest', JSON.stringify({
   id: './', name: '天空有多大', short_name: '天空有多大', description: '和天心队一起送好天气、探索云海。给 3~6 岁孩子的原创小游戏', lang: 'zh-CN',
-  start_url: './', scope: './', display: 'fullscreen', display_override: ['fullscreen', 'standalone'], orientation: 'landscape',
+  start_url: './', scope: './', display: 'fullscreen', display_override: ['fullscreen', 'standalone'], orientation: 'any',
   background_color: '#8fd6ee', theme_color: '#8fd6ee', categories: ['games', 'kids', 'education'],
   icons: [['icon-192', 192, 'any'], ['icon-512', 512, 'any'], ['icon-mask-512', 512, 'maskable']].map(([f, n, purpose]) => ({ src: `icons/${f}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose }))
 }));
-if (clips.length) fs.writeFileSync(path.join(out, voiceDir, 'list.json'), JSON.stringify([...names]));
+if (clips.length) fs.writeFileSync(path.join(out, voiceDir, 'list.json'), JSON.stringify(names));
 html = html.replace('<title>', '<link rel="manifest" href="manifest.webmanifest">\n<title>');
 
 html = html.replace(/<style>([\s\S]*?)<\/style>/, (_, css) => `<style>${esbuild.transformSync(css, { ...opts, loader: 'css' }).code.trim()}</style>`)
@@ -75,8 +76,8 @@ html = html.replace(/<style>([\s\S]*?)<\/style>/, (_, css) => `<style>${esbuild.
 put('index.html', html);
 put('.nojekyll', '');
 // 离线脚本：外壳有变化就换新版本号
-const shell = ['./', 'manifest.webmanifest', ...sizes.map(q => q[0]).filter(f => /^game\./.test(f)), 'icons/icon-192.png', 'icons/icon-180.png'];
-const stampAll = crypto.createHash('sha256').update(html + JSON.stringify(shell)).digest('hex').slice(0, 8);
+const shell = ['./', 'manifest.webmanifest', ...sizes.map(q => q[0]).filter(f => /^game\./.test(f)), 'icons/icon-192.png', 'icons/icon-180.png', ...(clips.length ? [voiceDir + 'list.json'] : [])];
+const stampAll = crypto.createHash('sha256').update(html + JSON.stringify(shell) + JSON.stringify(names)).digest('hex').slice(0, 8); // 配音有变化也算新版本
 put('sw.js', read('tools/sw.js').replace('__SHELL__', JSON.stringify(shell)).replace('__VERSION__', stampAll).replace('__VOICE__', clips.length ? voiceDir : ''));
 for (const f of ['LICENSE', 'LICENSE-ART.md']) fs.copyFileSync(path.join(root, f), path.join(out, f));
 
