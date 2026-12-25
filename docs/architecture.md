@@ -1,0 +1,73 @@
+# 架构
+
+原生 JavaScript + Canvas 2D，没有运行时依赖，双击 `index.html` 就能玩。每个文件是一个普通 `<script>`，包在自己的函数里，通过 `window.CP` 互相使用。
+
+## 一个原则
+
+**加内容只加文件，不改老文件。** 角色、形态、岛民、任务、玩法、内容都是“登记”进来的，场景只读登记表，不写死任何 id。
+
+## 分层与加载顺序
+
+| 顺序 | 文件 | 负责什么 |
+|---|---|---|
+| 1 | `js/core.js` | 舞台、输入、存档、场景切换、粒子 |
+| 2 | `js/audio.js` `js/voices*.js` | 音乐、音效、配音 |
+| 3 | `js/art.js` | 岛民、小岛、天空、图标等绘制 |
+| 4 | `js/heroes.js` | 直升机引擎：零件、贴图、变身、形态 |
+| 5 | `js/heroes/` | **内容**：一位角色一个文件 |
+| 6 | `js/forms/` | **内容**：角色的其他形态 |
+| 7 | `js/residents/` | **内容**：新岛民 |
+| 8 | `js/kit.js` | 任务外壳和公共工具 `CP.kit` |
+| 9 | `js/islands/` | **内容**：五座岛的小游戏 |
+| 10 | `js/missions/` | **内容**：专长任务和合作任务 |
+| 11 | `js/plays/` | **内容**：给已有的岛或任务加玩法 |
+| 12 | `js/packs/` | **内容**：给内容表加新项 |
+| 13 | `js/scenes/` | 流程：标题、地图、机库、飞行、降落、庆祝等 |
+
+6、7、11、12 目前还没有文件，第一次用 `npm run new` 时会自动建目录。顺序由 `npm run check` 检查。
+
+## 登记表
+
+| 登记 | 读取 | 谁在用 |
+|---|---|---|
+| `CP.hero.add(id, def)` | `CP.heroIds`、`CP.hero.info` | 标题、机库、乐园 |
+| `CP.hero.form(角色, 形态, def)` | `CP.hero.forms`、`look`、`now` | 所有画角色的地方 |
+| `CP.art.addResident(id, def)` | `CP.residents`、`CP.art.residentIds()` | 任务的 `host`、乐园 |
+| `CP.kit.mission(id, meta, setup)` | `CP.missions` | 机库、地图、贴纸册、乐园 |
+| `CP.kit.play(任务, 玩法, opts, setup)` | `CP.minigames[id].plays` | 任务外壳按次数轮换 |
+| `CP.kit.pack(表, 内容)` | `CP.kit.pack(表)` | 各任务开局时读 |
+| `CP.kit.lines({…})` | `CP.lines`、`CP.linesOf(id)` | 配音工具、提前下载 |
+| `CP.islands.<id>` | `CP.islands` | 地图、飞行、贴纸册 |
+
+## 一局的流程
+
+标题 → 地图（或机库）→ 飞行 → 降落变身 → 小游戏 → 庆祝得贴纸 → 地图。任务从机库或地图进，走亮相 → 小游戏 → 庆祝得奖章。
+
+场景是 `CP.scenes.<名字> = { enter, exit, update(dt), draw(ctx), down, move, up, flip, cancel }`，用 `CP.go(名字, 参数)` 切换。共用的东西在 `CP.flow`（`js/scenes/common.js`）；几个场景都要改的数据在 `CP.flow.state`，要写 `state.xxx`，不能解构。
+
+## 形态怎么选
+
+画角色时：任务指定的 `form` → 孩子在机库里选的 `CP.save.form[角色]` → 本体。前一个没有就用下一个，所以加形态不用改任务。
+
+## 存档
+
+`localStorage` 的 `cloud-post-v1`，读写在 `js/core.js`。
+
+| 字段 | 内容 |
+|---|---|
+| `v` | 存档版本 |
+| `hero` `mates` `form` | 主角、伙伴、每位角色选的形态 |
+| `stickers` `medals` `stars` | 每座岛送过几次、每个任务做过几次、星星总数 |
+| `skill` `streak` | 每个小游戏的难度和连续顺利次数 |
+| `hat` `paint` `trail` | 帽子、桨叶颜色、拖尾 |
+| `toys` `ground` | 乐园里摆的东西（按横版坐标）和场景 |
+| `rest` `volume` `name` | 家长设置 |
+
+只加字段时给个默认值就行。改了已有字段的含义，要把 `VERSION` 加一，并在 `UPGRADE` 里写怎么转换。**孩子的贴纸和奖章不能丢**，所以已经上线的角色、任务、岛的 id 不要改名。
+
+## 已知的边界
+
+- 地图按五座岛排版，加第六座要重新设计地图，还要在 `js/art.js` 里画小岛、天空、地面和帽子。
+- 「一起出动」的四道难题固定由最初四位解决。
+- 任务名最多 5 个字，太长按钮放不下。
+- `js/scenes/fly.js` 已有约 330 行，再加飞行事件时先把事件拆成单独的文件。

@@ -1,5 +1,5 @@
 // 小游戏的公共部分：台词登记、小工具、外壳、任务登记、多种玩法、内容表、多段任务
-// 五座岛在 js/islands/，任务在 js/missions/，都通过 CP.kit 使用这里的东西，写法见 docs/EXTEND.md
+// 五座岛在 js/islands/，任务在 js/missions/，都通过 CP.kit 使用这里的东西，写法见 docs/extend/mission.md
 // 约定：没有失败；所有推进都由 update(dt) 计时，不依赖语音是否播完。
 (function () {
   'use strict';
@@ -282,7 +282,7 @@
     };
   }
 
-  // ---------- 任务登记：js/missions/<id>.js 调用，加新任务见 docs/EXTEND.md ----------
+  // ---------- 任务登记：js/missions/<id>.js 调用，加新任务见 docs/extend/mission.md ----------
   // by：擅长它的主角 id；写成数组就是合作任务，不写就由当前主角来做，这两种谁当主角都能去。thanks 由 host 来说
   // form：做这个任务时主角用哪种形态（形态 id）。pilot 自动带上，g.form 也能取到；不写就是平时的样子
   // emblem(ctx, { shape, poly })：画在以原点为中心、100×100 的格子里，不写就用星星

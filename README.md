@@ -86,24 +86,18 @@ npm run build
 
 原生 JavaScript + Canvas 2D，运行时没有任何依赖。画面全部由代码绘制，音乐和音效由 Web Audio 实时合成。
 
-| 文件 | 内容 |
+| 位置 | 内容 |
 |---|---|
-| `js/core.js` | 画布、输入、场景切换、存档、粒子 |
-| `js/scenes.js` | 地图、飞行、变身、庆祝、打扮、乐园等场景 |
-| `js/minigames.js` | 五个小游戏 |
-| `js/missions/` | 专长任务和合作任务，一个任务一个文件 |
-| `js/art.js` | 角色、场景和图标绘制 |
-| `js/heroes.js` | 直升机引擎：三种形态、变身、停机坪、能量核 |
-| `js/heroes/` | 每位主角一个文件：造型、台词、声线、飞行特效 |
-| `js/audio.js` | 音乐、音效、配音播放和家人录音 |
-| `js/voices*.js` | 角色配音，主角各一份（由工具生成，请勿手改）；打包时拆成一句一个小文件，用到才下载 |
-| `tools/new.js`、`tools/check.js` | 新建角色和任务、自动检查 |
+| `js/core.js` `js/audio.js` `js/art.js` | 舞台与存档、声音、绘制 |
+| `js/heroes.js` `js/heroes/` | 直升机引擎；一位主角一个文件 |
+| `js/kit.js` `js/islands/` `js/missions/` | 任务外壳；五座岛和十个任务，各一个文件 |
+| `js/scenes/` | 标题、地图、机库、飞行、庆祝等，一个场景一个文件 |
+| `js/voices*.js` | 角色配音（由工具生成，请勿手改） |
+| `tools/` | 新建内容、自动检查、画面对比、打包、配音 |
+| `docs/` | [全部文档](docs/README.md)：架构、扩展、规则、品牌手册 |
 | `.claude/skills/cloudpost-extend/` | 给 Claude Code 用的扩展流程 |
-| `tools/voices/` | 配音生成工具 |
-| `docs/EXTEND.md` | 怎么加新角色、新任务 |
-| `DESIGN.md` | 设计文档与模块接口 |
 
-想加新角色或新任务？用 `npm run new` 生成一个文件、`npm run check` 自动检查，见 [扩展说明](docs/EXTEND.md)。用 Claude Code 的话，直接说想加什么就行。
+想加新角色、新形态、新任务或新玩法？都只要加一个文件：用 `npm run new` 生成，`npm run check` 自动检查，见[文档](docs/README.md)。用 Claude Code 的话，直接说想加什么就行。
 
 角色配音是 AI 合成的，使用开源模型 [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS)（Apache-2.0）在本机生成，声线为全新设计，没有模仿任何真人或现有角色。
 
