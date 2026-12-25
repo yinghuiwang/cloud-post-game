@@ -82,5 +82,12 @@
     if (memo.size > 3000) memo.clear(); memo.set(key, q); return q;
   }
   const within = (l, t, r, b) => { const out = []; for (let i = Math.floor(l / CX); i <= Math.ceil(r / CX); i++) for (let j = Math.floor(t / CY); j <= Math.ceil(b / CY); j++) { const q = at(i, j); if (q) out.push(q); } return out; };
-  CP.world = { known, at, within, hash, drawLand: land };
+  // 睡着的岛盖的云被子：每朵云的位置
+  const PUFF = [[-95, 6], [-52, -52], [4, -84], [62, -50], [100, 4], [34, 16], [-32, 12]];
+  // 屏幕边上的圆气泡，尖角朝 a 指着方向；draw(ctx) 画里面的图案
+  function pin(c, x, y, a, draw) {
+    const go = (f) => { c.beginPath(); f(); c.fillStyle = '#ffffffee'; c.fill(); };
+    c.save(); c.translate(x, y); c.save(); c.rotate(a); go(() => { c.moveTo(44, -22); c.lineTo(74 + Math.sin(CP.time * 5) * 4, 0); c.lineTo(44, 22); c.closePath(); }); c.restore(); go(() => c.arc(0, 0, 54, 0, TAU)); draw(c); c.restore();
+  }
+  CP.world = { known, at, within, hash, drawLand: land, PUFF, pin };
 })();

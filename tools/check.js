@@ -200,6 +200,15 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
         await p.evaluate(() => { CP.paused = true; const n = Math.ceil(CP.lands.length / 4), c = document.createElement('canvas'); c.width = 1280; c.height = n * 260; c.style = 'position:fixed;left:0;top:0;z-index:99;background:#8fd6ee'; document.body.append(c); const x = c.getContext('2d'); CP.lands.forEach((l, i) => CP.world.drawLand(x, l, 160 + i % 4 * 320, 170 + Math.floor(i / 4) * 260, 1.1, 2)); });
         await p.setViewportSize({ width: 1280, height: Math.ceil(all.lands / 4) * 260 }); await p.screenshot({ path: path.join(out, 'explore-小岛.png') });
       }
+      // 地图：拖着看，不能误进小岛；看得到远处的岛；点气泡回到中间
+      const m = await open(tall), scene = () => m.evaluate(() => CP.sceneName);
+      await m.evaluate(() => CP.go('map', {})); await m.waitForFunction(() => CP.sceneName === 'map'); await m.waitForTimeout(700);
+      const [hx, hy] = tall ? [360, 640] : [640, 405], drag = async (dx, dy) => { await m.mouse.move(hx, hy); await m.mouse.down(); for (let i = 1; i <= 10; i++) { await m.mouse.move(hx + dx * i / 10, hy + dy * i / 10); await m.waitForTimeout(16); } await m.mouse.up(); await m.waitForTimeout(900); };
+      await drag(-300, 0); await drag(-300, -200); await drag(-300, 0);
+      const seen = await m.evaluate(() => [CP.scenes.map.far().length, CP.scenes.map.back()]); await m.screenshot({ path: path.join(out, `map-拖动${tall ? '-竖' : ''}.png`) });
+      if (await scene() !== 'map') fail(`${name}：拖动地图误进了 ${await scene()}`); else if (!seen[0] || !seen[1]) fail(`${name}：拖动后没有看到远处的岛或回家气泡`);
+      else { await m.mouse.click(seen[1].x, seen[1].y); await m.waitForTimeout(1500); if (await m.evaluate(() => CP.scenes.map.back())) fail(`${name}：点气泡没有回到天心岛`); else { await m.mouse.click(hx, hy); await m.waitForTimeout(1000); if (await scene() !== 'hangar') fail(`${name}：点天心岛没有进机库`); else pass(`${name}：地图能拖、能回家、不误点`); } }
+      if (m.errs.size) fail(`${name}地图报错：` + [...m.errs].join('；')); await m.close();
       if (p.errs.size) fail(`${name}报错：` + [...p.errs].join('；')); await p.close();
     }));
   }

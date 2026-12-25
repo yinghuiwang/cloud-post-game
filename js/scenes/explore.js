@@ -13,7 +13,7 @@
   });
   for (const q of CP.lands) q.line = L('boss', q.say);
   const DAY = ['#b4e2f6', '#d3effa'], NIGHT = ['#7fb0d8', '#9cc6e6'];
-  const PUFF = [[-95, 6], [-52, -52], [4, -84], [62, -50], [100, 4], [34, 16], [-32, 12]]; // 云被子
+  const { PUFF } = world; // 云被子
   let e, W, H, START; // START：起飞的地方，在天心岛旁边，不挡住它
   CP.onStage(() => { W = CP.W; H = CP.H; START = at([340, 60], [0, 300]); });
   const stage = q => (save.lands[q.key] || [])[1] || 0;
@@ -39,8 +39,13 @@
   }
   function wake(q) { mark(q, 1); e.show = { q, t: 0 }; CP.audio.sfx('good'); CP.fx.burst(sx(q.x), sy(q.y), '#ffffff', 26); talk(q.land.line); e.say = { set: T.lack, t: 3.6 }; e.next = nearestAsleep(); }
   scenes.explore = {
-    enter() {
+    enter(arg) { // arg.to：从地图上点了远处的哪座岛 [世界 x, y]，从离它不远的地方飞过去
       e = { x: START[0], y: START[1], cx: START[0] * 0.5, cy: START[1] * 0.5, vx: 0, vy: 0, z: 1, far: false, auto: null, finger: null, press: null, run: 0, k: 0, idle: 0, said: 0, t: 0, puffs: {}, carry: null, give: null, show: null, say: null, play: null, notes: 0, trail: mates().map((id, i) => ({ id, x: START[0] - 140 - i * 90, y: START[1] + 20 })), next: null, home: 0, hint: false, look: 1 };
+      const to = arg && arg.to;
+      if (to) {
+        const d = Math.hypot(...to), k = Math.max(0, 1 - 900 / d); if (d > 1300) { e.x = e.cx = to[0] * k; e.y = e.cy = to[1] * k; e.trail.forEach((w, i) => { w.x = e.x - 140 - i * 90; w.y = e.y + 20; }); }
+        e.auto = [to[0], to[1] + 215];
+      }
       e.next = nearestAsleep(); CP.audio.music('fly'); talk(T.roam);
     },
     update(dt) {
@@ -108,8 +113,7 @@
       ctx.restore();
       const ps = pins();
       for (const p of ps) { // 边上的气泡，尖角指着方向
-        ctx.save(); ctx.translate(p.x, p.y); ctx.save(); ctx.rotate(p.a); shape(ctx, '#ffffffee', 0, () => { ctx.moveTo(44, -22); ctx.lineTo(74 + Math.sin(CP.time * 5) * 4, 0); ctx.lineTo(44, 22); ctx.closePath(); }); ctx.restore(); shape(ctx, '#ffffffee', 0, () => ctx.arc(0, 0, 54, 0, TAU));
-        if (p.kind === 'home') CP.homeland(ctx, 0, 14, 0.36); else if (p.q.goods) CP.art.goods(ctx, p.q.goods, 0, 0, 32); else CP.art.cloud(ctx, 0, 4, 0.52, { face: true }); ctx.restore();
+        world.pin(ctx, p.x, p.y, p.a, () => { if (p.kind === 'home') CP.homeland(ctx, 0, 14, 0.36); else if (p.q.goods) CP.art.goods(ctx, p.q.goods, 0, 0, 32); else CP.art.cloud(ctx, 0, 4, 0.52, { face: true }); });
       }
       const [ax, ay] = SCOPE(); // 望远镜：看得更远
       shape(ctx, '#fff', 0, () => ctx.arc(ax, ay, 54, 0, TAU)); shape(ctx, e.far ? '#ffb63b' : '#5aa9ee', 0, () => ctx.arc(ax, ay, 46, 0, TAU));
