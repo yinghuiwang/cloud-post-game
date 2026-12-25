@@ -25,7 +25,8 @@ function put(file, text) {
   sizes.push([file, Buffer.byteLength(text), zlib.gzipSync(text).length]);
 }
 
-const js = app.map(f => esbuild.transformSync(read(f), opts).code.trim()).join('\n');
+const NOTICE = '/*! 云朵快递队 © 2026 yinghuiwang | 代码 MIT，见 LICENSE | 角色、美术、配音、音乐、台词保留所有权利，见 LICENSE-ART.md */\n';
+const js = NOTICE + app.map(f => esbuild.transformSync(read(f), opts).code.trim()).join('\n');
 // 配音一句一个小文件，用到才下载；文件名算法和 js/audio.js 的 clipName 一致
 function clipName(key) {
   let a = 0x811c9dc5, b = 0x1b873593;
@@ -74,7 +75,7 @@ put('.nojekyll', '');
 const shell = ['./', 'manifest.webmanifest', ...sizes.map(q => q[0]).filter(f => /^game\./.test(f)), 'icons/icon-192.png', 'icons/icon-180.png'];
 const version = crypto.createHash('sha256').update(html + JSON.stringify(shell)).digest('hex').slice(0, 8);
 put('sw.js', read('tools/sw.js').replace('__SHELL__', JSON.stringify(shell)).replace('__VERSION__', version).replace('__VOICE__', clips.length ? voiceDir : ''));
-fs.copyFileSync(path.join(root, 'LICENSE'), path.join(out, 'LICENSE'));
+for (const f of ['LICENSE', 'LICENSE-ART.md']) fs.copyFileSync(path.join(root, f), path.join(out, f));
 
 const kb = n => (n / 1024).toFixed(1) + ' KB';
 for (const [f, n, z] of sizes) if (n) console.log(f.padEnd(24), kb(n).padStart(11), ' gzip', kb(z).padStart(11));
