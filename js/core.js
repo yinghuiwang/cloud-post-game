@@ -143,11 +143,10 @@
   const drops = new Map();
   function wantTall(upright) {
     if (CP.sceneName !== 'game') { game = null; return upright; }
-    if (!game || game.p !== param) game = { p: param, tall: upright && !!(CP.minigames[param.id] || {}).tall };
+    if (!game || game.p !== param) game = { p: param, from: angle(), tall: upright && !!(CP.minigames[param.id] || {}).tall };
     return game.tall;
   }
   const angle = () => (screen.orientation && screen.orientation.angle !== undefined ? screen.orientation.angle : window.orientation || 0);
-  let upAt = null; // 竖着拿时系统报的角度，用来判断往哪边转
   // 从主屏幕打开时，iPad 有时把页面高度少报一截状态栏，底下会露出一条；差得不多就按整块屏幕算
   function realSize() {
     const box = probe.getBoundingClientRect(), w = Math.round(box.width || innerWidth);
@@ -162,15 +161,15 @@
     const [w, h] = realSize();
     const cs = getComputedStyle(probe), [t, r, b, l] = ['Top', 'Right', 'Bottom', 'Left'].map(q => parseFloat(cs['padding' + q]) || 0);
     const upright = h > w, tall = wantTall(upright);
-    if (upright) upAt = angle();
     if (tall !== CP.tall) {
       CP.tall = tall; W = CP.W = tall ? 720 : 1280; H = CP.H = tall ? 1280 : 720;
       stageFns.forEach(fn => fn());
       if (cur && cur.flip && !entering) cur.flip();
       parts = [];
     }
-    // turned：1 顺时针转 90°，-1 逆时针。竖版游戏放到横屏里时，跟设备转的方向相反，画面相对手机不动
-    const turned = tall === upright || !touch.matches ? 0 : tall ? ((angle() - (upAt || 0) + 360) % 360 === 270 ? 1 : -1) : 1;
+    // turned：1 顺时针转 90°，-1 逆时针。玩到一半转了手机，就朝相反方向转画面，相对手机不动
+    const spin = game ? (angle() - game.from + 360) % 360 : 0;
+    const turned = tall === upright || !touch.matches ? 0 : spin === 90 ? -1 : spin === 270 ? 1 : tall ? -1 : 1;
     const [SW, SH, L, R, T, B] = turned > 0 ? [h, w, t, b, r, l] : turned < 0 ? [h, w, b, t, l, r] : [w, h, l, r, t, b];
     const k = Math.max(0.05, Math.min((SW - L - R) / W, (SH - T - B) / H));
     // 按屏幕真实像素画，最多约 800 万像素；实在太慢时 quality 会自动降一档
