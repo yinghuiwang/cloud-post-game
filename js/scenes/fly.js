@@ -33,6 +33,7 @@
     i => [i * 120, -Math.sin(i / 4 * Math.PI) * 130], i => [180 + Math.cos(i / 5 * TAU) * 110, Math.sin(i / 5 * TAU) * 110],
   ];
   scenes.fly = {
+    airborne: true,
     enter({ id }) {
       readyGame(id); // 飞行时把下一关的台词先下好
       // 三种偶遇里每趟出两种，轮流缺席

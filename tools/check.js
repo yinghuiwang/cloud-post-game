@@ -62,13 +62,30 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
       CP.hero.draw(x, id, 450, 350, 1, { mode: 'heli' });
       const d = x.getImageData(0, 350, 900, 350).data; let low = 0;
       for (let y = 349; y > 0 && !low; y--) { let n = 0; for (let i = 0; i < 900; i++) if (d[(y * 900 + i) * 4 + 3] > 200) n++; if (n > 6) low = y; }
+      // 用两帧像素检查机顶和翼尖是否同色同步，停在坪面时不应闪烁。
+      if (id === 'xunxun' && h.wingLights.enabled) {
+        const time = CP.time;
+        const sample = (t, airborne) => {
+          CP.time = t; x.clearRect(0, 0, c.width, c.height);
+          CP.hero.draw(x, id, 450, 350, 1 / .56, { mode: 'heli', airborne });
+          return [h.wingLights.left.plane, h.wingLights.right.plane, [32, -107], [100, -103]].map(([a, b]) => {
+            const pixel = x.getImageData(450 + a, 350 + b, 1, 1).data;
+            return Math.min(pixel[0], pixel[1], pixel[2]) > 200;
+          });
+        };
+        try {
+          const red = sample(.25, true), blue = sample(.75, true);
+          if (red.some((on, i) => on !== (i % 2 === 1) || blue[i] === on)) issues.push('机顶和翼尖警灯没有同步交替');
+          if (sample(.25, false).some(Boolean) || sample(.75, false).some(Boolean)) issues.push('降落后警灯还在闪');
+        } finally { CP.time = time; }
+      }
       // 形态总览
       const s = document.createElement('canvas'); s.width = 1500; s.height = 1000; const g = s.getContext('2d');
       g.fillStyle = '#cfeaf7'; g.fillRect(0, 0, 1500, 1000);
       const cell = (i, t, o, k = 1.1) => { const cx = 250 + i % 3 * 500, cy = 250 + Math.floor(i / 3) * 500; CP.hero.draw(g, id, cx, cy, k, o); g.fillStyle = '#22304d'; g.font = '700 26px sans-serif'; g.textAlign = 'center'; g.fillText(t, cx, cy + 235); };
       CP.hero.pad(g, 250, 250 + h.gear * 1.1, 1.1, {});
-      cell(0, '直升机（脚应贴着坪面）', { mode: 'heli' }); cell(1, '变身中', { morph: 0.6 }); cell(2, '机器人', { morph: 1, happy: true });
-      cell(3, '超级形态', { morph: 1, sup: 1, power: 1 }); cell(4, '帽子和换色桨叶', { mode: 'heli', hat: 'rain', paint: '#ff7f5c', happy: true });
+      cell(0, '飞行器（脚应贴着坪面）', { mode: 'heli' }); cell(1, '变身中', { morph: 0.6 }); cell(2, '机器人', { morph: 1, happy: true });
+      cell(3, '超级形态', { morph: 1, sup: 1, power: 1 }); cell(4, '帽子和换色涂装', { mode: 'heli', hat: 'rain', paint: '#ff7f5c', happy: true });
       CP.hero.portrait(g, id, 1250, 700, 120, { happy: true }); CP.hero.reach(g, id, 1080, 900, 1400, 900, false);
       CP.paused = false;
       const [R, G, B] = [1, 3, 5].map(i => parseInt(h.color.slice(i, i + 2), 16)), mx = Math.max(R, G, B), mn = Math.min(R, G, B);

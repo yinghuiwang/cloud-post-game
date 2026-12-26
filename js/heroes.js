@@ -1,4 +1,4 @@
-// 直升机引擎：登记角色、画直升机 / 机器人 / 超级形态、头像、机械臂和场地道具
+// 飞行器引擎：登记角色、画飞行器 / 机器人 / 超级形态、头像、机械臂和场地道具
 // 每个角色在 js/heroes/<id>.js 里登记，加新角色见 docs/extend/hero.md；一位角色可以有多种形态，见下面“形态”一节
 // 机身零件用 SVG 描述，首次使用时画进离屏画布；桨叶、表情、火焰实时绘制
 (function () {
@@ -298,6 +298,10 @@
       c.beginPath(); c.moveTo(x - 22, y); c.lineTo(x + 8, y - 16); c.lineTo(x + 8, y + 16); c.closePath(); fillS(c, ST, h.ink, 5);
     }
     put(c, h, 'heli');
+    // 和机身共用倾角、缩放和变形进度的活动零件（如翼灯和涡扇）
+    if (h.airframe) {
+      c.save(); h.airframe(c, o, drawFan); c.restore();
+    }
     if (h.tail) drawFan(c, h, h.tail[0], h.tail[1], h.tail[2], h.tail[3], h.tail[4], 15);
     drawFace(c, h, h.heli, o);
     if (o.hat) drawHat(c, o.hat, ...h.hat);
@@ -341,8 +345,9 @@
     if (leg > 0) flames(c, q, q, (o.power || 0) * leg);
     from(0.15, 0.5, 0, 190, () => { for (const s of [-1, 1]) { c.save(); c.scale(s, 1); pop(leg, () => put(c, h, leg > 0 ? 'leg1' : 'leg0')); c.restore(); } put(c, h, 'hips'); });
     const e = ease(seg(k, 0.2, 0.5)), mix = (a, b) => a + (b - a) * e, wave = o.happy ? Math.sin(t * 7) * 0.22 : Math.sin(t * 2) * 0.05, ar = body > 0 ? 1 : 0;
-    from(0.3, 0.65, -220, 0, () => drawArm(c, h, -1, mix(-0.28 + Math.sin(t * 2) * 0.03, -0.6), mix(-0.24, -1.95), ar));
-    if (!o.noArm) from(0.38, 0.72, 220, 0, () => drawArm(c, h, 1, mix(o.happy ? -1.19 : -0.3, -0.6), mix(o.happy ? -1.26 + wave : -0.3 + wave, -1.95), ar));
+    const salute = h.salute && !o.sleepy;
+    from(0.3, 0.65, -220, 0, () => drawArm(c, h, -1, mix(salute ? -2.14 : -0.28 + Math.sin(t * 2) * 0.03, -0.6), mix(salute ? -2.05 : -0.24, -1.95), ar));
+    if (!o.noArm) from(0.38, 0.72, 220, 0, () => drawArm(c, h, 1, mix(o.happy && !salute ? -1.19 : -0.3, -0.6), mix(o.happy && !salute ? -1.26 + wave : -0.3 + wave, -1.95), ar));
     from(0, 0.35, 0, 0, () => pop(body, () => put(c, h, body > 0 ? 'chest1' : 'chest0')));
     from(0.5, 0.85, 0, -210, () => {
       c.save(); c.translate(0, -154 + Math.sin(t * 2.2) * 2); pop(top, () => put(c, h, top > 0 ? 'head1' : 'head0')); c.restore();

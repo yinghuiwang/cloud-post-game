@@ -21,6 +21,7 @@
     AR = at({ host: [880, 620], guest: [1150, 600], bubble: [830, 190], play: [640, 640], box: [1015, 630] }, { host: [525, 965], guest: [600, 1190], bubble: [360, 300], play: [360, 1170], box: [375, 985] });
   });
   scenes.arrive = {
+    get airborne() { return a.step === 0; },
     enter({ id, pal }) {
       const fr = friends(id);
       a = state.visit = { id, pal, t: 0, s: 0, step: 0, x: -150 - CP.view.mx, y: PY - 260, tx: PX + 40, ty: PY - 250, idle: 0, held: false, auto: false, host: actor(), guest: actor(),

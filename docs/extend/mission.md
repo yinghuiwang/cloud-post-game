@@ -29,6 +29,7 @@ CP.kit.mission('lamp', { /* 信息 */ }, g => ({ /* 玩法 */ }));
 | `host` `ground` | 庆祝时的岛民和场景（场景用五座岛的 id） |
 | `color` `music` | 按钮颜色；音乐 `play fly night map party` |
 | `tall` | 有竖版排版就写 `true` |
+| `airborne` | 全程在空中飞行的任务写 `true`，启用角色的飞行警灯和警笛，见 `escort.js` |
 | `thanks` | 由 `host` 说的道谢 |
 | `form` | 做任务时用哪种[形态](form.md)；角色没有这种形态就用平时的样子 |
 | `emblem(ctx, { shape, poly })` | 奖章图案，100×100 的格子；不写是星星 |
