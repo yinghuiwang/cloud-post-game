@@ -39,6 +39,7 @@
   }
   function wake(q) { mark(q, 1); e.show = { q, t: 0 }; CP.audio.sfx('good'); CP.fx.burst(sx(q.x), sy(q.y), '#ffffff', 26); talk(q.land.line); e.say = { set: T.lack, t: 3.6 }; e.next = nearestAsleep(); }
   scenes.explore = {
+    airborne: true,
     enter(arg) { // arg.to：从地图上点了远处的哪座岛 [世界 x, y]，从离它不远的地方飞过去
       e = { x: START[0], y: START[1], cx: START[0] * 0.5, cy: START[1] * 0.5, vx: 0, vy: 0, z: 1, far: false, auto: null, finger: null, press: null, run: 0, k: 0, idle: 0, said: 0, t: 0, puffs: {}, carry: null, give: null, show: null, say: null, play: null, notes: 0, trail: mates().map((id, i) => ({ id, x: START[0] - 140 - i * 90, y: START[1] + 20 })), next: null, home: 0, hint: false, look: 1, land: null }; // land：点了哪座近岛，飞到跟前就降落
       const to = arg && arg.to;

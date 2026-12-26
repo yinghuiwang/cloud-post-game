@@ -441,6 +441,38 @@
     return ctx && !document.hidden && (ctx.state === 'running' || performance.now() - unlockedAt < 500);
   }
 
+  // 同一编队共用一个警笛，起飞渐入，落地渐出。连续变调避免尖锐的跳音。
+  let patrol = null;
+  function siren(active) {
+    const on = active && vol.sfx > 0 && audible();
+    if (!on && !patrol) return;
+    const t = ctx.currentTime;
+    if (!on) {
+      const { tone, sweep, out } = patrol;
+      patrol = null;
+      glide(out.gain, 0, .025);
+      tone.stop(t + .14); sweep.stop(t + .14);
+      return;
+    }
+    const level = CP.speaking ? .025 : .065;
+    if (patrol) {
+      if (patrol.level !== level) {
+        glide(patrol.out.gain, level, .08);
+        patrol.level = level;
+      }
+      return;
+    }
+    const tone = ctx.createOscillator(), sweep = ctx.createOscillator();
+    const depth = ctx.createGain(), out = ctx.createGain();
+    tone.frequency.value = 680; sweep.frequency.value = 1;
+    depth.gain.value = 185; out.gain.value = 0;
+    sweep.connect(depth); depth.connect(tone.frequency);
+    tone.connect(out); out.connect(sfxBus);
+    tone.onended = () => { tone.disconnect(); out.disconnect(); sweep.disconnect(); depth.disconnect(); };
+    sweep.start(t); tone.start(t); glide(out.gain, level, .08);
+    patrol = { tone, sweep, out, level };
+  }
+
   function sfx(name) {
     if (!Object.prototype.hasOwnProperty.call(SFX, name) || !audible()) return;
     const now = performance.now();
@@ -490,7 +522,7 @@
   function addVoice(id, v, file) {
     if (first === 'rain' && !(CP.residents || {})[id]) first = id;
     VOICES[id] = { pitch: 1.2, rate: 1, cue: [76, 83], by: 'pluck', ...v };
-    if (file) own.add(id);
+    if (file && !v?.systemOnly) own.add(id);
   }
   let cueWho = '', cueAt = -1e9;
 
@@ -623,7 +655,7 @@
   let ahead = [], fetching = 0;
   function preload(list) {
     if (!CP.voiceDir) return;
-    const keys = list.map(([who, text]) => roleOf(who) + '|' + text).filter(k => !has(CP.voiceData, k) && !clipLoads[k]);
+    const keys = list.filter(([who]) => !VOICES[roleOf(who)].systemOnly).map(([who, text]) => roleOf(who) + '|' + text).filter(k => !has(CP.voiceData, k) && !clipLoads[k]);
     ahead = [...new Set([...keys, ...ahead])];
     pump();
   }
@@ -637,7 +669,7 @@
   // 预生成配音：放出来了返回 true，没有或解码失败返回 false，由系统语音接手
   const clips = new Map();
   async function voiceOver(job, str, role) {
-    if (!ctx || vol.voice <= 0) return false;
+    if (!ctx || vol.voice <= 0 || VOICES[role].systemOnly) return false;
     const key = role + '|' + str;
     // 配音还在路上就稍等一下，太久则先用系统语音
     if (!has(CP.voiceData, key)) await Promise.race([CP.voiceDir ? loadClip(key) : loadVoice(role), wait(CP.voiceDir ? 2500 : 1500)]);
@@ -897,6 +929,7 @@
 
   // ───────────── 前后台切换 ─────────────
   function onHide() {
+    siren(false);
     stopSay();
     if (recording) recStop();
     if (ctx) { try { quiet(ctx.suspend()); } catch (e) {} }
@@ -912,5 +945,5 @@
     window.addEventListener(e, () => { if (!ctx || ctx.state !== 'running') unlock(); }, { passive: true });
   }
 
-  CP.audio = { unlock, music, stopMusic, sfx, note, say, stopSay, addVoice, loadVoice, preload, setVolumes, rec };
+  CP.audio = { unlock, music, stopMusic, sfx, siren, note, say, stopSay, addVoice, loadVoice, preload, setVolumes, rec };
 })();

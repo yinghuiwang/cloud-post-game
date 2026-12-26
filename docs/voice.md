@@ -26,6 +26,8 @@ PY=~/.cache/cloudpost-tts/venv/bin/python
 $PY tools/voices/build.py build <角色id...>     # 只补缺的句子
 ```
 
+巡巡暂用系统语音。试听确认并生成完整配音后，去掉角色配置中的 `voice.systemOnly`，再重新打包。
+
 新角色：
 
 1. 在 `tools/voices/voices.json` 的 `roles` 写声线描述，在 `samples` 加两句试听。

@@ -309,11 +309,12 @@
     requestAnimationFrame(frame);
     const gap = (now - last) / 1000 || 0, dt = Math.min(0.05, gap);
     last = now;
-    if (CP.paused) return;
+    if (CP.paused) { CP.audio.siren(false); return; }
     watch(gap);
     CP.time += dt;
     stepWipe(dt);
     if (cur.update) cur.update(dt);
+    CP.audio.siren(cur.airborne && (CP.hero.now(save.hero).siren || save.mates.some(id => CP.hero.now(id).siren)));
     stepFx(dt);
     ctx.setTransform(ratio, 0, 0, ratio, Math.round(view.ox * ratio / view.k), Math.round(view.oy * ratio / view.k));
     ctx.fillStyle = '#8fd6ee'; ctx.fillRect(-view.mx - 2, -view.my - 2, W + view.mx * 2 + 4, H + view.my * 2 + 4);

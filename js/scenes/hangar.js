@@ -12,7 +12,9 @@
     hangar: L('hero', '欢迎来到机库！点一点，今天谁来当主角呀？', '想带上谁一起飞？点一点小加号吧！'),
   });
   // 机位：横版一排四个，竖版两排各两个；每个机位里各样东西的高度都相对坪面
-  const BAY = i => CP.tall ? 185 + i % 2 * 350 : 175 + i * 310, bayY = i => CP.tall ? 400 + (i >> 1) * 415 : 392, LINK = 130;
+  // 末页只有一个机位时居中，滑页过程中相邻两页分别按自己的数量排版。
+  const BAY = (i, n = row().length) => n === 1 ? CP.W / 2 : CP.tall ? 185 + i % 2 * 350 : 175 + i * 310;
+  const bayY = (i, n = row().length) => CP.tall ? (n === 1 ? 605 : 400 + (i >> 1) * 415) : 392, LINK = 130;
   const hg = { idle: 0, show: 9, m: {}, hop: {}, pick: 0, page: 0, jobs: 0 };
   const row = () => pageOf(HEROES, hg.page, 4); // 一页站四位
   let W, H, FLIP, FACE, JOBS; // FLIP：翻页箭头；FACE：箭头旁的头像；JOBS：一次显示几个任务
@@ -118,7 +120,7 @@
       swDraw(ctx, 'bay', dp => {
       const list = pageOf(HEROES, hg.page + dp, 4);
       list.forEach((id, i) => {
-        const x = BAY(i), BAY_Y = bayY(i), LINK_Y = BAY_Y + LINK, up = BAY_Y - 392, on = id === save.hero;
+        const x = BAY(i, list.length), BAY_Y = bayY(i, list.length), LINK_Y = BAY_Y + LINK, up = BAY_Y - 392, on = id === save.hero;
         if (on) { // 聚光灯
           ctx.save(); const g = ctx.createLinearGradient(0, up + 60, 0, BAY_Y); g.addColorStop(0, '#fff7c000'); g.addColorStop(1, '#fff3a0c0'); ctx.fillStyle = g;
           ctx.beginPath(); ctx.moveTo(x - 50, up + 60); ctx.lineTo(x + 50, up + 60); ctx.lineTo(x + 146, BAY_Y); ctx.lineTo(x - 146, BAY_Y); ctx.fill(); ctx.restore();
@@ -137,9 +139,9 @@
       });
       // 主角最后画，展开飞甲时在最前面
       list.map((id, i) => [id, i]).sort((p, q) => (p[0] === save.hero) - (q[0] === save.hero)).forEach(([id, i]) => {
-        const x = BAY(i), on = id === save.hero, mate = save.mates.includes(id), m = hg.m[id];
+        const x = BAY(i, list.length), on = id === save.hero, mate = save.mates.includes(id), m = hg.m[id];
         const up = Math.sin(Math.min(1, hg.hop[id] / 0.6) * Math.PI) * 45 + (mate ? 16 + Math.sin(CP.time * 3 + i) * 5 : 0) * (1 - m) + (on ? U.ease(sup) * 34 : 0);
-        stand(ctx, id, x, bayY(i) + 5 - up, U.lerp(0.9, 1.02, m), { morph: m, sup: on && m === 1 ? sup : 0, power: 0.7, happy: on || mate, paint: save.paint && on ? save.paint : '' });
+        stand(ctx, id, x, bayY(i, list.length) + 5 - up, U.lerp(0.9, 1.02, m), { morph: m, sup: on && m === 1 ? sup : 0, power: 0.7, happy: on || mate, paint: save.paint && on ? save.paint : '' });
       });
       });
       swDraw(ctx, 'job', dp => jobRow(dp).forEach(({ id, x, y, k: size }, i) => {
@@ -172,8 +174,8 @@
       if (j) return start(j.id);
       const turn = flipHit(x, y, hg.page, pages(HEROES, 4), FLIP, FACE);
       if (turn) return turnBay(turn);
-      const i = CP.tall ? (x > W / 2 ? 1 : 0) + (y > 605 ? 2 : 0) : U.clamp(Math.round((x - 175) / 310), 0, 3), id = row()[i], LINK_Y = bayY(i) + LINK;
-      if (!id) { CP.audio.sfx('pop'); CP.fx.burst(x, y); return; }
+      const i = row().length === 1 ? 0 : CP.tall ? (x > W / 2 ? 1 : 0) + (y > 605 ? 2 : 0) : U.clamp(Math.round((x - 175) / 310), 0, 3), id = row()[i], LINK_Y = bayY(i) + LINK;
+      if (!id || (row().length === 1 && Math.abs(x - W / 2) > 160)) { CP.audio.sfx('pop'); CP.fx.burst(x, y); return; }
       if (id === save.hero && CP.hero.forms(id).length > 1 && hit(x, y, BAY(i), LINK_Y, 66)) {
         nextForm(id); hg.show = 0; hg.pick++;
         CP.audio.sfx('transform'); CP.fx.burst(BAY(i), bayY(i) - 132, look(id).color, 24); talk(T.superGo, id);

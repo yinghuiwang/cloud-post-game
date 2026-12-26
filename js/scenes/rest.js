@@ -1,10 +1,10 @@
 // 休息：天黑了，大家打哈欠；不强制退出。依赖 scenes/common
 (() => {
   const CP = window.CP, { scenes, save } = CP;
-  const { state, at, TAU, INK, L, talk, words, mates, buddy, text, shape, tapHand, hit, click } = CP.flow;
+  const { state, at, TAU, INK, L, each, talk, words, mates, buddy, text, shape, tapHand, hit, click } = CP.flow;
 
   const T = words({
-    rest: L('hero', '哈——啊，我的桨叶有点累了。我们喝口水，看看远远的地方吧。', '飞了好久呀，我想眯一会儿。你也去伸个大懒腰吧！'),
+    rest: each('rest'),
     lamps: L('hero', '点一点小灯，帮大家关灯睡觉吧。'),
     night: L('hero', '灯都关好啦。晚安，小队长。'),
   });

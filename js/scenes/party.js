@@ -12,7 +12,7 @@
     praise: each('praise'),
     hatNew: L('hero', '看，这是送给我们的新帽子！', '哇，新帽子！戴上试一试！'),
     toyNew: L('hero', '奖章里藏着一个小玩具！点一点，拿去玩吧！'),
-    unlock: L('hero', '星星罐装满啦！我的桨叶会画画咯！'),
+    unlock: each('unlock'),
     all: L('boss', '嗬嗬嗬，五座小岛都有好天气啦！小队长，我给你敬个礼！'),
   });
   let W, GIFT, PT; // GIFT：小玩具；PT：其余的位置
