@@ -1,7 +1,7 @@
-// 贝壳湾 · 音乐泡泡：螃蟹举起哪种颜色的旗子，就戳哪种颜色的泡泡；别的颜色也能戳着玩。最后来一场泡泡雨
+// 贝壳湾 · 音乐泡泡：螃蟹举起哪种颜色的旗子，就戳哪种颜色的泡泡，可以按住一路划过去；别的颜色也能戳着玩。最后来一场泡泡雨
 (function () {
   'use strict';
-  const CP = window.CP, { play, say, at, blob, face, pilot, handTap, hop, clamp, dist, sfx, burst, INK, FONT, TAU } = CP.kit;
+  const CP = window.CP, { play, say, at, blob, face, pilot, handDrag, hop, clamp, dist, sfx, burst, INK, FONT, TAU } = CP.kit;
   const R = (...a) => say('shells', ...a), COL = ['#ff8f7a', '#ffcf5a', '#7fd6a4', '#7fb8f2'];
   // 每种颜色配一个图案，看不出颜色也能玩：红圆、黄星、绿三角、蓝方块
   function mark(c, i, r) {
@@ -35,7 +35,7 @@
     return {
       hello: 'bubble.hello', hint: () => 'bubble.hint', busy: () => st !== 'pop',
       down(x, y) { const b = list.map(b => [dist(x, y, b.x, b.y) - b.r, b]).sort((a, c) => a[0] - c[0])[0]; if (b && b[0] < 22 + dry * 2) return pop(b[1]); sfx('click'); },
-      move(x, y) { if (st !== 'free') return; const b = list.find(b => dist(x, y, b.x, b.y) < b.r + 6); if (b) pop(b); }, // 泡泡雨里可以一路划过去
+      move(x, y) { if (st === 'next') return; const b = list.find(b => !b.dead && dist(x, y, b.x, b.y) < b.r + 6); if (b) pop(b); }, // 整幕都可以按住一路划过去：划到旗子颜色的才算数，别的只是破掉
       tick(dt) {
         tm += dt; dry += st === 'pop' ? dt : 0;
         if (!g.over && (wait -= dt) <= 0) { wait = st === 'free' ? 0.2 : at(0.85, 0.75); const lack = list.filter(b => b.c === goal()).length < 2; make(st === 'free' ? Math.floor(Math.random() * 4) : lack || Math.random() < 0.4 ? goal() : Math.floor(Math.random() * 4)); }
@@ -56,7 +56,7 @@
         else { ctx.save(); ctx.translate(fx + 75, fy - 6); mark(ctx, goal(), 38); ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fill(); ctx.restore(); ctx.font = '900 52px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 12; ctx.lineJoin = 'round'; ctx.strokeStyle = INK; const s = Math.max(0, need - got); if (s) { ctx.strokeText(s, fx + 75, fy - 4); ctx.fillStyle = '#fff'; ctx.fillText(s, fx + 75, fy - 4); } else CP.art.star(ctx, fx + 75, fy - 6, 36, { glow: true, face: true }); }
         CP.kit.dots(ctx, round + (st === 'next' || st === 'free' ? 1 : 0), ROUNDS, '#ff8f7a');
       },
-      hand(ctx, p) { const b = list.filter(b => b.c === goal() && b.y < CP.H - 60 && b.y > 130)[0]; if (b) handTap(ctx, b.x, b.y, p); }
+      hand(ctx, p) { const b = list.filter(b => b.c === goal() && b.y < CP.H - 60 && b.y > 130)[0]; if (b) handDrag(ctx, { x: b.x - 150, y: b.y + 90 }, { x: b.x + 40, y: b.y - 20 }, p); }
     };
   });
 })();
