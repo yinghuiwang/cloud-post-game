@@ -31,7 +31,6 @@
       const box = job ? save.medals : save.stickers;
       box[id] = (box[id] || 0) + 1;
       if (!job) state.grew = { id, from: state.grew && state.grew.id === id ? state.grew.from : box[id] - 1 };
-      if (job) state.haul = 0; // 任务没有飞行路上的星星
       save.stars += state.haul;
       const unlock = trailMax() > before;
       if (unlock && !before) save.trail = 1; // 第一次自动用上，以后只展示，不改孩子选的
@@ -46,7 +45,7 @@
       const fr = job ? [] : friends(id), team = !!(job && job.crew);
       p = { id, job, team, t: 0, next: 0, all: fresh && total() === IDS.length, from, got: state.haul, fed: 0, unlock, kinds: Array.from({ length: trailMax() - before }, (_, i) => before + 1 + i), rest: save.rest > 0 && state.sinceRest >= save.rest,
         gift: !!(job && job.toy && box[id] === 1), // 第一次拿到奖章：送出里面的小玩具
-        won, hat: fresh ? id : '', worn: save.hat, // 第一次送完这座岛：当场收到新帽子
+        won, hat: fresh && id !== IDS[0] ? id : '', worn: save.hat, // 第一座岛的帽子一开始就有，不再送一遍 // 第一次送完这座岛：当场收到新帽子
         host: actor(), guest: actor(), mates: team ? job.crew.filter(k => k !== save.hero).slice(0, 3) : mates(),
         who: job ? '' : state.visit && state.visit.id === id ? state.visit.who : fr.length ? U.pick(fr) : '' };
       state.haul = 0;
@@ -98,7 +97,7 @@
       if (r > 1) { if (p.job) medal(ctx, p.id, W / 2, at(165, 260), r); else CP.art.sticker(ctx, p.id, W / 2, at(235, 270), r, {}); }
       // 星星一颗颗飞进罐子
       const sum = p.from + p.fed, full = sum >= TRAIL_STEP * 4;
-      if (!p.job) CP.art.jar(ctx, 105, 130, 0.9, { fill: full || Math.floor(sum / TRAIL_STEP) > Math.floor(p.from / TRAIL_STEP) ? 1 : (sum % TRAIL_STEP) / TRAIL_STEP });
+      if (!p.job || p.got) CP.art.jar(ctx, 105, 130, 0.9, { fill: full || Math.floor(sum / TRAIL_STEP) > Math.floor(p.from / TRAIL_STEP) ? 1 : (sum % TRAIL_STEP) / TRAIL_STEP });
       for (let i = 0; i < p.got; i++) {
         const k = (p.t - 1 - i / 9) / 0.6;
         if (k > 0 && k < 1) CP.art.star(ctx, U.lerp(PT.hero(1)[0], 105, k), U.lerp(at(380, 700), 80, k) - Math.sin(k * Math.PI) * 90, 24, { glow: true });
@@ -111,7 +110,7 @@
       }
       p.won.forEach((d, i) => { // 新零件、新花纹：从上面蹦出来，停在主角头顶旁边，不挡奖章和小玩具
         const k = U.ease(U.clamp((p.t - 1.3 - i * 0.3) / 0.9, 0, 1)); if (!k) return;
-        const [hx, hy] = PT.hero(1), x = hx + at(-105, 160) + i * 125, y = U.lerp(-80, hy - at(395, 410), k) + Math.sin(CP.time * 3 + i) * 6;
+        const [hx, hy] = PT.hero(1), x = hx + at(-80, 160) + i * 125, y = U.lerp(-80, hy - at(395, 410), k) + Math.sin(CP.time * 3 + i) * 6;
         ctx.save(); ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = '#ffb52e'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(x, y, 58, 0, TAU); ctx.fill(); ctx.stroke(); ctx.restore();
         CP.hero.icon(ctx, d, x, y, { color: look(save.hero).color, h: look(save.hero) });
       });

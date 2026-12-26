@@ -26,7 +26,7 @@ PY=~/.cache/cloudpost-tts/venv/bin/python
 $PY tools/voices/build.py build <角色id...>     # 只补缺的句子
 ```
 
-巡巡暂用系统语音。试听确认并生成完整配音后，去掉角色配置中的 `voice.systemOnly`，再重新打包。
+新角色还没定声线时，在角色配置里写 `voice.systemOnly: true`，先用系统语音；试听确认并生成完整配音后去掉它，再重新打包。
 
 新角色：
 

@@ -33,7 +33,7 @@
     1: d => d
   };
   const save = CP.save = { v: VERSION, name: '', stickers: {}, volume: { music: 0.6, sfx: 0.8, voice: 1 }, hero: 'anan', mates: [], paint: '', medals: {},
-    stars: 0, skill: {}, streak: {}, trail: 0, hat: '', toys: [], ground: 'rain', rest: 3, form: {}, lands: {}, looks: {} }; // form：每位主角选了哪种形态 { 角色: 形态 }，没写就是本体。lands：云海里找到过的岛，见 scenes/explore.js
+    stars: 0, skill: {}, streak: {}, trail: 1, hat: '', toys: [], ground: 'rain', rest: 3, form: {}, lands: {}, looks: {} }; // form：每位主角选了哪种形态 { 角色: 形态 }，没写就是本体。lands：云海里找到过的岛，见 scenes/explore.js
   try {
     const d = JSON.parse(localStorage.getItem(KEY)) || {};
     for (let v = d.v || 1; v < VERSION; v++) UPGRADE[v](d);

@@ -28,8 +28,8 @@
   const HEROES = CP.heroIds, INFO = CP.hero.info;
   // 每位主角各有一套说法，写在 js/heroes/<id>.js 的 lines 里；没写的用这里的通用句
   const COMMON = {
-    rest: () => ['哈——啊，我的桨叶有点累了。我们喝口水，看看远远的地方吧。', '飞了好久呀，我想眯一会儿。你也去伸个大懒腰吧！'],
-    unlock: () => ['星星罐装满啦！我的桨叶会画画咯！'],
+    rest: h => ['哈——啊，我的' + (h.rotor.length ? '桨叶' : '翅膀') + '有点累了。我们喝口水，看看远远的地方吧。', '飞了好久呀，我想眯一会儿。你也去伸个大懒腰吧！'],
+    unlock: h => ['星星罐装满啦！我的' + (h.rotor.length ? '桨叶' : '翅膀') + '会画画咯！'],
     hello: () => ['小队长，你来啦！我们出发吧！'], me: h => ['小队长好，我是' + h.name + '！'], join: () => ['好呀，一起去！'],
     mate: () => ['一起飞，真开心！'], tickle: () => ['哈哈哈，好痒呀！'], go: () => ['准备好啦，用手指带我飞吧！'],
     superGo: h => [(h.sup || '超级飞甲') + '，展开！'], morph: () => ['看我变身！'], praise: () => ['小队长，你真棒！'],
@@ -89,7 +89,7 @@
   const pages = (list, n) => Math.max(1, Math.ceil(list.length / n));
   const tint = () => save.paint || look(save.hero).color;
   const TRAIL_STEP = 30; // 每攒这么多星星，多一种拖尾
-  const trailMax = () => Math.min(4, Math.floor(save.stars / TRAIL_STEP));
+  const trailMax = () => Math.min(4, 1 + Math.floor(save.stars / TRAIL_STEP)); // 第一种一开始就有
 
   const hit = (x, y, bx, by, r) => U.dist(x, y, bx, by) < r;
   const total = () => IDS.reduce((n, id) => n + (save.stickers[id] ? 1 : 0), 0);

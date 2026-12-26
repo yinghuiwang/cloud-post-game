@@ -172,6 +172,7 @@
   function raster(l, px, done) {
     const [svg, x, y, w, h] = source(l), im = new Image(), pw = Math.round(w * px), ph = Math.round(h * px);
     im.onload = () => {
+      if (l.dead) return; // 等图的时候这套涂装已经换掉了
       const c = document.createElement('canvas'); c.width = pw; c.height = ph;
       c.getContext('2d').drawImage(im, 0, 0, pw, ph); done(c); // 之后只画位图，保证流畅
     };
@@ -224,7 +225,8 @@
       if (paint) { for (const k in sw) if (sw[k] === trim) sw[k] = paint; sw[trim] = paint; }
       const d = { ...h, swap: sw, pat: p ? { ...p, color: paint || (h.color === h.part.main ? '#ffffff' : h.color) } : null }; // 机身本来就是代表色的，花纹用白色才看得见
       TEX.set(d, { tex: {}, plain: h }); DRESS.push(e = { h, key, d, used: 0 });
-      if (DRESS.length > 6) { DRESS.sort((a, b) => a.used - b.used); const old = DRESS.shift().d; for (let i = sharp.length; i--;) if (sharp[i].look === old) sharp.splice(i, 1); } // 丢掉最久没用的，连同它的高清贴图
+      if (DRESS.length > 6) { DRESS.sort((a, b) => a.used - b.used); const old = DRESS.shift().d; for (let i = sharp.length; i--;) if (sharp[i].look === old) sharp.splice(i, 1);
+        for (const l of Object.values(TEX.get(old).tex)) { l.dead = true; for (const k of ['img', 'hi']) if (l[k]) { l[k].width = 0; l[k] = null; } } } // 马上放掉画布的内存，不等浏览器回收 // 丢掉最久没用的，连同它的高清贴图
     }
     e.used = CP.time; return e.d;
   }

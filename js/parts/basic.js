@@ -1,4 +1,4 @@
-// 第一批零件：谁都能装的小东西，第一次完成一个任务就得到一件。都不是武器
+// 第一批零件：谁都能装的小东西。每个挂点有一件一开始就有（不写 from），其余的第一次完成一个任务得到一件。都不是武器
 // 画在设计稿坐标里，原点是挂点：light 在机头下面，back 在机背上（往上是负），land 在起落架底（地面那条线）；机头朝右
 // 加一件：CP.hero.part(id, { slot, from, draw(ctx, { t, h }), under, icon: [dx, dy, 大小] })，见 docs/extend/workshop.md
 (function () {
@@ -11,6 +11,11 @@
   const RAINBOW = ['#ff7f5c', '#ffd84d', '#8fdc6a', '#6bb8ff'];
 
   // ───────── 灯 light ─────────
+  add('glow', { slot: 'light', icon: [0, -12, 1], draw(c, { t, h }) { // 小夜灯：一开始就有，暖暖的一小团光
+    const k = 0.5 + 0.5 * Math.sin(t * 2.4);
+    c.globalAlpha *= 0.25 + k * 0.2; c.beginPath(); c.arc(0, 16, 34, 0, TAU); fill(c, '#fff3a8'); c.globalAlpha /= 0.25 + k * 0.2;
+    c.beginPath(); c.arc(0, 16, 15, 0, TAU); fill(c, '#fff3a8', h.ink, 4.5); c.beginPath(); c.rect(-9, -4, 18, 8); fill(c, ST, h.ink, 4);
+  } });
   add('searchlight', { slot: 'light', from: { id: 'shadow' }, icon: [-6, -14, 0.7], draw(c, { t, h }) { // 探照灯：一束暖光照向前下方
     const a = 0.5 + Math.sin(t * 1.3) * 0.12, g = c.createLinearGradient(0, 0, 210, 150); g.addColorStop(0, 'rgba(255,240,170,.75)'); g.addColorStop(1, 'rgba(255,240,170,0)');
     c.save(); c.rotate(a); c.beginPath(); c.moveTo(18, -14); c.lineTo(250, -80); c.lineTo(250, 80); c.lineTo(18, 14); c.closePath(); c.fillStyle = g; c.fill();
@@ -36,12 +41,23 @@
   } });
 
   // ───────── 背上 back ─────────
+  add('pinwheel', { slot: 'back', icon: [0, 34, 0.85], draw(c, { t, h }) { // 小风车：一开始就有，飞起来呼呼转
+    pole(c, h.ink, -4, -62);
+    c.translate(-4, -64); c.rotate(-t * 7);
+    for (let i = 0; i < 4; i++) { c.rotate(TAU / 4); c.beginPath(); c.moveTo(0, 0); c.lineTo(26, -4); c.lineTo(15, 13); c.closePath(); fill(c, RAINBOW[i], h.ink, 3.5); }
+    c.beginPath(); c.arc(0, 0, 5, 0, TAU); fill(c, '#ffffff', h.ink, 3);
+  } });
   add('flag', { slot: 'back', from: { id: 'paint' }, icon: [14, 34, 0.85], draw(c, { t, h }) { // 彩虹小旗
     pole(c, h.ink, -8, -78);
     const w = i => Math.sin(t * 6 - i * 0.9) * 5, Y = k => -76 + k * 40;
     RAINBOW.forEach((col, j) => { c.beginPath(); for (let i = 0; i <= 4; i++) c.lineTo(-10 - i * 16, Y(j / 4) + w(i) + i * (2 - j) * 1.2); for (let i = 4; i >= 0; i--) c.lineTo(-10 - i * 16, Y((j + 1) / 4) + w(i) + i * (1 - j) * 1.2); c.closePath(); fill(c, col); });
     c.beginPath(); for (let i = 0; i <= 4; i++) c.lineTo(-10 - i * 16, Y(0) + w(i) + i * 2.4); for (let i = 4; i >= 0; i--) c.lineTo(-10 - i * 16, Y(1) + w(i) - i * 2.4); c.closePath(); fill(c, null, h.ink, 4.5);
     c.beginPath(); c.arc(-8, -80, 6, 0, TAU); fill(c, '#ffd84d', h.ink, 3.5);
+  } });
+  add('netpack', { slot: 'back', from: { id: 'thief' }, icon: [0, 26, 0.95], draw(c, { t, h }) { // 抓捕网包：卷好的软网，扎着一圈小软球
+    c.beginPath(); c.rect(-26, -10, 52, 12); fill(c, ST, h.ink, 4);
+    c.beginPath(); c.arc(0, -34, 28, 0, TAU); fill(c, '#d9f1ff', h.ink, 5); c.save(); c.clip(); c.beginPath(); for (let i = -3; i <= 3; i++) { c.moveTo(i * 15 - 30, -64); c.lineTo(i * 15 + 30, -4); c.moveTo(i * 15 + 30, -64); c.lineTo(i * 15 - 30, -4); } fill(c, null, '#4c6a86', 3); c.restore();
+    for (let i = 0; i < 5; i++) { const a = Math.PI + i * Math.PI / 4; c.beginPath(); c.arc(Math.cos(a) * 28, -34 + Math.sin(a) * 28 + Math.sin(t * 5 + i) * 1.5, 6, 0, TAU); fill(c, '#ffd84d', h.ink, 3); }
   } });
   add('antenna', { slot: 'back', from: { id: 'tower' }, icon: [0, 36, 0.85], draw(c, { t, h }) { // 天线：顶上的小球一闪一闪，发出一圈圈信号
     pole(c, h.ink, -4, -70);
@@ -64,11 +80,16 @@
     c.rotate(-0.3); const seg = (a, b, col) => { c.beginPath(); c.rect(-60 + a * 120, -w, (b - a) * 120, w * 2); fill(c, col, h.ink, 4); };
     seg(0, tip, h.blade); band.forEach(([a, b, col]) => seg(a, b, col)); seg(tip, 1, h.tip);
   };
+  add('bands', { slot: 'lift', icon: [0, 0, 0.72], rotor: { band: [[0.34, 0.46, '#ffffff'], [0.58, 0.7, '#ffffff']] }, draw: blade(10, 0.86, [[0.34, 0.46, '#ffffff'], [0.58, 0.7, '#ffffff']]) }); // 彩条桨叶：一开始就有
   add('wide', { slot: 'lift', from: { id: 'hoist', n: 3 }, icon: [0, 0, 0.72], rotor: { w: 1.7, L: 0.92 }, draw: blade(17, 0.86) }); // 宽桨叶
-  add('bands', { slot: 'lift', from: { id: 'stars', n: 3 }, icon: [0, 0, 0.72], rotor: { band: [[0.34, 0.46, '#ffffff'], [0.58, 0.7, '#ffffff']] }, draw: blade(10, 0.86, [[0.34, 0.46, '#ffffff'], [0.58, 0.7, '#ffffff']]) }); // 彩条桨叶
+  add('gold', { slot: 'lift', from: { id: 'stars', n: 3 }, icon: [0, 0, 0.72], rotor: { band: [[0.2, 0.86, '#ffd84d']] }, draw: blade(10, 0.86, [[0.2, 0.86, '#ffd84d']]) }); // 金色桨叶
   add('tips', { slot: 'lift', from: { id: 'rain', n: 3 }, icon: [0, 0, 0.72], rotor: { w: 1.2, tip: 0.6 }, draw: blade(12, 0.6) }); // 长翼尖
 
   // ───────── 机腹和起落架 land ─────────
+  add('shoes', { slot: 'land', icon: [0, 4, 0.27], draw(c, { h }) { // 软垫：一开始就有，垫在轮子下面，落地软软的。做成一整条，轮子在哪儿都接得住
+    const path = () => { c.beginPath(); c.moveTo(-190, -22); c.quadraticCurveTo(0, -12, 190, -22); c.quadraticCurveTo(208, -8, 190, 8); c.lineTo(-190, 8); c.quadraticCurveTo(-208, -8, -190, -22); c.closePath(); };
+    path(); fill(c, h.color); c.save(); c.clip(); c.fillStyle = 'rgba(255,255,255,.45)'; for (let x = -180; x < 200; x += 60) c.fillRect(x, -30, 24, 50); c.restore(); path(); fill(c, null, h.ink, 5);
+  } });
   add('float', { slot: 'land', swap: true, from: { id: 'sea' }, icon: [-2, 14, 0.27], draw(c, { h }) { // 浮筒：能停在水上的胖胖筒。swap：机型把原装起落架单独画的话，装上它就收起轮子
     c.translate(0, -20); struts(c, h);
     c.beginPath(); c.moveTo(-150, -16); c.lineTo(120, -16); c.quadraticCurveTo(176, -18, 186, -34); c.quadraticCurveTo(190, 18, 130, 20); c.lineTo(-140, 20); c.quadraticCurveTo(-172, 20, -172, 2); c.quadraticCurveTo(-172, -16, -150, -16); c.closePath(); fill(c, '#ffd35c', h.ink);

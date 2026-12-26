@@ -79,7 +79,9 @@
     ctx.restore();
   }
   // 左上角进度圆点
+  let progress = { n: 0, total: 0, t: -1 }; // 最近一次画的进度点，外壳拿它看“又做完了一步”
   function dots(ctx, n, total, color) {
+    progress = { n: Math.min(n, total), total, t: CP.time };
     ctx.save();
     for (let i = 0; i < total; i++) {
       ctx.beginPath(); ctx.arc(52 + i * 50, 50, 18, 0, TAU);
@@ -398,5 +400,5 @@
   const at = (wide, tall) => CP.tall ? tall : wide;
 
   // 给 js/islands/*.js 和 js/missions/*.js 共用
-  CP.kit = { at, mission, define, play, story, pack, stages, lines, say, pilot, arm, blob, rr, face, dots, handTap, handDrag, hop, near, clamp, dist, sfx, burst, INK, FONT, TAU };
+  CP.kit = { progress: () => progress, at, mission, define, play, story, pack, stages, lines, say, pilot, arm, blob, rr, face, dots, handTap, handDrag, hop, near, clamp, dist, sfx, burst, INK, FONT, TAU };
 })();

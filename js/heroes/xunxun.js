@@ -156,7 +156,7 @@
       shield(c, -174, -58, visible * (1 + .035 * Math.sin(CP.time * 4)));
     },
     flair(c, f, k) { shield(c, f.x + 148, f.y, .63 * k); },
-    voice: { pitch: .96, rate: .98, cue: [65, 72], by: 'horn', systemOnly: true },
+    voice: { pitch: .96, rate: .98, cue: [65, 72], by: 'horn' },
     lines: {
       hello: ['小队长好！我是巡巡，今天我来护航！'],
       me: ['我是巡巡，看到我的小警灯了吗？'],

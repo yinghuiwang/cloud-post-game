@@ -268,6 +268,8 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
       for (const d of Object.values(H.parts)) if (!d.draw) issues.push(`零件 ${d.id} 缺 draw（桨叶也要写，用来画格子里的小图）`);
       for (const id of Object.keys(CP.missions)) if (!H.prizes(id, 1).length) issues.push(`任务 ${id} 第一次完成没有零件或花纹奖励`);
       for (const id of Object.keys(CP.islands)) if (!H.prizes(id, 1).length && !H.prizes(id, 2).length) issues.push(`小岛 ${id} 没有零件或花纹奖励`);
+      for (const slot of H.slots) if (!Object.values(H.parts).some(d => d.slot === slot && !d.from)) issues.push(`挂点 ${slot} 没有一开始就有的零件`);
+      if (!Object.values(H.patterns).some(d => !d.from)) issues.push('没有一开始就有的花纹');
       for (const id of CP.heroIds) { const h = H.info[id]; if (!h.decal) issues.push(`${id} 没写贴花位置 decal`); }
       return { issues, n: [H.parts, H.patterns, H.decals].map(b => Object.keys(b).length) };
     });
@@ -275,10 +277,11 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
     await Promise.all([false, true].map(async tall => {
       const p = await open(tall), name = tall ? '竖屏' : '横屏', probs = new Set();
       try {
+        await p.evaluate(() => CP.go('workshop', {})); await p.waitForFunction(() => CP.sceneName === 'workshop'); await p.evaluate(() => { CP.paused = true; }); // 停下页面自己的绘制，只画检查要看的
         for (const full of [false, true]) { // 先是什么都没得到的新存档，再是全都得到了
           if (full) await p.evaluate(() => { for (const id in CP.islands) CP.save.stickers[id] = 3; for (const id in CP.missions) CP.save.medals[id] = 3; CP.save.stars = 999; });
           for (const id of pick(all.heroes).length ? pick(all.heroes) : all.heroes) {
-            await p.evaluate(id => { CP.flow.setHero(id); CP.go('workshop', {}); }, id);
+            await p.evaluate(id => CP.flow.setHero(id), id);
             const zones = await p.evaluate(() => CP.scenes.workshop.zones());
             if (zones.length > 4) probs.add('分区超过 4 个');
             for (const zone of zones) {
@@ -287,14 +290,13 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
               for (const tab of tabs.length ? tabs : ['']) {
                 for (let page = 0; page < 4; page++) {
                   const r = await p.evaluate(async ([zone, tab, page, full]) => {
-                    CP.go('workshop', { zone, tab, page }); await new Promise(ok => setTimeout(ok, 60));
-                    const ws = CP.scenes.workshop, q = ws.probe(), all = [...q.zones, ...q.tabs, ...q.cells], out = [], cv = document.createElement('canvas'); cv.width = CP.W; cv.height = CP.H; const g = cv.getContext('2d');
+                    const ws = CP.scenes.workshop, at = ws.show(zone, tab, page), q = ws.probe(), all = [...q.zones, ...q.tabs, ...q.cells], out = at === zone + '/' + tab ? [] : ['没有翻到这一页，停在 ' + at], cv = window.checkCanvas || (window.checkCanvas = Object.assign(document.createElement('canvas'), { width: CP.W, height: CP.H })), g = cv.getContext('2d'); // 只用一张画布，免得内存越堆越多
                     for (let i = 0; i < all.length; i++) {
                       const [x, y] = all[i]; if (x < 55 || y < 55 || x > CP.W - 55 || y > CP.H - 55) out.push('有格子出了屏幕');
                       for (let j = 0; j < i; j++) if (Math.hypot(x - all[j][0], y - all[j][1]) < 110) out.push('两个能点的东西挨得太近（不到 110）');
                     }
                     if (full && q.cells.some(c => c[2])) out.push('全都得到了，还有锁着的格子');
-                    for (const c of q.cells) if (!c[3]) { ws.down(c[0], c[1]); ws.update(0.05); ws.draw(g); }
+                    for (const c of q.cells) if (!c[3]) { ws.down(c[0], c[1]); ws.update(0.05); ws.draw(g); const a = ws.asking(); if (c[2] && a !== 'ok') out.push('点了锁着的格子，没有说明怎么得到'); }
                     return { out, more: q.cells.some(c => c[3]) };
                   }, [zone, tab, page, full]);
                   r.out.forEach(m => probs.add(`${id} ${zone}/${tab || '-'}：${m}`));
@@ -304,7 +306,7 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
             }
           }
         }
-        await p.waitForTimeout(1500); await p.screenshot({ path: path.join(out, `workshop-${tall ? 'tall' : 'wide'}.png`) });
+        await p.evaluate(() => { CP.paused = false; }); await p.waitForTimeout(1500); await p.screenshot({ path: path.join(out, `workshop-${tall ? 'tall' : 'wide'}.png`) });
         const kept = await p.evaluate(() => { CP.persist(); return JSON.parse(localStorage.getItem('cloud-post-v1')).looks; });
         if (!kept || !Object.keys(kept).length) probs.add('打扮没有存下来');
         for (const e of p.errs) probs.add(e);

@@ -7,18 +7,16 @@
 // 每位主角各有一套打扮，存在 save.looks[主角]，引擎自己取（heroes.js 的 outfit）。依赖 scenes/common
 (() => {
   const CP = window.CP, { util: U, scenes, save } = CP;
-  const { state, at, TAU, L, talk, words, IDS, ISLANDS, trailMax, look, tint, hero, text, disc, shape, poly, medal, drawTrail, tapHand, hit, click } = CP.flow, H = CP.hero;
+  const { state, at, TAU, L, talk, words, IDS, ISLANDS, MISSIONS, MIDS, setHero, trailMax, look, tint, hero, text, disc, shape, poly, medal, drawTrail, tapHand, hit, click } = CP.flow, H = CP.hero;
 
   const T = words({
     paint: L('hero', '帮我打扮打扮吧！点我，我还会变身哦！'),
     pretty: L('hero', '哇，我好喜欢这个！', '嘿嘿，我是不是很神气？', '换上新的，我觉得能飞得更高！'),
-    hatLocked: L('hero', '送完这座岛的包裹，就能戴这顶帽子啦！'),
     trailLocked: L('hero', '再接一些星星，就能用这个啦！'),
-    locked: L('hero', '这个还没有拿到。看旁边的小图案，去那里就能得到它！'),
   });
   const BLADES = ['', '#ff7f5c', '#ffe04f', '#6bb8ff', '#a9dd5b', '#ffffff']; // 桨叶颜色，'' 为原色
   const HATS = ['', ...IDS];
-  const ws = { t: 9, robot: false, zone: 'paint', tab: {}, page: 0, idle: 0, said: false, cells: [], apart: 0, pulse: '', pulseT: 0, flash: 0, pad: null }; // apart：拆开了多少；pad：正在画的贴花 // tab：每个区停在哪张小签
+  const ws = { t: 9, robot: false, zone: 'paint', tab: {}, page: 0, idle: 0, said: false, cells: [], apart: 0, pulse: '', pulseT: 0, flash: 0, pad: null, card: null }; // apart：拆开了多少；pad：正在画的贴花 // tab：每个区停在哪张小签
   let W, STAND, TABS, TITLE; // STAND：转台上的主角 [x, y, 大小]；TABS：第 i 个分区按钮的位置；TITLE：招牌
   CP.onStage(() => {
     W = CP.W;
@@ -33,7 +31,40 @@
   function done() { CP.persist(); CP.audio.sfx('good'); CP.fx.burst(...stage(), tint(), 24); talk(T.pretty); }
   function fit(k, v) { mine()[k] = v; if (ws.robot) morph(false, true); done(); } // 花纹、贴花：变成机器人时看不到零件和贴花，先变回来
   function plug(slot, id) { const m = mine(); m.parts = { ...m.parts, [slot]: id }; if (ws.robot) morph(false, true); done(); }
-  const nope = () => { CP.audio.sfx('pop'); talk(T.locked); };
+  // ───────── 说明卡：点了还没得到的东西，告诉孩子去哪儿、做几次就能得到 ─────────
+  // 画面：来源的图 → 这件东西，下面几个圈是一共要做几次、已经做了几次，再下面的大按钮直接带孩子去。咕咚把同样的话说出来
+  const TIMES = ['', '一次', '两次', '三次', '四次', '五次'], WHERE = {};
+  for (const id of IDS) for (const n of [1, 2, 3]) WHERE[id + n] = L('boss', `给${ISLANDS[id].name}送${TIMES[n]}包裹，就能得到它啦！`);
+  for (const id of MIDS) { const by = MISSIONS[id].by; WHERE[id + 1] = L('boss', `${by ? `和${H.info[by].name}一起` : '去'}玩“${MISSIONS[id].name}”，玩好了就送给你！`); }
+  const count = id => (ISLANDS[id] ? save.stickers : save.medals)[id] || 0;
+  let CARD; CP.onStage(() => { CARD = at([640, 345], [360, 560]); });
+  function ask(from, draw, line) { ws.card = { from, draw, line: line || WHERE[from.id + (from.n || 1)], t: 0 }; CP.audio.sfx('pop'); if (ws.card.line) talk(ws.card.line); }
+  function drawCard(ctx) {
+    const c = ws.card, { from } = c, [cx, cy] = CARD, k = Math.min(1, 0.7 + c.t * 2), job = MISSIONS[from.id], isle = ISLANDS[from.id];
+    ctx.save(); ctx.fillStyle = 'rgba(40,50,80,.6)'; ctx.fillRect(-3000, -3000, 9000, 9000);
+    ctx.translate(cx, cy); ctx.scale(k, k); ctx.lineJoin = ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-325, -250, 650, 500, 48) : ctx.rect(-325, -250, 650, 500); ctx.fillStyle = '#fffaf0'; ctx.fill(); ctx.strokeStyle = '#ffb52e'; ctx.lineWidth = 10; ctx.stroke();
+    text(ctx, job ? job.name : isle ? isle.name : '接星星', 0, -200, 40, '#fff', '#c9703a'); // 给大人看的
+    if (job) { medal(ctx, from.id, -185, -85, 72); if (job.by) H.portrait(ctx, job.by, -268, -10, 34, { happy: true }); }
+    else if (isle) CP.art.sticker(ctx, from.id, -185, -65, 88, {});
+    else CP.art.star(ctx, -185, -65, 70, { glow: true, face: true });
+    const s = Math.sin(CP.time * 5) * 6; shape(ctx, '#ff9f43', 5, poly(ctx, [-42 + s, -80], [2 + s, -80], [2 + s, -104], [46 + s, -65], [2 + s, -26], [2 + s, -50], [-42 + s, -50]));
+    disc(ctx, 185, -65, 88, '#fff0b3'); ctx.save(); ctx.translate(185, -65); ctx.scale(1.55, 1.55); c.draw(ctx); ctx.restore();
+    if (from.id) { const n = from.n || 1, got = count(from.id); for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * 64; disc(ctx, x, 62, 24, i < got ? '#5fc7a8' : '#e3e8ec'); if (i < got) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(x - 10, 62); ctx.lineTo(x - 2, 70); ctx.lineTo(x + 12, 54); ctx.stroke(); } } }
+    CP.art.icon(ctx, 'play', 0, 162, 58); ctx.restore();
+    if (c.t > 3) tapHand(ctx, cx + 24, cy + 188);
+  }
+  function cardDown(x, y) {
+    const { from, line } = ws.card, [cx, cy] = CARD;
+    if (hit(x, y, cx, cy + 162, 70)) { // 直接去：岛上送包裹，或者去玩那个任务（专属任务换成那位主角）
+      ws.card = null; rested();
+      if (MISSIONS[from.id]) { if (MISSIONS[from.id].by) setHero(MISSIONS[from.id].by); return click('ready', { id: from.id }); }
+      return ISLANDS[from.id] ? click('fly', { id: from.id }) : click('map');
+    }
+    if (Math.abs(x - cx) < 325 && Math.abs(y - cy) < 250) { CP.audio.sfx('pop'); return line && talk(line); } // 点卡片：再说一遍
+    ws.card = null; CP.audio.sfx('click');
+  }
+  function rested() { if (state.shop >= REST) { state.shop = 0; state.sinceRest++; } } // 在工厂里待够了时间，算玩了一局
   // 没得到的东西从哪儿来：右下角画那座岛的贴纸或那个任务的奖章
   function source(ctx, from, x, y) { if (ISLANDS[from.id]) CP.art.sticker(ctx, from.id, x + 34, y + 32, 24, {}); else medal(ctx, from.id, x + 34, y + 26, 24); }
   function morph(robot, quiet) { if (ws.robot === robot || ws.t < 1.9) return; ws.robot = robot; ws.t = 0; CP.audio.sfx('transform'); if (!quiet) talk(CP.flow.T.morph); }
@@ -55,7 +86,7 @@
   }
   function patCell(id) {
     const p = H.patterns[id], locked = !!p && !H.has(p), h = look(save.hero), base = h.part.main;
-    return { on: (mine().pat || '') === id && !locked, locked, fill: locked ? '#dfe5ea' : base, tap: () => locked ? nope() : fit('pat', id), draw(ctx, x, y) {
+    return { on: (mine().pat || '') === id && !locked, locked, fill: locked ? '#dfe5ea' : base, tap: () => locked ? ask(p.from, c => H.icon(c, p, 0, 0, {})) : fit('pat', id), draw(ctx, x, y) {
       if (!p) return;
       H.icon(ctx, p, x, y, { color: locked ? '#8f9aa8' : save.paint || (h.color === base ? '#ffffff' : h.color) });
       if (locked) source(ctx, p.from, x, y);
@@ -64,7 +95,7 @@
   function decalCell(id) {
     const d = H.decals[id], locked = !!d && !H.has(d);
     const on = (mine().decal || '') === id && !locked, blank = !!d && d.mine && !CP.sketch.has(id); // 自己画的：还没画过，或者已经贴着，点了就打开画板
-    return { on, locked, jump: !!d && d.mine && (blank || on), fill: locked ? '#dfe5ea' : 0, tap: () => locked ? nope() : d && d.mine && (blank || on) ? openPad(id) : fit('decal', id), draw(ctx, x, y) {
+    return { on, locked, jump: !!d && d.mine && (blank || on), fill: locked ? '#dfe5ea' : 0, tap: () => locked ? ask(d.from, c => d.draw(c, 46)) : d && d.mine && (blank || on) ? openPad(id) : fit('decal', id), draw(ctx, x, y) {
       if (!d) return bare(ctx, x, y);
       if (blank) { ctx.save(); ctx.translate(x, y); ctx.lineJoin = ctx.lineCap = 'round'; ICON.pencil(ctx); ctx.restore(); return; }
       ctx.save(); ctx.translate(x, y); if (locked) ctx.globalAlpha = 0.3; d.draw(ctx, 42); ctx.restore();
@@ -72,7 +103,7 @@
   }
   function trailCell(i) {
     const locked = i >= trailMax();
-    return { on: !locked && save.trail === i + 1, locked, fill: locked ? '#c9d3d8' : '#8fd6ee', tap: () => locked ? (CP.audio.sfx('pop'), talk(T.trailLocked)) : wear('trail', save.trail === i + 1 ? 0 : i + 1), draw(ctx, x, y) {
+    return { on: !locked && save.trail === i + 1, locked, fill: locked ? '#c9d3d8' : '#8fd6ee', tap: () => locked ? ask({}, c => drawTrail(c, i + 1, Array.from({ length: 16 }, (_, j) => ({ x: -32 + j * 4.2, y: 0, n: j * 0.5 }))), T.trailLocked) : wear('trail', save.trail === i + 1 ? 0 : i + 1), draw(ctx, x, y) {
       if (locked) return CP.art.star(ctx, x, y, 24, { color: '#eef2f4' });
       drawTrail(ctx, i + 1, Array.from({ length: 16 }, (_, j) => ({ x: x - 32 + j * 4.2, y, n: j * 0.5 })));
     } };
@@ -80,15 +111,15 @@
   // ───────── 改装台 ─────────
   function bare(ctx, x, y) { ctx.save(); ctx.beginPath(); ctx.arc(x, y, 53, 0, TAU); ctx.clip(); hero(ctx, x, y + 4, 0.2, { hat: '', parts: {}, decal: '', happy: true }); ctx.restore(); } // 第一格永远是原装：什么都不加的样子
   function hatCell(id) {
-    const locked = !!id && !save.stickers[id];
-    return { on: save.hat === id, locked, tap: () => locked ? (CP.audio.sfx('pop'), talk(T.hatLocked)) : wear('hat', id), draw(ctx, x, y) {
+    const locked = !!id && id !== IDS[0] && !save.stickers[id]; // 第一顶一开始就有
+    return { on: save.hat === id, locked, tap: () => locked ? ask({ id }, c => { c.translate(0, 18); CP.art.hat(c, id); }) : wear('hat', id), draw(ctx, x, y) {
       if (locked) return CP.art.sticker(ctx, id, x, y, 50, { locked: true });
       ctx.save(); ctx.beginPath(); ctx.arc(x, y, 53, 0, TAU); ctx.clip(); hero(ctx, x, y + 74, 0.7, { morph: 1, hat: id }); ctx.restore(); // 只露出头顶，帽子看得更清楚
     } };
   }
   function partCell(slot, id) {
     const d = H.parts[id], locked = !!d && !H.has(d), now = (mine().parts || {})[slot] || '';
-    return { on: now === id && !locked, locked, fill: locked ? '#dfe5ea' : 0, tap: () => locked ? nope() : plug(slot, id), draw(ctx, x, y) {
+    return { on: now === id && !locked, locked, fill: locked ? '#dfe5ea' : 0, tap: () => locked ? ask(d.from, c => H.icon(c, d, 0, 0, { h: look(save.hero) })) : plug(slot, id), draw(ctx, x, y) {
       if (!d) return bare(ctx, x, y);
       H.icon(ctx, d, x, y, { dim: locked, still: !this.on, h: look(save.hero) }); // 装着的那件才动
       if (locked) source(ctx, d.from, x, y);
@@ -241,12 +272,13 @@
     g.beginPath(); g.ellipse(sx, ty, 200 * STAND[2] / 1.3, 34, 0, 0, TAU); g.strokeStyle = '#ffd35c'; g.lineWidth = 8; g.setLineDash([30, 22]); g.stroke(); g.setLineDash([]);
   }
   scenes.workshop = {
-    enter(p) { Object.assign(ws, { apart: 0, pulseT: 0, flash: 0, pad: null, t: 9, robot: false, zone: p && ZONES.some(z => z.id === p.zone) ? p.zone : 'paint', tab: p && p.tab ? { [p.zone]: p.tab } : {}, page: p && p.page || 0, idle: 0, said: false }); cells(); talk(T.paint); },
+    enter(p) { Object.assign(ws, { apart: 0, pulseT: 0, flash: 0, pad: null, card: null, t: 9, robot: false, zone: p && ZONES.some(z => z.id === p.zone) ? p.zone : 'paint', tab: p && p.tab ? { [p.zone]: p.tab } : {}, page: p && p.page || 0, idle: 0, said: false }); cells(); talk(T.paint); },
     update(dt) {
       ws.t += dt; ws.idle += dt; state.shop = (state.shop || 0) + dt; ws.flash = Math.max(0, ws.flash - dt * 2.5); ws.pulseT = Math.max(0, ws.pulseT - dt);
       const open = ws.zone === 'form' && tab(zone()).id === 'inside'; if (open && !ws.robot) morph(true, true); // 拆开看的是机器人的样子
       ws.apart = U.clamp(ws.apart + (open && ws.robot && ws.t > 1.8 ? dt : -dt) * 2.2, 0, 1);
-      if (ws.idle > 9 && !ws.said && !ws.pad) { ws.said = true; talk(T.paint); } // 停 5 秒出小手，9 秒再说一句
+      if (ws.card) ws.card.t += dt;
+      if (ws.idle > 9 && !ws.said && !ws.pad && !ws.card) { ws.said = true; talk(T.paint); } // 停 5 秒出小手，9 秒再说一句
     },
     draw(ctx) {
       CP.backdrop(ctx, 'workshop' + CP.tall, room);
@@ -265,6 +297,7 @@
       CP.art.icon(ctx, 'back', 75, 75, 48);
       if (ws.flash > 0) { ctx.save(); ctx.globalAlpha = ws.flash; ctx.fillStyle = '#fff'; ctx.fillRect(-3000, -3000, 9000, 9000); ctx.restore(); } // 拍照闪一下
       if (ws.pad) return drawPad(ctx);
+      if (ws.card) return drawCard(ctx);
       if (ws.idle > 5) { const i = ws.cells.findIndex(c => c && !c.on && !c.locked && !c.more); if (i >= 0) { const [x, cy] = cellAt(i); tapHand(ctx, x + 22, cy + 24); } else tapHand(ctx, hx + 40, hy + 30); } // 指一个还没换上、已经得到的格子
     },
     move(x, y) { if (ws.pad) { ws.idle = 0; padMove(x, y); } },
@@ -272,8 +305,9 @@
     down(x, y) {
       ws.idle = 0;
       if (ws.pad) return padDown(x, y);
+      if (ws.card) return cardDown(x, y);
       if (hit(x, y, 75, 75, 66)) { // 在工厂里待够了时间，算玩了一局；该休息了就先去休息
-        if (state.shop >= REST) { state.shop = 0; state.sinceRest++; }
+        rested();
         return save.rest > 0 && state.sinceRest >= save.rest ? (CP.audio.sfx('click'), CP.go('rest')) : click('map');
       }
       const zi = ZONES.findIndex((_, i) => hit(x, y, ...TABS(i), 70));
@@ -287,6 +321,8 @@
     },
     // 检查工具用：有哪些区、每个区有哪些小签；现在屏幕上能点的东西各在哪儿
     zones: () => ZONES.map(z => z.id), tabs: id => tabs(ZONES.find(z => z.id === id)).map(t => t.id),
+    show(z, t, page) { Object.assign(ws, { zone: z, page: page || 0, pad: null, card: null, t: 9, robot: false, apart: 0 }); if (t) ws.tab[z] = t; const now = tab(zone()); cells(); return ws.zone + '/' + (now ? now.id : ''); }, // 直接翻到某一页，不走过场
+    asking: () => { const c = ws.card; ws.card = null; return c && (c.line ? 'ok' : '没有台词'); }, // 说明卡开着没有，顺手关掉
     probe: () => ({ zones: ZONES.map((_, i) => TABS(i)), tabs: tabs(zone()).map((_, i) => cellAt(i)), cells: cells().map((c, i) => c && [...cellAt(i), !!c.locked, !!(c.more || c.jump)]).filter(Boolean) }),
   };
 })();
