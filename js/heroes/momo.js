@@ -67,6 +67,7 @@
   };
 
   CP.hero.add('momo', {
+    decal: [-129, 14, 26], // 贴花贴在哪儿 [x, y, 半径]
     name: '默默', soft: true, part: HM, ink: '#212938', led: '#dcff7a', color: '#59657a', bg: '#dcebc0', sup: '星幕飞甲',
     heli: [122, -34, 30, 0.88], head: [0, -152, 24, 0.76], rotor: [[6, -174, 5, 214, 15, 1]], blade: '#59657a', tip: '#c6f04d', hat: [60, -112, 0.22, 1.25], top: -224,
     gear: 97,

@@ -83,6 +83,7 @@
   };
 
   CP.hero.add('lanlan', {
+    decal: [-40, -66, 20], // 贴花贴在哪儿 [x, y, 半径]
     name: '澜澜', part: H, ink: '#3a2430', led: '#a9f0ff', color: '#d9432f', bg: '#d3effa', sup: '激流飞甲',
     heli: [176, -16, 23, 0.7], head: [0, -152, 25, 0.76], rotor: [[-14, -168, 5, 250, 12, 1]], blade: '#fff0d2', tip: '#d9432f', tail: [-262, -132, 42, 4, '#fff0d2'], hat: [166, -84, 0.16, 1.15], top: -226,
     gear: 108,

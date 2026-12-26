@@ -29,6 +29,7 @@
   };
 
   CP.hero.add('jifeng', {
+    decal: [-86, -14, 26], // 贴花贴在哪儿 [x, y, 半径]
     name: '疾风', part: HD, ink: '#1c2750', led: '#6ff2ff', color: '#3f6fe6', bg: '#c6ecfb', sup: '疾风飞甲',
     heli: [112, -10, 28, 0.8], head: [0, -152, 25, 0.78], rotor: [[-6, -120, 3, 236, 14, 1], [-6, -172, 3, 236, 14, -1]], blade: '#3f6fe6', blade2: '#e4ebf3', tip: '#ffb52e', side: [-252, -8, 72], hat: [96, -44, 0.3, 1.2], top: -212,
     gear: 97,

@@ -30,6 +30,7 @@
   };
 
   CP.hero.add('anan', {
+    decal: [112, 62, 26], // 贴花贴在哪儿 [x, y, 半径]
     name: '安安', part: HB, ink: '#22304d', led: '#ffe08a', color: '#ff6b3d', bg: '#cfe0f7', sup: '晨光飞甲',
     heli: [128, -14, 28, 0.84], head: [0, -157, 25, 0.8], rotor: [[2, -164, 4, 256, 13, 1]], blade: '#35558f', tip: '#ff6b3d', tail: [-224, -28, 26, 7, '#b8c5d1'], hat: [84, -62, 0.32, 1.25], top: -212,
     gear: 106,

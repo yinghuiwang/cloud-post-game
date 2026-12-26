@@ -8,7 +8,7 @@
   let bare = false; // 为真时不画静态风扇，改由实时转动的风扇代替
 
   // ───────── SVG 绘图工具 ─────────
-  let uid = 0, INK = '#17564d', swap = null; // swap：派生角色的换色表
+  let uid = 0, INK = '#17564d', swap = null, pat = null; // swap：派生角色的换色表；pat：正在画的花纹，印在主色的面板上
   const tone = c => swap && swap[c] || c;
   const f = n => Math.round(n * 10) / 10, D2R = Math.PI / 180;
   const mix = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
@@ -22,9 +22,10 @@
   function S(d, c, o = {}) {
     c = tone(c);
     const i = 's' + (++uid), t = o.t ?? 9, w = (o.w ?? 5) * .78, rim = Math.max(3, t * .7);
+    const deco = pat && c === pat.on ? `<pattern id="${i}p" patternUnits="userSpaceOnUse" width="${pat.w}" height="${pat.h || pat.w}" patternTransform="rotate(${pat.rot || 0})">${pat.tile(pat.color)}</pattern><rect x="-450" y="-450" width="900" height="900" fill="url(#${i}p)"/>` : ''; // 花纹压在主色上、条纹和描边下面
     return `<clipPath id="${i}"><path d="${d}"/></clipPath><linearGradient id="${i}g" x1=".1" y1="0" x2=".32" y2="1"><stop offset="0" stop-color="${lite(c, .52)}"/><stop offset=".22" stop-color="${lite(c, .2)}"/><stop offset=".55" stop-color="${c}"/><stop offset=".86" stop-color="${dark(c, .13)}"/><stop offset="1" stop-color="${dark(c, .2)}"/></linearGradient>
     <linearGradient id="${i}r" x1="0" y1="0" x2=".3" y2="1"><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#d9f1ff" stop-opacity=".55"/></linearGradient>
-    <g clip-path="url(#${i})"><path d="${d}" fill="${dark(c, .36)}"/><path d="${d}" fill="${dark(c, .2)}" transform="translate(${f(-t * .3)} ${f(-t * .45)})"/><path d="${d}" fill="url(#${i}g)" transform="translate(${f(-t * .7)} ${-t})"/>${o.inner || ''}
+    <g clip-path="url(#${i})"><path d="${d}" fill="${dark(c, .36)}"/><path d="${d}" fill="${dark(c, .2)}" transform="translate(${f(-t * .3)} ${f(-t * .45)})"/><path d="${d}" fill="url(#${i}g)" transform="translate(${f(-t * .7)} ${-t})"/>${deco}${o.inner || ''}
     <path d="${d}" fill="none" stroke="${dark(c, .5)}" stroke-opacity=".16" stroke-width="${f(rim * 2.6)}"/><path d="${d}" fill="none" stroke="url(#${i}r)" stroke-width="${f(w + rim)}"/>
     <path d="${d}" fill="none" stroke="#fff" stroke-opacity=".32" stroke-width="${f(t * .9)}" transform="translate(${f(t * .6)} ${f(t * .75)})" stroke-dasharray="${o.dash || '96 900'}" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="${f(Math.max(1.6, t * .26))}" transform="translate(${f(t * .55)} ${f(t * .7)})" stroke-dasharray="${o.dash || '70 900'}" stroke-linecap="round"/></g>` + P(d, 'none', w);
   }
@@ -166,7 +167,7 @@
     raster(l, PX, c => { l.img = c; });
     return l;
   }
-  function source(l) { INK = l.look.ink; swap = l.look.swap; return LAYERS[l.name](l.look.part); }
+  function source(l) { const h = l.look; INK = h.ink; swap = h.swap; pat = h.pat ? { ...h.pat, on: tone(h.part.main) } : null; const z = LAYERS[l.name](h.part); pat = null; return z; }
   function raster(l, px, done) {
     const [svg, x, y, w, h] = source(l), im = new Image(), pw = Math.round(w * px), ph = Math.round(h * px);
     im.onload = () => {
@@ -187,14 +188,66 @@
     });
   }
   const put = (c, h, name) => {
-    const l = layer(h, name);
-    if (!l.img) return;
+    let l = layer(h, name);
+    if (!l.img) { const t = TEX.get(h); if (!t.plain) return; l = layer(t.plain, name); if (!l.img) return; } // 新涂装还没画好：先用没涂的那张，不闪
     const m = c.getTransform(), big = Math.hypot(m.a, m.b) > PX * 1.04;
     if (big) { l.used = CP.time; if (!l.hi && !l.wait && !(l.rest > CP.time)) sharpen(l); }
     c.drawImage(big && l.hi || l.img, l.x, l.y, l.w, l.h);
   };
   const ready = id => !!layer(now(id), 'heli').img; // 直升机贴图画好了没有
-  function warm(id, key) { const h = now(id, key); for (const n in LAYERS) layer(h, n); } // 预热：提前画好贴图
+  function warm(id, key) { const h = now(id, key), d = dressed(h, outfit(known(id))); for (const n in LAYERS) { layer(h, n); if (d !== h) layer(d, n); } } // 预热：提前画好贴图
+
+  // ───────── 叮当工厂：涂装、花纹、零件、贴花 ─────────
+  // 都是登记式的：CP.hero.pattern / part / decal(id, def)。def.from = { id: 岛或任务, n: 第几次完成 } 写明从哪儿得到，不写就是一开始就有
+  // 花纹 { w, h, rot, tile(色) 返回一块 SVG 图案 }；零件 { slot: 装在哪个挂点, draw(ctx, { t, h, o }), under: 画在机身后面, icon: [dx, dy, 大小] }
+  // 贴花 { draw(ctx, r) }。零件和贴花只在飞行器的样子上，变成机器人时收起来
+  // 挂点按用途起名，不按“桨叶”“机翼”这类机型的词：light 灯、back 背上、land 机腹和起落架；每个机型在 mount 里写自己的位置 [x, y, 大小]
+  const PATTERNS = {}, PARTS = {}, DECALS = {}, SLOTS = ['light', 'back', 'land'];
+  const reg = (box, kind) => (id, def) => { if (!/^[a-z][a-z0-9]*$/.test(id)) throw new Error(kind + ' id “' + id + '” 只能用小写字母和数字，并以字母开头'); if (kind === '零件' && !SLOTS.includes(def.slot)) throw new Error('零件 ' + id + ' 的 slot 要写 ' + SLOTS.join(' / ') + ' 之一'); box[id] = { id, ...def }; };
+  const has = def => { const s = CP.save, f = def && def.from; return !!def && (!f || ((s.stickers[f.id] || 0) + (s.medals[f.id] || 0)) >= (f.n || 1)); };
+  // 完成第 n 次 id（岛或任务）时新得到的东西
+  const prizes = (id, n) => [...Object.values(PARTS), ...Object.values(PATTERNS)].filter(d => d.from && d.from.id === id && (d.from.n || 1) === n);
+  const mount = (h, slot) => { const m = h.mount || {}; return m[slot] === null ? null : m[slot] || { light: [h.heli[0] + 10, h.heli[1] + 118, 1], back: [-120, -56, 1], land: [30, h.gear / K, 1] }[slot]; };
+  // 装了零件，接星星的范围大一点点：每件 8，最多 24。只用在飞行路上接星星，任务的判定不变
+  const bonus = id => { const p = ((CP.save.looks || {})[id] || {}).parts || {}; return Math.min(24, 8 * SLOTS.filter(k => PARTS[p[k]] && PARTS[p[k]].slot === k).length); };
+  // 换了副色或花纹的样子：机身要重画，只留最近用过的几套。副色 = 角色写的 trim；没写就用桨叶的颜色，桨叶和代表色一样时用点缀色。代表色不换
+  const DRESS = [];
+  function dressed(h, o) {
+    const trim = h.trim || (h.blade !== h.color ? h.blade : h.tip), paint = o.paint && trim && o.paint !== trim ? o.paint : '', p = PATTERNS[o.pat];
+    if (!paint && !p) return h;
+    const key = paint + '|' + (p ? p.id : '');
+    let e = DRESS.find(e => e.h === h && e.key === key);
+    if (!e) {
+      const sw = { ...h.swap };
+      if (paint) { for (const k in sw) if (sw[k] === trim) sw[k] = paint; sw[trim] = paint; }
+      const d = { ...h, swap: sw, pat: p ? { ...p, color: paint || (h.color === h.part.main ? '#ffffff' : h.color) } : null }; // 机身本来就是代表色的，花纹用白色才看得见
+      TEX.set(d, { tex: {}, plain: h }); DRESS.push(e = { h, key, d, used: 0 });
+      if (DRESS.length > 6) { DRESS.sort((a, b) => a.used - b.used); const old = DRESS.shift().d; for (let i = sharp.length; i--;) if (sharp[i].look === old) sharp.splice(i, 1); } // 丢掉最久没用的，连同它的高清贴图
+    }
+    e.used = CP.time; return e.d;
+  }
+  // 零件或花纹的小图，画在半径 53 的圆里。o：{ color 花纹用什么色, dim 没得到, still 不动, h 按哪位主角的描边色画 }
+  const SWATCH = {};
+  function icon(ctx, d, x, y, o = {}) {
+    ctx.save(); ctx.beginPath(); ctx.arc(x, y, 53, 0, TAU); ctx.clip();
+    if (d.tile) {
+      const col = o.color || '#ff9447', k = d.id + col;
+      const im = SWATCH[k] || (SWATCH[k] = Object.assign(new Image(), { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="212" height="212" viewBox="0 0 106 106"><pattern id="p" patternUnits="userSpaceOnUse" width="${d.w}" height="${d.h || d.w}" patternTransform="rotate(${d.rot || 0}) scale(.8)">${d.tile(col)}</pattern><rect width="106" height="106" fill="url(#p)"/></svg>`) }));
+      if (im.complete && im.naturalWidth) ctx.drawImage(im, x - 53, y - 53, 106, 106);
+    } else {
+      const [dx, dy, k] = d.icon || [0, 0, 0.8];
+      ctx.translate(x + dx, y + dy); ctx.scale(k, k); ctx.lineJoin = ctx.lineCap = 'round'; if (o.dim) ctx.globalAlpha *= 0.3;
+      d.draw(ctx, { t: o.still ? 0 : CP.time, h: o.h || HEROES[IDS[0]], o: {} });
+    }
+    ctx.restore();
+  }
+  function wear(c, h, o, under) {
+    for (const slot of SLOTS) {
+      const d = PARTS[o.parts && o.parts[slot]], m = d && d.slot === slot && !d.under === !under && mount(h, slot);
+      if (m) { c.save(); c.translate(m[0], m[1]); c.scale(m[2] || 1, m[2] || 1); c.lineJoin = c.lineCap = 'round'; d.draw(c, { t: CP.time, h, o }); c.restore(); }
+    }
+    if (!under && h.decal && DECALS[o.decal]) { const [x, y, r, a] = h.decal; c.save(); c.translate(x, y); c.rotate(a || 0); DECALS[o.decal].draw(c, r); c.restore(); }
+  }
 
   // ───────── 实时部分 ─────────
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -297,7 +350,9 @@
       for (const s of [-1, 1]) { c.beginPath(); c.moveTo(x - 8, y); c.lineTo(x - 6, y + s * L * q); c.lineTo(x + 6, y + s * L * q); c.lineTo(x + 8, y); c.closePath(); fillS(c, h.tip, h.ink, 5); }
       c.beginPath(); c.moveTo(x - 22, y); c.lineTo(x + 8, y - 16); c.lineTo(x + 8, y + 16); c.closePath(); fillS(c, ST, h.ink, 5);
     }
+    wear(c, h, o, true);
     put(c, h, 'heli');
+    wear(c, h, o, false);
     // 和机身共用倾角、缩放和变形进度的活动零件（如翼灯和涡扇）
     if (h.airframe) {
       c.save(); h.airframe(c, o, drawFan); c.restore();
@@ -367,13 +422,12 @@
   // 打扮由引擎自己找：调用的地方没写 hat、paint，就用这位角色自己那一套（当前主角的在存档顶层，其余的在 save.looks）。
   // 以后的配色、零件、贴花也在这里解析，任务和场景不用一处处传
   function outfit(id, o) {
-    if (o && 'hat' in o && 'paint' in o) return o;
-    const s = CP.save || {}, mine = id === s.hero ? s : (s.looks || {})[id] || {};
-    return { hat: mine.hat, paint: mine.paint, ...o };
+    const s = CP.save || {}, mine = (s.looks || {})[id] || {}, top = id === s.hero ? s : mine; // 帽子、颜色：当前主角的在存档顶层
+    return { hat: top.hat, paint: top.paint, pat: mine.pat, decal: mine.decal, parts: mine.parts, ...o };
   }
   function draw(ctx, id, x, y, s, o) {
     id = known(id); o = outfit(id, o);
-    const h = now(id, o.form), sup = clamp(o.sup || 0, 0, 1);
+    const h = dressed(now(id, o.form), o), sup = clamp(o.sup || 0, 0, 1);
     const m = clamp(typeof o.morph === 'number' ? o.morph : o.mode === 'robot' ? 1 : 0, 0, 1);
     o = { ...o, talk: o.talk || CP.speaking === id };
     ctx.save(); ctx.translate(x, y); ctx.rotate(o.tilt || 0); ctx.scale(s * K, s * K); ctx.lineJoin = ctx.lineCap = 'round';
@@ -451,5 +505,6 @@
 
   CP.heroIds = IDS;
   CP.hero = { add, form, forms, look, now, info: HEROES, svg: { G, M, P, E, eD, S, cap, glow, core, seam, R, box, ST, GL, glass, mast, prop, wheel, ring, wingBlade, truss, bolts, fist, rivets, vent },
-    draw, portrait, reach, booster, hoop, pad, ready, warm };
+    draw, portrait, reach, booster, hoop, pad, ready, warm,
+    pattern: reg(PATTERNS, '花纹'), part: reg(PARTS, '零件'), decal: reg(DECALS, '贴花'), patterns: PATTERNS, parts: PARTS, decals: DECALS, slots: SLOTS, has, prizes, mount, bonus, icon };
 })();

@@ -33,7 +33,7 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
   const page = await open();
   if (page.errs.size) { fail('页面加载报错：' + [...page.errs].join('；')); await browser.close(); process.exit(1); }
   const all = await page.evaluate(() => ({ lands: CP.lands.length, heroes: CP.heroIds, missions: Object.keys(CP.missions), forms: Object.fromEntries(CP.heroIds.map(k => [k, CP.hero.forms(k)])), plays: Object.fromEntries(Object.keys(CP.minigames).map(k => [k, CP.minigames[k].plays])), games: Object.keys(CP.minigames).filter(k => !CP.missions[k]), stories: Object.fromEntries(Object.keys(CP.minigames).map(k => [k, CP.minigames[k].stories.length])), tall: Object.keys(CP.minigames).filter(k => CP.minigames[k].tall) }));
-  const unknown = want.filter(k => k !== 'explore' && !all.heroes.includes(k) && !all.missions.includes(k) && !all.games.includes(k));
+  const unknown = want.filter(k => k !== 'explore' && k !== 'workshop' && !all.heroes.includes(k) && !all.missions.includes(k) && !all.games.includes(k));
   if (unknown.length) fail('没有登记：' + unknown.join('、'));
   const pick = list => want.length ? list.filter(k => want.includes(k)) : list;
   if (!bad) pass(`${all.heroes.length} 位角色、${all.missions.length} 个任务都已登记`);
@@ -256,6 +256,61 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
     });
     if (f) fail('正式流程：' + f); else if (job) pass('亮相 → 任务 → 庆祝 → 奖章');
     console.log(`  → 看图 ${path.join(out, `mission-${id}-*.png`)}`);
+  }
+
+  // ───────── 叮当工厂：每位主角、每个区、每张小签都点一遍；奖励表齐不齐 ─────────
+  if (!want.length || want.includes('workshop')) {
+    console.log('工厂 workshop');
+    const reg = await page.evaluate(() => {
+      const H = CP.hero, issues = [], src = id => CP.islands[id] || CP.missions[id];
+      for (const [kind, box] of [['零件', H.parts], ['花纹', H.patterns], ['贴花', H.decals]]) for (const d of Object.values(box)) if (d.from && !src(d.from.id)) issues.push(`${kind} ${d.id} 的来源 ${d.from.id} 没有登记`);
+      for (const d of Object.values(H.parts)) if (!d.icon) issues.push(`零件 ${d.id} 缺 icon`);
+      for (const id of Object.keys(CP.missions)) if (!H.prizes(id, 1).length) issues.push(`任务 ${id} 第一次完成没有零件或花纹奖励`);
+      for (const id of Object.keys(CP.islands)) if (!H.prizes(id, 1).length && !H.prizes(id, 2).length) issues.push(`小岛 ${id} 没有零件或花纹奖励`);
+      for (const id of CP.heroIds) { const h = H.info[id]; if (!h.decal) issues.push(`${id} 没写贴花位置 decal`); }
+      return { issues, n: [H.parts, H.patterns, H.decals].map(b => Object.keys(b).length) };
+    });
+    reg.issues.forEach(fail); if (!reg.issues.length) pass(`${reg.n[0]} 件零件、${reg.n[1]} 种花纹、${reg.n[2]} 张贴花，来源都对得上`);
+    await Promise.all([false, true].map(async tall => {
+      const p = await open(tall), name = tall ? '竖屏' : '横屏', probs = new Set();
+      try {
+        for (const full of [false, true]) { // 先是什么都没得到的新存档，再是全都得到了
+          if (full) await p.evaluate(() => { for (const id in CP.islands) CP.save.stickers[id] = 3; for (const id in CP.missions) CP.save.medals[id] = 3; CP.save.stars = 999; });
+          for (const id of pick(all.heroes).length ? pick(all.heroes) : all.heroes) {
+            await p.evaluate(id => { CP.flow.setHero(id); CP.go('workshop', {}); }, id);
+            const zones = await p.evaluate(() => CP.scenes.workshop.zones());
+            if (zones.length > 4) probs.add('分区超过 4 个');
+            for (const zone of zones) {
+              const tabs = await p.evaluate(z => CP.scenes.workshop.tabs(z), zone);
+              if (tabs.length > 4) probs.add(`${zone} 的小签超过 4 张`);
+              for (const tab of tabs.length ? tabs : ['']) {
+                for (let page = 0; page < 4; page++) {
+                  const r = await p.evaluate(async ([zone, tab, page, full]) => {
+                    CP.go('workshop', { zone, tab, page }); await new Promise(ok => setTimeout(ok, 60));
+                    const ws = CP.scenes.workshop, q = ws.probe(), all = [...q.zones, ...q.tabs, ...q.cells], out = [], cv = document.createElement('canvas'); cv.width = CP.W; cv.height = CP.H; const g = cv.getContext('2d');
+                    for (let i = 0; i < all.length; i++) {
+                      const [x, y] = all[i]; if (x < 55 || y < 55 || x > CP.W - 55 || y > CP.H - 55) out.push('有格子出了屏幕');
+                      for (let j = 0; j < i; j++) if (Math.hypot(x - all[j][0], y - all[j][1]) < 110) out.push('两个能点的东西挨得太近（不到 110）');
+                    }
+                    if (full && q.cells.some(c => c[2])) out.push('全都得到了，还有锁着的格子');
+                    for (const c of q.cells) if (!c[3]) { ws.down(c[0], c[1]); ws.update(0.05); ws.draw(g); }
+                    return { out, more: q.cells.some(c => c[3]) };
+                  }, [zone, tab, page, full]);
+                  r.out.forEach(m => probs.add(`${id} ${zone}/${tab || '-'}：${m}`));
+                  if (!r.more) break;
+                }
+              }
+            }
+          }
+        }
+        await p.waitForTimeout(1500); await p.screenshot({ path: path.join(out, `workshop-${tall ? 'tall' : 'wide'}.png`) });
+        const kept = await p.evaluate(() => { CP.persist(); return JSON.parse(localStorage.getItem('cloud-post-v1')).looks; });
+        if (!kept || !Object.keys(kept).length) probs.add('打扮没有存下来');
+        for (const e of p.errs) probs.add(e);
+      } catch (e) { probs.add(e.message.split('\n')[0]); } finally { await p.close(); }
+      if (probs.size) fail(`${name}：${[...probs].slice(0, 6).join('；')}`); else pass(`${name}：每位主角的每个区、每张小签都点过，格子不挤、不出屏幕`);
+    }));
+    console.log(`  → 看图 ${path.join(out, 'workshop-*.png')}`);
   }
 
   // ───────── 文字与配音 ─────────

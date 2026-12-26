@@ -130,6 +130,7 @@
   }
 
   CP.hero.add('xunxun', {
+    decal: [-214, -121, 22], // 贴花贴在哪儿 [x, y, 半径]
     name: '巡巡', part: body, ink, led: '#ffe388', color: navy, bg: '#d4edff', sup: '护航飞甲',
     heli: [124, -35, 29, .9], head: [0, -155, 25, .83], hat: [63, -118, .06, 1.28], top: -232,
     gear: 102, rotor: [], blade: navy, tip: gold, boost: [-171, 103], soft: true, salute: true,

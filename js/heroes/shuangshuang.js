@@ -49,6 +49,7 @@
   };
 
   CP.hero.add('shuangshuang', {
+    decal: [-171, -43, 22], // 贴花贴在哪儿 [x, y, 半径]
     name: '霜霜', part: HS, ink: '#1d3857', led: '#c4fff0', color: '#45b9e0', bg: '#dcefff', sup: '极光飞甲',
     heli: [34, -26, 32, 0.98], head: [0, -152, 27, 0.84], rotor: [[-168, -162, 3, 122, 15, 1], [168, -162, 3, 122, 15, -1]], blade: '#2b5c86', tip: '#ffe27a',
     fans: [[284, -128, 40, 4]], fan: '#f3faff', hat: [14, -112, 0, 1.35], top: -212,

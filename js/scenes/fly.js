@@ -101,7 +101,7 @@
           if (look(save.hero).bump > 1) f.pops.push({ x: o.x, y: o.y, t: 0 }); // 大力一撞，蹦出好几颗星星
           continue;
         }
-        if (o.kind === 'star' && U.dist(o.x, o.y, f.x, f.y) < 125) { o.dead = true; this.gain(o.x, o.y, 1); }
+        if (o.kind === 'star' && U.dist(o.x, o.y, f.x, f.y) < 125 + CP.hero.bonus(save.hero)) { /* 装了零件，接星星的范围大一点点 */ o.dead = true; this.gain(o.x, o.y, 1); }
         else if (o.kind === 'cloud' && !o.hit && U.dist(o.x, o.y, f.x, f.y) < 135) {
           o.hit = 1; f.bump = 0.7; CP.audio.sfx('bump');
           f.ty = U.clamp(f.y + (f.y < o.y ? -130 : 130), 120, fy(600));

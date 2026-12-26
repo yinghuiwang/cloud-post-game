@@ -78,6 +78,7 @@
     P('M-62 -56Q0 -70 62 -56', 'none', 13) + P('M-62 -56Q0 -70 62 -56', 'none', 5, LE) + M(G(E(0, 0, 19, 17, '#8cc9c0') + ring(18, 5, BR) + P('M-9 -4L-2 -11', 'none', 4, '#ffffff'), 23, -62)) + E(4, -94, 8, 6, BR, 4) + (t ? G(core(12, EM), 0, -88) : '');
 
   CP.hero.add('tongtong', {
+    decal: [-86, 43, 24], // 贴花贴在哪儿 [x, y, 半径]
     name: '铜铜', part: HT, ink: '#3a2a26', led: '#ffd98a', color: '#b8743a', bg: '#dcecd8', sup: '齿轮飞甲',
     heli: [124, -4, 24, 0.8], head: [0, -154, 24, 0.72], rotor: [[-20, -164, 2, 250, 21, 1]], blade: WD, tip: HT.sec, tail: [-232, -50, 44, 2, WD], hat: [118, -70, 0.2, 1.25], top: -222,
     gear: 106, speed: 2.4, bump: 1,

@@ -27,6 +27,7 @@
   };
 
   CP.hero.add('paopao', {
+    decal: [70, 58, 24], // 贴花贴在哪儿 [x, y, 半径]
     name: '泡泡', part: HA, ink: '#2b3a4a', led: '#8ff5ee', color: '#ffc93c', bg: '#c9efe9', sup: '穹顶飞甲',
     heli: [108, -30, 32, 1.02], head: [0, -168, 27, 0.86], rotor: [[-22, -166, 2, 268, 16, 1]], blade: '#ffc93c', tip: '#ff6f4e', tail: [-246, -62, 50, 2, '#2fa7a0'],
     fans: [[268, -196, 46, 4], [234, 62, 30, 4]], fan: '#2fa7a0', late: true, hat: [88, -98, 0.12, 1.35], top: -222,

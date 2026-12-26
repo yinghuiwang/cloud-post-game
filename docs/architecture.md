@@ -68,7 +68,8 @@
 | `stickers` `medals` `stars` | 每座岛送过几次、每个任务做过几次、星星总数 |
 | `lands` | 云海里找到过的岛：`{ '格子x,格子y': [种类, 1 找到了 \| 2 送到了] }` |
 | `skill` `streak` | 每个小游戏的难度和连续顺利次数 |
-| `hat` `paint` `trail` | 帽子、桨叶颜色、拖尾 |
+| `hat` `paint` `trail` | 当前主角的帽子、副色、拖尾 |
+| `looks` | 每位主角各一套打扮：`{ 主角: { hat, paint, trail, pat 花纹, decal 贴花, parts: { 挂点: 零件 } } }`，见[叮当工厂](extend/workshop.md) |
 | `toys` `ground` | 乐园里摆的东西（按横版坐标）和场景 |
 | `rest` `volume` `name` | 家长设置 |
 

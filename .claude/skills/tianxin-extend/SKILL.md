@@ -14,6 +14,7 @@ description: 给《天空有多大》（天心队）快速加内容：新角色�
 | 新关卡 | `docs/extend/mission.md` | `npm run new -- mission <id> <名字> [主角id \| id,id \| all] [stages]` |
 | 已有关卡或小岛的新玩法 | `docs/extend/mission.md` | `npm run new -- play <关卡或小岛> <玩法 id>` |
 | 已有关卡的新图案、物品、曲子 | `docs/extend/mission.md` 的内容表 | `npm run new -- pack <表名> <文件名>` |
+| 叮当工厂的零件、花纹、贴花（新任务也要配一件奖励） | `docs/extend/workshop.md` | 在 `js/parts/`、`js/patterns/`、`js/decals/` 里登记 |
 | 新岛民 | `docs/extend/resident.md` | `npm run new -- resident <id> <名字>` |
 | 云海里的新小岛 | `docs/extend/land.md` | 在 `js/scenes/lands.js` 的 `CP.lands` 加一项 |
 

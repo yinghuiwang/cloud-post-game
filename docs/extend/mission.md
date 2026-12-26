@@ -35,6 +35,8 @@ CP.kit.mission('lamp', { /* 信息 */ }, g => ({ /* 玩法 */ }));
 | `emblem(ctx, { shape, poly })` | 奖章图案，100×100 的格子；不写是星星 |
 | `toy: { play(n), draw(ctx, { s, t, q, n }) }` | 奖章里的小玩具，约 110×110。`s` 大小、`t` 时间、`q` 点下后几秒、`n` 点过几次 |
 
+每个新任务还要在[叮当工厂](workshop.md)里配一件第一次完成就得到的零件或花纹（`from: { id: '<任务 id>' }`），`npm run check` 会查。
+
 **玩法**（`setup(g)` 的返回值）
 
 | 字段 | 作用 |

@@ -8,6 +8,7 @@
 | 加新任务，或给老任务加玩法、加内容 | [加任务和内容](extend/mission.md) |
 | 加云海里的新小岛 | [加远处的小岛](extend/land.md) |
 | 加新岛民 | [加岛民](extend/resident.md) |
+| 给叮当工厂加零件、花纹、贴花 | [叮当工厂](extend/workshop.md) |
 | 知道什么能做、什么不能做 | [儿童体验规则](rules.md) |
 | 画背景、做横竖屏排版 | [舞台与绘制](stage-and-art.md) |
 | 写台词、生成配音 | [台词与配音](voice.md) |
