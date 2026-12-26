@@ -37,21 +37,21 @@
     const tall = [[2, 3, 3], [3, 3, 4], [3, 4, 5]][g.level], tubs = CP.util.shuffle(pack('cone').slice()).slice(0, 4), who = CP.util.shuffle(['rain', 'stars', 'shells', 'bridge', 'boss']).slice(0, 3);
     const TUB = tubs.map((q, i) => ({ q, x: at(430 + i * 200, [200, 520, 200, 520][i]), y: at(630, i < 2 ? 1010 : 1165), wob: 0, hop: 0 }));
     const CONE = at({ x: 560, y: 420 }, { x: 250, y: 760 }), BUB = at({ x: 905, y: 215 }, { x: 330, y: 330 }), GUEST = at([1110, 520], [560, 800]), ME = at([170, 330], [120, 520]), r = at(46, 50);
-    let round = 0, order, got, st, tm, fly = null, wrong = 0, gx = 400, peek = 9;
-    function open() { order = []; while (order.length < tall[round]) { const q = CP.util.pick(tubs); if (order.length < 2 || q !== order[order.length - 1]) order.push(q); } got = []; st = 'come'; tm = 0; wrong = 0; gx = 420; peek = 5; }
+    let round = 0, order, got, st, tm, fly = null, wrong = 0, gx = 400;
+    function open() { order = []; while (order.length < tall[round]) { const q = CP.util.pick(tubs); if (order.length < 2 || q !== order[order.length - 1]) order.push(q); } got = []; st = 'come'; tm = 0; wrong = 0; gx = 420; }
     open();
-    const top = i => CONE.y - 14 - i * r * 1.12, hide = () => g.level === 2 && peek <= 0 && !wrong && g.idle < 5; // 最难一档：看一会儿就要记住；点泡泡能再看
+    const top = i => CONE.y - 14 - i * r * 1.12; // 三档都照着订单叠，难度只多几球
     return {
       hello: 'cone.hello', hint: () => 'cone.hint', busy: () => st !== 'make' || !!fly,
       down(x, y) {
         if (st !== 'make' || fly) return;
-        if (dist(x, y, BUB.x, BUB.y) < 130) { peek = 3; sfx('pop'); return; }
+        if (dist(x, y, BUB.x, BUB.y) < 130) { sfx('pop'); return; }
         const c = TUB.map(q => [dist(x, y, q.x, q.y), q]).sort((a, b) => a[0] - b[0])[0]; if (c[0] > 95) { sfx('pop'); return; }
         const want = order[got.length]; if (c[1].q !== want && ++wrong < 4) { c[1].wob = 1; g.miss(); sfx('oops'); g.say('cone.other'); return; }
         const q = TUB.find(k => k.q === want); q.hop = 1; wrong = 0; fly = { q: want, x: q.x, y: q.y - 30, t: 0 }; sfx('whoosh');
       },
       tick(dt) {
-        tm += dt; peek -= st === 'make' ? dt : 0; gx += ((st === 'go' ? 420 : 0) - gx) * (1 - Math.exp(-dt * 4)); for (const q of TUB) { q.wob = Math.max(0, q.wob - dt * 1.6); q.hop = Math.max(0, q.hop - dt * 2); }
+        tm += dt; gx += ((st === 'go' ? 420 : 0) - gx) * (1 - Math.exp(-dt * 4)); for (const q of TUB) { q.wob = Math.max(0, q.wob - dt * 1.6); q.hop = Math.max(0, q.hop - dt * 2); }
         for (const b of got) b.sq = Math.max(0, b.sq - dt * 2.5);
         if (st === 'come' && tm > 0.8) { st = 'make'; tm = 0; }
         if (fly && (fly.t += dt) > 0.6) { got.forEach(b => { b.sq = Math.max(b.sq, 0.6); }); got.push({ q: fly.q, sq: 1 }); fly = null; CP.audio.note(Math.min(7, got.length)); sfx('drop'); burst(CONE.x, top(got.length - 1), got[got.length - 1].q.col, 10);
@@ -72,7 +72,7 @@
         // 客人想要的样子
         if (st !== 'go') { const show = clamp(st === 'come' ? tm * 2 - 0.4 : 1, 0, 1); ctx.save(); ctx.translate(BUB.x, BUB.y); ctx.scale(show, show); ctx.beginPath(); ctx.arc(at(70, 150), 118, 13, 0, TAU); blob(ctx, '#fff', 4); ctx.beginPath(); ctx.ellipse(0, 0, at(108, 112), 118 + (order.length > 4 ? 12 : 0), 0, 0, TAU); blob(ctx, '#fff', 6);
           const s = order.length > 3 ? 25 : 30, y0 = 12 + order.length * 7; wafer(ctx, 0, y0 + 10, s);
-          order.forEach((q, i) => { const on = i === got.length && st === 'make', hid = hide(); ball(ctx, 0, y0 - i * s * 1.12, s, hid ? { col: '#dfe6ee', bit: '#dfe6ee' } : q); if (on && (g.level === 0 || g.idle > 4 || wrong)) { ctx.strokeStyle = `rgba(255,150,60,${0.6 + Math.sin(t * 6) * 0.4})`; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(0, y0 - i * s * 1.12 - 4, s + 7, 0, TAU); ctx.stroke(); } }); ctx.restore(); }
+          order.forEach((q, i) => { const on = i === got.length && st === 'make'; ball(ctx, 0, y0 - i * s * 1.12, s, q); if (on && (g.level === 0 || g.idle > 4 || wrong)) { ctx.strokeStyle = `rgba(255,150,60,${0.6 + Math.sin(t * 6) * 0.4})`; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(0, y0 - i * s * 1.12 - 4, s + 7, 0, TAU); ctx.stroke(); } }); ctx.restore(); }
         // 正在叠的雪糕，做好了递给客人
         ctx.save(); ctx.translate((GUEST[0] - 95 - CONE.x) * k, (GUEST[1] - 90 - CONE.y) * k - Math.sin(k * Math.PI) * 60); const z = 1 - k * 0.35; ctx.translate(CONE.x, CONE.y); ctx.scale(z, z); ctx.rotate(Math.sin(t * 2) * 0.02 * got.length); ctx.translate(-CONE.x, -CONE.y);
         if (st !== 'go') { wafer(ctx, CONE.x, CONE.y, r); got.forEach((b, i) => ball(ctx, CONE.x, top(i), r, b.q, b.sq)); if (got.length === order.length) face(ctx, CONE.x, top(got.length - 1) - 14, 0.9, true); } ctx.restore();
