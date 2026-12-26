@@ -40,7 +40,7 @@
   function wake(q) { mark(q, 1); e.show = { q, t: 0 }; CP.audio.sfx('good'); CP.fx.burst(sx(q.x), sy(q.y), '#ffffff', 26); talk(q.land.line); e.say = { set: T.lack, t: 3.6 }; e.next = nearestAsleep(); }
   scenes.explore = {
     enter(arg) { // arg.to：从地图上点了远处的哪座岛 [世界 x, y]，从离它不远的地方飞过去
-      e = { x: START[0], y: START[1], cx: START[0] * 0.5, cy: START[1] * 0.5, vx: 0, vy: 0, z: 1, far: false, auto: null, finger: null, press: null, run: 0, k: 0, idle: 0, said: 0, t: 0, puffs: {}, carry: null, give: null, show: null, say: null, play: null, notes: 0, trail: mates().map((id, i) => ({ id, x: START[0] - 140 - i * 90, y: START[1] + 20 })), next: null, home: 0, hint: false, look: 1 };
+      e = { x: START[0], y: START[1], cx: START[0] * 0.5, cy: START[1] * 0.5, vx: 0, vy: 0, z: 1, far: false, auto: null, finger: null, press: null, run: 0, k: 0, idle: 0, said: 0, t: 0, puffs: {}, carry: null, give: null, show: null, say: null, play: null, notes: 0, trail: mates().map((id, i) => ({ id, x: START[0] - 140 - i * 90, y: START[1] + 20 })), next: null, home: 0, hint: false, look: 1, land: null }; // land：点了哪座近岛，飞到跟前就降落
       const to = arg && arg.to;
       if (to) {
         const d = Math.hypot(...to), k = Math.max(0, 1 - 900 / d); if (d > 1300) { e.x = e.cx = to[0] * k; e.y = e.cy = to[1] * k; e.trail.forEach((w, i) => { w.x = e.x - 140 - i * 90; w.y = e.y + 20; }); }
@@ -59,6 +59,7 @@
       const pull = 0.55 * U.clamp((560 - U.dist(...near, e.x, e.y)) / 260, 0, 1), c = 1 - Math.exp(-dt * 3.5); // 靠近小岛时，镜头朝它偏一点，整座岛都看得见
       e.cx = U.lerp(e.cx, U.lerp(e.x, near[0], pull), c); e.cy = U.lerp(e.cy, U.lerp(e.y, near[1], pull), c); if (Math.abs(e.vx) > 40) e.look = Math.sign(e.vx);
       e.trail.forEach((w, i) => { const f = 1 - Math.exp(-dt * 2.6); w.x = U.lerp(w.x, e.x - e.look * (130 + i * 85), f); w.y = U.lerp(w.y, e.y + (i % 2 ? 80 : -60), f); });
+      if (e.land) { if (U.dist(...world.known[e.land], e.x, e.y) < 330) { const id = e.land; e.land = null; CP.go('arrive', { id }); } else if (!e.auto) e.land = null; } // 半路改了方向就不降落了
       if (e.finger || e.auto) e.idle = 0; else e.idle += dt;
       if (e.idle > 12 && e.said < 2) { e.said++; e.idle = 6; talk(Math.hypot(e.x, e.y) > 1500 ? T.lost : T.asleep); }
       if (e.say && (e.say.t -= dt) <= 0) { talk(e.say.set); e.say = null; }
@@ -123,7 +124,7 @@
       if (e.idle > 4) { const p = ps.find(p => p.kind !== 'home'); if (p) tapHand(ctx, p.x + 12, p.y + 14); else { const to = goal(); if (to) tapHand(ctx, sx(to.x), sy(to.y)); } }
     },
     down(x, y) {
-      e.idle = 0; if (homeHit(x, y)) return click('map');
+      e.idle = 0; e.land = null; if (homeHit(x, y)) return click('map');
       if (hit(x, y, ...SCOPE(), 66)) { e.far = !e.far; CP.audio.sfx('click'); return; }
       if (e.give || e.play) return; // 先看小岛热闹起来
       const p = pins().find(p => hit(x, y, p.x, p.y, 72)); if (p) { e.auto = p.kind === 'home' ? [...START] : [p.wx, p.wy + (p.kind === 'fetch' ? 0 : 215)]; CP.audio.sfx('pop'); return; }
@@ -134,7 +135,7 @@
       const p = e.press, tap = e.finger && p && p.t < 0.3 && !p.far; e.finger = null; if (!tap) return;
       const wx = e.cx + (x - W / 2) / e.z, wy = e.cy + (y - H / 2) / e.z, r = 175 / Math.max(e.z, 0.6);
       if (U.dist(wx, wy, 0, 0) < r && Math.hypot(e.x, e.y) > 400) { e.auto = [...START]; CP.audio.sfx('pop'); return; }
-      const id = IDS.find(k => U.dist(wx, wy, ...world.known[k]) < r); if (id) { CP.audio.sfx('pop'); CP.fx.burst(x, y); readyGame(id); CP.go('arrive', { id }); return; }
+      const id = IDS.find(k => U.dist(wx, wy, ...world.known[k]) < r); if (id) { CP.audio.sfx('pop'); CP.fx.burst(x, y); readyGame(id); e.land = id; e.auto = [world.known[id][0], world.known[id][1] + 215]; return; } // 先飞到跟前再降落，已经在旁边就马上降落（见 update）
       const q = world.within(wx - 900, wy - 900, wx + 900, wy + 900).find(q => U.dist(wx, wy, q.x, q.y) < r);
       if (q && stage(q) === 2) { e.play = { key: q.key, t: 0 }; e.notes = 0; CP.fx.burst(x, y, tint()); } else CP.audio.sfx('pop');
       if (!q || stage(q) < 2 || U.dist(q.x, q.y, e.x, e.y) > 700) e.auto = [wx, wy]; // 点一下，就自己飞过去
