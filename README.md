@@ -111,7 +111,7 @@ npm run build
 | `js/voices*.js` | 角色配音（由工具生成，请勿手改） |
 | `tools/` | 新建内容、自动检查、画面对比、打包、配音 |
 | `docs/` | [全部文档](docs/README.md)：架构、扩展、规则、品牌手册 |
-| `.claude/skills/cloudpost-extend/` | 给 Claude Code 用的扩展流程 |
+| `.claude/skills/tianxin-extend/` | 给 Claude Code 用的扩展流程 |
 
 想加新角色、新形态、新任务或新玩法？都只要加一个文件：用 `npm run new` 生成，`npm run check` 自动检查，见[文档](docs/README.md)。用 Claude Code 的话，直接说想加什么就行。
 
