@@ -1,5 +1,6 @@
 // 叮当工厂：飞机停在转台上，孩子围着它动手。左边（竖版在中间）的大圆按钮换区，每个区上面一排小签换类别：
-//   涂装台 paint：副色、花纹、贴花、拖尾     改装台 parts：帽子、灯、背上、起落架     形态台 form：飞行器 / 机器人的样子、各种形态
+//   涂装台 paint：副色、花纹、贴花（能自己画）、帽子     改装台 parts：桨叶、灯、背上、起落架
+//   形态台 form：样子和各种形态、拆开看看              飞行台 fly：试飞和拍照（相册）、拖尾、喇叭声
 // 加一个区：在 ZONES 里加一项 { id, icon(ctx), tabs: [{ id, icon(ctx), items() }] }；只有一类时写 items() 不写 tabs。最多 4 个区、每个区 4 张小签
 // 格子：{ on 选中了吗, locked 没得到, draw(ctx, x, y), tap() }。一页 12 格（没有小签的区 16 格），放不下时最后一格是“下一页”
 // 花纹、零件、贴花都是登记来的（js/patterns、js/parts、js/decals），这里不写死；从哪儿得到，画在没得到的格子右下角
@@ -17,19 +18,19 @@
   });
   const BLADES = ['', '#ff7f5c', '#ffe04f', '#6bb8ff', '#a9dd5b', '#ffffff']; // 桨叶颜色，'' 为原色
   const HATS = ['', ...IDS];
-  const ws = { t: 9, robot: false, zone: 'paint', tab: {}, page: 0, idle: 0, said: false, cells: [] }; // tab：每个区停在哪张小签
+  const ws = { t: 9, robot: false, zone: 'paint', tab: {}, page: 0, idle: 0, said: false, cells: [], apart: 0, pulse: '', pulseT: 0, flash: 0, pad: null }; // apart：拆开了多少；pad：正在画的贴花 // tab：每个区停在哪张小签
   let W, STAND, TABS, TITLE; // STAND：转台上的主角 [x, y, 大小]；TABS：第 i 个分区按钮的位置；TITLE：招牌
   CP.onStage(() => {
     W = CP.W;
     STAND = at([430, 380, 1.3], [360, 350, 1.2]); TITLE = at([430, 52, 46], [400, 52, 42]);
-    TABS = i => at([92, 240 + i * 150], [W / 2 + (i - (ZONES.length - 1) / 2) * 190, 625]);
+    TABS = i => at([92, 388 + (i - (ZONES.length - 1) / 2) * 135], [W / 2 + (i - (ZONES.length - 1) / 2) * 170, 625]);
   });
   const REST = 360; // 在工厂里累计这么多秒，算玩了一局，出门时该休息就去休息
   const cellAt = i => at([765 + (i % 4) * 130, 165 + Math.floor(i / 4) * 135], [112 + (i % 4) * 165, 775 + Math.floor(i / 4) * 132]);
   const stage = () => [STAND[0], STAND[1] - 135]; // 换上东西时冒星星的地方
   const mine = () => save.looks[save.hero] || (save.looks[save.hero] = {}); // 这位主角的那一套；帽子、颜色、拖尾另在存档顶层有一份
   function wear(k, v) { save[k] = v; done(); }
-  function done() { CP.persist(); H.warm(save.hero); CP.audio.sfx('good'); CP.fx.burst(...stage(), tint(), 24); talk(T.pretty); }
+  function done() { CP.persist(); CP.audio.sfx('good'); CP.fx.burst(...stage(), tint(), 24); talk(T.pretty); }
   function fit(k, v) { mine()[k] = v; if (ws.robot) morph(false, true); done(); } // 花纹、贴花：变成机器人时看不到零件和贴花，先变回来
   function plug(slot, id) { const m = mine(); m.parts = { ...m.parts, [slot]: id }; if (ws.robot) morph(false, true); done(); }
   const nope = () => { CP.audio.sfx('pop'); talk(T.locked); };
@@ -62,8 +63,10 @@
   }
   function decalCell(id) {
     const d = H.decals[id], locked = !!d && !H.has(d);
-    return { on: (mine().decal || '') === id && !locked, locked, fill: locked ? '#dfe5ea' : 0, tap: () => locked ? nope() : fit('decal', id), draw(ctx, x, y) {
+    const on = (mine().decal || '') === id && !locked, blank = !!d && d.mine && !CP.sketch.has(id); // 自己画的：还没画过，或者已经贴着，点了就打开画板
+    return { on, locked, jump: !!d && d.mine && (blank || on), fill: locked ? '#dfe5ea' : 0, tap: () => locked ? nope() : d && d.mine && (blank || on) ? openPad(id) : fit('decal', id), draw(ctx, x, y) {
       if (!d) return bare(ctx, x, y);
+      if (blank) { ctx.save(); ctx.translate(x, y); ctx.lineJoin = ctx.lineCap = 'round'; ICON.pencil(ctx); ctx.restore(); return; }
       ctx.save(); ctx.translate(x, y); if (locked) ctx.globalAlpha = 0.3; d.draw(ctx, 42); ctx.restore();
     } };
   }
@@ -106,6 +109,66 @@
       CP.persist(); H.warm(id); CP.audio.sfx('transform'); CP.fx.burst(...stage(), look(id).color, 26); if (CP.flow.T.superGo) talk(CP.flow.T.superGo, id);
     }, draw(ctx, x, y) { H.portrait(ctx, id, x, y, 50, { happy: true, form: f }); } };
   }
+  // ───────── 拆开看看 ─────────
+  function pieceCell(name) { // 机器人的一块：点一下，转台上那一块晃一晃
+    return { on: ws.pulse === name && ws.pulseT > 0, tap() { ws.pulse = name; ws.pulseT = 1.4; CP.audio.sfx('click'); CP.fx.burst(...stage(), tint(), 8); }, draw(ctx, x, y) { H.piece(ctx, save.hero, name, x, y, 44); } };
+  }
+  // ───────── 飞行台：试飞、拍照、相册、喇叭声 ─────────
+  // 照片存的是“配方”（这位主角当时的一整套打扮），不是图片；点一张照片就换回那一套。存在单独的 cloud-post-album 里，最多 24 张，满了换掉最早的
+  const ALBUM = 'cloud-post-album', BG = ['#cfeaff', '#ffe9b8', '#d9f5d0', '#ffe0d2', '#e3e0ff'];
+  let album = [];
+  try { const d = JSON.parse(localStorage.getItem(ALBUM)); if (Array.isArray(d)) album = d.filter(p => p && typeof p.hero === 'string').slice(-24); } catch { /* 坏了就当没拍过 */ }
+  function shoot() {
+    const m = mine();
+    album.push({ hero: save.hero, form: save.form[save.hero] || '', hat: save.hat, paint: save.paint, trail: save.trail, pat: m.pat || '', decal: m.decal || '', parts: { ...m.parts }, horn: m.horn || '', bg: BG[album.length % BG.length] });
+    if (album.length > 24) album.shift();
+    try { localStorage.setItem(ALBUM, JSON.stringify(album)); } catch { /* 无痕模式 */ }
+    ws.flash = 1; CP.audio.sfx('click'); CP.audio.sfx('good'); CP.fx.burst(...stage(), '#ffffff', 30);
+  }
+  function photoCell(p) {
+    return { tap() { // 换回照片上的那一套
+      const m = mine(); save.hat = p.hat; save.paint = p.paint; save.trail = Math.min(p.trail || 0, trailMax()); Object.assign(m, { pat: p.pat, decal: p.decal, parts: { ...p.parts }, horn: p.horn });
+      if (p.form && H.forms(save.hero).includes(p.form)) save.form[save.hero] = p.form; else delete save.form[save.hero];
+      if (ws.robot) morph(false, true); done();
+    }, fill: p.bg, draw(ctx, x, y) {
+      ctx.save(); ctx.beginPath(); ctx.arc(x, y, 53, 0, TAU); ctx.clip(); hero(ctx, x, y + 6, 0.21, { ...p, form: p.form || 'base', plain: true, happy: true }); ctx.restore(); // 小图不重画机身，只带帽子、零件、贴花和桨叶颜色
+    } };
+  }
+  function soundCell(id) {
+    const d = CP.audio.sounds[id];
+    return { on: (mine().horn || '') === id, tap() { mine().horn = id; CP.persist(); CP.audio.honk(id, save.hero); CP.fx.burst(...stage(), tint(), 16); }, draw(ctx, x, y) {
+      ctx.save(); ctx.translate(x, y); ctx.lineJoin = ctx.lineCap = 'round'; if (d) d.icon(ctx); else { H.portrait(ctx, save.hero, -6, 4, 36, { happy: true }); ctx.translate(30, -26); ICON.note(ctx); } ctx.restore(); // 第一格：这位主角自己的声音
+    } };
+  }
+  const goCell = { jump: true, fill: '#bfe6ff', tap: () => click('trial'), draw(ctx, x, y) { ctx.save(); ctx.beginPath(); ctx.arc(x, y, 53, 0, TAU); ctx.clip(); hero(ctx, x - 6, y + 10, 0.19, { plain: true, happy: true, tilt: -0.2 }); ctx.restore(); CP.art.star(ctx, x + 30, y - 28, 15, { glow: false }); } };
+  const camCell = { fill: '#fff0b3', tap: shoot, draw(ctx, x, y) { ctx.save(); ctx.translate(x, y); ctx.lineJoin = ctx.lineCap = 'round'; ICON.camera(ctx); ctx.restore(); } };
+  // ───────── 画板：自己画一张贴花 ─────────
+  const INKS = ['#ff7f5c', '#ffd84d', '#8fdc6a', '#6bb8ff', '#22304d', '#ffffff'];
+  let PAD; CP.onStage(() => { PAD = at({ c: [640, 325], R: 212, pal: i => [640 + (i - 3.5) * 122, 640] }, { c: [360, 520], R: 300, pal: i => [360 + (i % 4 - 1.5) * 150, 940 + Math.floor(i / 4) * 135] }); });
+  function openPad(id) { ws.pad = { id, list: CP.sketch.get(id), cur: null, ink: INKS[0] }; CP.audio.sfx('click'); }
+  function closePad() {
+    const p = ws.pad; ws.pad = null; CP.sketch.set(p.id, p.list);
+    if (p.list.length) fit('decal', p.id); else { if (mine().decal === p.id) mine().decal = ''; CP.persist(); CP.audio.sfx('click'); }
+  }
+  function drawPad(ctx) {
+    const p = ws.pad, [cx, cy] = PAD.c, R = PAD.R;
+    ctx.save(); ctx.fillStyle = 'rgba(40,50,80,.6)'; ctx.fillRect(-3000, -3000, 9000, 9000);
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.fillStyle = '#fffdf6'; ctx.fill(); ctx.save(); ctx.clip(); ctx.translate(cx, cy); CP.sketch.strokes(ctx, p.list, R); ctx.restore();
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.lineWidth = 12; ctx.strokeStyle = '#ffb52e'; ctx.stroke(); ctx.restore();
+    INKS.forEach((c, i) => { const [x, y] = PAD.pal(i); disc(ctx, x, y, p.ink === c ? 58 : 52, c, p.ink === c); });
+    let [x, y] = PAD.pal(6); CP.art.icon(ctx, 'trash', x, y, 50);
+    [x, y] = PAD.pal(7); disc(ctx, x, y, 56, '#5fc7a8', false); ctx.save(); ctx.lineCap = ctx.lineJoin = 'round'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 13; ctx.beginPath(); ctx.moveTo(x - 24, y + 2); ctx.lineTo(x - 6, y + 20); ctx.lineTo(x + 26, y - 18); ctx.stroke(); ctx.restore();
+    if (ws.idle > 5 && !p.list.length) tapHand(ctx, cx + 30, cy + 40);
+  }
+  const padAt = (x, y) => { const [cx, cy] = PAD.c, R = PAD.R, d = Math.hypot(x - cx, y - cy), k = d > R * 0.93 ? R * 0.93 / d : 1; return [+((x - cx) * k / R).toFixed(3), +((y - cy) * k / R).toFixed(3)]; };
+  function padDown(x, y) {
+    const p = ws.pad, [cx, cy] = PAD.c, i = [0, 1, 2, 3, 4, 5, 6, 7].find(i => hit(x, y, ...PAD.pal(i), 60));
+    if (i < 6) { p.ink = INKS[i]; return CP.audio.sfx('click'); }
+    if (i === 6) { p.list = []; return CP.audio.sfx('pop'); }
+    if (i === 7) return closePad();
+    if (Math.hypot(x - cx, y - cy) < PAD.R && p.list.length < 60) { p.cur = [p.ink, ...padAt(x, y)]; p.list.push(p.cur); }
+  }
+  function padMove(x, y) { const c = ws.pad.cur; if (!c || c.length > 400) return; const [nx, ny] = padAt(x, y); if (Math.hypot(nx - c[c.length - 2], ny - c[c.length - 1]) > 0.02) c.push(nx, ny); }
   // ───────── 小图标 ─────────
   const line = (ctx, c, w, f) => { ctx.beginPath(); f(); ctx.strokeStyle = CP.flow.INK; ctx.lineWidth = w + 7; ctx.stroke(); ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke(); };
   const ICON = {
@@ -119,18 +182,31 @@
     hat(ctx) { ctx.save(); ctx.translate(0, 16); ctx.scale(0.8, 0.8); CP.art.hat(ctx, IDS[0]); ctx.restore(); },
     light(ctx) { ctx.save(); ctx.globalAlpha = 0.35; shape(ctx, '#ffd84d', 0, () => ctx.arc(0, -4, 30, 0, TAU)); ctx.restore(); shape(ctx, '#fff3a8', 4, () => { ctx.arc(0, -6, 17, Math.PI * 0.75, Math.PI * 0.25); ctx.lineTo(8, 16); ctx.lineTo(-8, 16); ctx.closePath(); }); shape(ctx, '#c8d2de', 4, () => ctx.rect(-8, 16, 16, 9)); },
     back(ctx) { line(ctx, '#c8d2de', 5, () => { ctx.moveTo(-14, 28); ctx.lineTo(-14, -26); }); shape(ctx, '#ff7f5c', 4, poly(ctx, [-12, -26], [24, -14], [-12, 0])); },
+    lift(ctx) { ctx.save(); ctx.rotate(-0.3); shape(ctx, '#6bb8ff', 4, () => ctx.rect(-32, -8, 50, 16)); shape(ctx, '#ff7f5c', 4, () => ctx.rect(18, -8, 14, 16)); ctx.restore(); shape(ctx, '#c8d2de', 4, () => ctx.arc(-26, 10, 8, 0, TAU)); },
+    look(ctx) { H.portrait(ctx, save.hero, 0, 2, 34, { happy: true }); },
+    inside(ctx) { for (const [x, y, w, h, c] of [[-28, -26, 24, 22, '#ff9447'], [4, -30, 24, 26, '#6bb8ff'], [-30, 6, 26, 22, '#8fdc6a'], [6, 4, 22, 24, '#ffd84d']]) shape(ctx, c, 4, () => ctx.rect(x, y, w, h)); },
+    plane(ctx) { shape(ctx, '#ffffff', 4, poly(ctx, [-32, -6], [34, -22], [6, 28], [-2, 6])); line(ctx, '#c8d2de', 3, () => { ctx.moveTo(-2, 6); ctx.lineTo(34, -22); }); },
+    play(ctx) { ICON.plane(ctx); CP.art.star(ctx, -22, 20, 12, { glow: false }); },
+    note(ctx) { line(ctx, '#ff9447', 5, () => { ctx.moveTo(4, 12); ctx.lineTo(4, -20); ctx.lineTo(18, -14); }); shape(ctx, '#ff9447', 3.5, () => ctx.ellipse(-4, 13, 10, 8, -0.3, 0, TAU)); },
+    sound(ctx) { ctx.save(); ctx.scale(1.3, 1.3); ctx.translate(-4, 2); ICON.note(ctx); ctx.restore(); },
+    camera(ctx) { shape(ctx, '#5aa9ee', 4.5, () => { ctx.rect(-34, -20, 68, 46); }); shape(ctx, '#5aa9ee', 4.5, () => ctx.rect(-14, -30, 28, 12)); shape(ctx, '#ffffff', 4.5, () => ctx.arc(0, 4, 15, 0, TAU)); shape(ctx, '#22304d', 0, () => ctx.arc(0, 4, 7, 0, TAU)); },
+    pencil(ctx) { ctx.save(); ctx.rotate(0.75); shape(ctx, '#ffd84d', 4, () => ctx.rect(-9, -34, 18, 50)); shape(ctx, '#ffe9c4', 4, poly(ctx, [-9, 16], [9, 16], [0, 34])); shape(ctx, '#ff7f5c', 4, () => ctx.rect(-9, -42, 18, 10)); ctx.restore(); },
     land(ctx) { line(ctx, '#c8d2de', 6, () => { ctx.moveTo(0, -28); ctx.lineTo(0, 4); }); shape(ctx, '#3d4a63', 4, () => ctx.arc(0, 8, 19, 0, TAU)); shape(ctx, '#c8d2de', 0, () => ctx.arc(0, 8, 8, 0, TAU)); },
   };
   const ZONES = [
     { id: 'paint', icon: ICON.brush, tabs: [
       { id: 'color', icon: ICON.color, items: () => BLADES.map(bladeCell) },
       { id: 'pattern', icon: ICON.pattern, items: () => ['', ...Object.keys(H.patterns)].map(patCell) },
-      { id: 'decal', icon: ICON.decal, items: () => look(save.hero).decal ? ['', ...Object.keys(H.decals)].map(decalCell) : [] },
-      { id: 'trail', icon: ICON.trail, items: () => [0, 1, 2, 3].map(trailCell) }] },
-    { id: 'parts', icon: ICON.wrench, tabs: [
-      { id: 'hat', icon: ICON.hat, items: () => HATS.map(hatCell) },
-      ...H.slots.map(slot => ({ id: slot, icon: ICON[slot], items: slotItems(slot) }))] },
-    { id: 'form', icon: ICON.turn, items: () => [viewCell(false), viewCell(true), ...(H.forms(save.hero).length > 1 ? [null, null, ...H.forms(save.hero).map(formCell)] : [])] }, // null 是空格，形态另起一行
+      { id: 'decal', icon: ICON.decal, items: () => look(save.hero).decal ? ['', ...Object.keys(H.decals).sort((a, b) => !!H.decals[b].mine - !!H.decals[a].mine)].map(decalCell) : [] }, // 自己画的排在前面
+      { id: 'hat', icon: ICON.hat, items: () => HATS.map(hatCell) }] },
+    { id: 'parts', icon: ICON.wrench, tabs: H.slots.map(slot => ({ id: slot, icon: ICON[slot], items: slotItems(slot) })) },
+    { id: 'form', icon: ICON.turn, tabs: [
+      { id: 'look', icon: ICON.look, items: () => [viewCell(false), viewCell(true), ...(H.forms(save.hero).length > 1 ? [null, null, ...H.forms(save.hero).map(formCell)] : [])] }, // null 是空格，形态另起一行
+      { id: 'inside', icon: ICON.inside, items: () => H.pieces.map(pieceCell) }] },
+    { id: 'fly', icon: ICON.plane, tabs: [
+      { id: 'play', icon: ICON.play, items: () => [goCell, camCell, ...album.filter(p => p.hero === save.hero).reverse().map(photoCell)] },
+      { id: 'trail', icon: ICON.trail, items: () => [0, 1, 2, 3].map(trailCell) },
+      { id: 'sound', icon: ICON.sound, items: () => ['', ...Object.keys(CP.audio.sounds)].map(soundCell) }] },
   ];
   // 现在这个区的小签（这位主角用不上的不出现）、这张小签的格子、翻到的这一页
   const zone = () => ZONES.find(z => z.id === ws.zone);
@@ -165,13 +241,18 @@
     g.beginPath(); g.ellipse(sx, ty, 200 * STAND[2] / 1.3, 34, 0, 0, TAU); g.strokeStyle = '#ffd35c'; g.lineWidth = 8; g.setLineDash([30, 22]); g.stroke(); g.setLineDash([]);
   }
   scenes.workshop = {
-    enter(p) { Object.assign(ws, { t: 9, robot: false, zone: p && ZONES.some(z => z.id === p.zone) ? p.zone : 'paint', tab: p && p.tab ? { [p.zone]: p.tab } : {}, page: p && p.page || 0, idle: 0, said: false }); cells(); talk(T.paint); },
-    update(dt) { ws.t += dt; ws.idle += dt; state.shop = (state.shop || 0) + dt; if (ws.idle > 9 && !ws.said) { ws.said = true; talk(T.paint); } }, // 停 5 秒出小手，9 秒再说一句
+    enter(p) { Object.assign(ws, { apart: 0, pulseT: 0, flash: 0, pad: null, t: 9, robot: false, zone: p && ZONES.some(z => z.id === p.zone) ? p.zone : 'paint', tab: p && p.tab ? { [p.zone]: p.tab } : {}, page: p && p.page || 0, idle: 0, said: false }); cells(); talk(T.paint); },
+    update(dt) {
+      ws.t += dt; ws.idle += dt; state.shop = (state.shop || 0) + dt; ws.flash = Math.max(0, ws.flash - dt * 2.5); ws.pulseT = Math.max(0, ws.pulseT - dt);
+      const open = ws.zone === 'form' && tab(zone()).id === 'inside'; if (open && !ws.robot) morph(true, true); // 拆开看的是机器人的样子
+      ws.apart = U.clamp(ws.apart + (open && ws.robot && ws.t > 1.8 ? dt : -dt) * 2.2, 0, 1);
+      if (ws.idle > 9 && !ws.said && !ws.pad) { ws.said = true; talk(T.paint); } // 停 5 秒出小手，9 秒再说一句
+    },
     draw(ctx) {
       CP.backdrop(ctx, 'workshop' + CP.tall, room);
       const k = U.clamp(ws.t / 1.8, 0, 1), [hx, hy, hs] = STAND, y = hy + Math.sin(CP.time * 2) * 8;
       if (save.trail) drawTrail(ctx, Math.min(save.trail, trailMax()), Array.from({ length: 60 }, (_, i) => ({ x: hx - at(330, 300) + i * 4, y: y + Math.sin(i / 9 + CP.time * 3) * 18, n: i * 0.3 + CP.time * 2 })));
-      hero(ctx, hx, y, hs, { morph: ws.robot ? k : 1 - k, happy: true });
+      hero(ctx, hx, y, hs, { morph: ws.robot ? k : 1 - k, happy: true, apart: ws.apart, pulse: ws.pulseT > 0 ? ws.pulse : '' });
       text(ctx, '叮当工厂', TITLE[0], TITLE[1], TITLE[2], '#fff', '#c9703a');
       ZONES.forEach((z, i) => { const [x, ty] = TABS(i), on = z.id === ws.zone; disc(ctx, x, ty, on ? 64 : 58, on ? '#fff0b3' : '#fffaf0', on); ctx.save(); ctx.translate(x, ty); z.icon(ctx); ctx.restore(); });
       const z = zone(), now = tab(z);
@@ -182,10 +263,15 @@
         c.draw(ctx, x, cy); if (c.name) text(ctx, c.name, x, cy + 76, 22, '#fff', '#c9703a');
       });
       CP.art.icon(ctx, 'back', 75, 75, 48);
+      if (ws.flash > 0) { ctx.save(); ctx.globalAlpha = ws.flash; ctx.fillStyle = '#fff'; ctx.fillRect(-3000, -3000, 9000, 9000); ctx.restore(); } // 拍照闪一下
+      if (ws.pad) return drawPad(ctx);
       if (ws.idle > 5) { const i = ws.cells.findIndex(c => c && !c.on && !c.locked && !c.more); if (i >= 0) { const [x, cy] = cellAt(i); tapHand(ctx, x + 22, cy + 24); } else tapHand(ctx, hx + 40, hy + 30); } // 指一个还没换上、已经得到的格子
     },
+    move(x, y) { if (ws.pad) { ws.idle = 0; padMove(x, y); } },
+    up() { if (ws.pad) ws.pad.cur = null; },
     down(x, y) {
       ws.idle = 0;
+      if (ws.pad) return padDown(x, y);
       if (hit(x, y, 75, 75, 66)) { // 在工厂里待够了时间，算玩了一局；该休息了就先去休息
         if (state.shop >= REST) { state.shop = 0; state.sinceRest++; }
         return save.rest > 0 && state.sinceRest >= save.rest ? (CP.audio.sfx('click'), CP.go('rest')) : click('map');
@@ -196,11 +282,11 @@
       if (ti >= 0) { const t = tabs(z)[ti]; if (t !== tab(z)) { ws.tab[z.id] = t.id; ws.page = 0; CP.audio.sfx('click'); CP.fx.burst(...cellAt(ti), '#8fd6ee', 8); } return; }
       const c = cells().find((c, i) => c && hit(x, y, ...cellAt(i), 64));
       if (c) return c.tap();
-      if (hit(x, y, STAND[0], STAND[1], 210)) return morph(!ws.robot);
+      if (hit(x, y, STAND[0], STAND[1], 210)) return ws.apart ? CP.audio.sfx('pop') : morph(!ws.robot);
       CP.audio.sfx('pop'); CP.fx.burst(x, y); // 点空的地方也有回应
     },
     // 检查工具用：有哪些区、每个区有哪些小签；现在屏幕上能点的东西各在哪儿
     zones: () => ZONES.map(z => z.id), tabs: id => tabs(ZONES.find(z => z.id === id)).map(t => t.id),
-    probe: () => ({ zones: ZONES.map((_, i) => TABS(i)), tabs: tabs(zone()).map((_, i) => cellAt(i)), cells: cells().map((c, i) => c && [...cellAt(i), !!c.locked, !!c.more]).filter(Boolean) }),
+    probe: () => ({ zones: ZONES.map((_, i) => TABS(i)), tabs: tabs(zone()).map((_, i) => cellAt(i)), cells: cells().map((c, i) => c && [...cellAt(i), !!c.locked, !!(c.more || c.jump)]).filter(Boolean) }),
   };
 })();

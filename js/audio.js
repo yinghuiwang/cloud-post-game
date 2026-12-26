@@ -481,6 +481,15 @@
     SFX[name](ctx.currentTime + 0.005, sfxBus);
   }
 
+  // 叮当工厂的喇叭声：CP.audio.sound(id, { by: 用哪种乐器, notes: [音高…], gap: 每个音隔多久, icon(ctx) 小图标 })
+  // honk(声音 id, 主角)：没选声音时用这位主角自己的提示音
+  const SOUNDS = {};
+  function addSound(id, def) { if (!inst[def.by]) throw new Error('声音 ' + id + ' 的乐器 ' + def.by + ' 没有'); SOUNDS[id] = { id, ...def }; }
+  function honk(id, who) {
+    if (!audible()) return;
+    const s = SOUNDS[id] || VOICES[who] || { by: 'pluck', cue: [76, 83] };
+    seq(ctx.currentTime + 0.005, s.gap || 0.13, s.notes || s.cue, (m, at) => inst[s.by](m, at, 0.26, 0.9, sfxBus));
+  }
   function note(i) { // 0~3 是四个贝壳（do mi sol 高音 do），4~7 继续往上，随便组合都好听
     const m = [60, 64, 67, 72, 74, 76, 79, 84][i];
     if (m === undefined || !audible()) return;
@@ -945,5 +954,5 @@
     window.addEventListener(e, () => { if (!ctx || ctx.state !== 'running') unlock(); }, { passive: true });
   }
 
-  CP.audio = { unlock, music, stopMusic, sfx, siren, note, say, stopSay, addVoice, loadVoice, preload, setVolumes, rec };
+  CP.audio = { unlock, music, stopMusic, sfx, siren, note, sound: addSound, sounds: SOUNDS, honk, say, stopSay, addVoice, loadVoice, preload, setVolumes, rec };
 })();

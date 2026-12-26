@@ -69,9 +69,11 @@
 | `lands` | 云海里找到过的岛：`{ '格子x,格子y': [种类, 1 找到了 \| 2 送到了] }` |
 | `skill` `streak` | 每个小游戏的难度和连续顺利次数 |
 | `hat` `paint` `trail` | 当前主角的帽子、副色、拖尾 |
-| `looks` | 每位主角各一套打扮：`{ 主角: { hat, paint, trail, pat 花纹, decal 贴花, parts: { 挂点: 零件 } } }`，见[叮当工厂](extend/workshop.md) |
+| `looks` | 每位主角各一套打扮：`{ 主角: { hat, paint, trail, pat 花纹, decal 贴花, parts: { 挂点: 零件 }, horn 喇叭声 } }`，见[叮当工厂](extend/workshop.md) |
 | `toys` `ground` | 乐园里摆的东西（按横版坐标）和场景 |
 | `rest` `volume` `name` | 家长设置 |
+
+另有两个单独的键，坏了或满了都不影响存档：`cloud-post-draw`（孩子自己画的贴花）、`cloud-post-album`（叮当工厂的相册）。
 
 只加字段时给个默认值就行。改了已有字段的含义，要把 `VERSION` 加一，并在 `UPGRADE` 里写怎么转换。**孩子的贴纸和奖章不能丢**，所以已经上线的角色、任务、岛的 id 不要改名。
 

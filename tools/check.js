@@ -265,6 +265,7 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
       const H = CP.hero, issues = [], src = id => CP.islands[id] || CP.missions[id];
       for (const [kind, box] of [['零件', H.parts], ['花纹', H.patterns], ['贴花', H.decals]]) for (const d of Object.values(box)) if (d.from && !src(d.from.id)) issues.push(`${kind} ${d.id} 的来源 ${d.from.id} 没有登记`);
       for (const d of Object.values(H.parts)) if (!d.icon) issues.push(`零件 ${d.id} 缺 icon`);
+      for (const d of Object.values(H.parts)) if (!d.draw) issues.push(`零件 ${d.id} 缺 draw（桨叶也要写，用来画格子里的小图）`);
       for (const id of Object.keys(CP.missions)) if (!H.prizes(id, 1).length) issues.push(`任务 ${id} 第一次完成没有零件或花纹奖励`);
       for (const id of Object.keys(CP.islands)) if (!H.prizes(id, 1).length && !H.prizes(id, 2).length) issues.push(`小岛 ${id} 没有零件或花纹奖励`);
       for (const id of CP.heroIds) { const h = H.info[id]; if (!h.decal) issues.push(`${id} 没写贴花位置 decal`); }

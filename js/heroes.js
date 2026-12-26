@@ -125,6 +125,7 @@
   const arm1 = (o, s) => cap(0, 0, 0, 58, 15, 13, ST) + seam('M-14 38H14M-13 46H13') + joint(0, 60, 13) + o.shoulder(s);
   const LAYERS = {
     heli: o => [o.heli() + fine(o, 'heli'), -290, -225, 580, 440],
+    legs: o => [o.legs ? o.legs() : '', -290, -40, 580, 255], // 原装起落架：单独一层的机型，装上浮筒这类“换掉原装”的零件时可以收起来
     back: o => [o.back(), -230, -290, 460, 420],
     wings: o => { bare = true; const s = o.wings(!!o.isLate); bare = false; return [s, -350, -300, 700, 440]; },
     wingsTop: o => { bare = true; const s = o.wings(true); bare = false; return [s, -350, -300, 700, 440]; },
@@ -143,7 +144,7 @@
   // 每个零件 / 字段影响哪些图层；形态只重画改到的，其余直接用本体那张
   // 空的表示只用在实时绘制里；表里没有的（main、自己加的字段）说不准谁在用，全部重画
   const DEPS = {
-    heli: ['heli'], back: ['back'], wings: ['wings', 'wingsTop'], isLate: ['wings'], shin: ['leg0', 'leg1'], lx: ['leg0', 'leg1'],
+    heli: ['heli'], legs: ['legs'], back: ['back'], wings: ['wings', 'wingsTop'], isLate: ['wings'], shin: ['leg0', 'leg1'], lx: ['leg0', 'leg1'],
     shoulder: ['upper0', 'upper1'], fist: ['fore0', 'fore1'], fore: ['fore0', 'fore1'], sec: ['hips'], chest: ['chest0', 'chest1'], head: ['head0', 'head1'],
     sx: [], sy: [], fire: [], light: []
   };
@@ -195,24 +196,25 @@
     c.drawImage(big && l.hi || l.img, l.x, l.y, l.w, l.h);
   };
   const ready = id => !!layer(now(id), 'heli').img; // 直升机贴图画好了没有
-  function warm(id, key) { const h = now(id, key), d = dressed(h, outfit(known(id))); for (const n in LAYERS) { layer(h, n); if (d !== h) layer(d, n); } } // 预热：提前画好贴图
+  function warm(id, key) { const h = now(id, key); for (const n in LAYERS) if (n !== 'legs' || h.part.legs) layer(h, n); } // 只预热没涂装的那一套；换了涂装的用到哪层画哪层，没画好先用这一套顶着 // 预热：提前画好贴图
 
   // ───────── 叮当工厂：涂装、花纹、零件、贴花 ─────────
   // 都是登记式的：CP.hero.pattern / part / decal(id, def)。def.from = { id: 岛或任务, n: 第几次完成 } 写明从哪儿得到，不写就是一开始就有
   // 花纹 { w, h, rot, tile(色) 返回一块 SVG 图案 }；零件 { slot: 装在哪个挂点, draw(ctx, { t, h, o }), under: 画在机身后面, icon: [dx, dy, 大小] }
   // 贴花 { draw(ctx, r) }。零件和贴花只在飞行器的样子上，变成机器人时收起来
-  // 挂点按用途起名，不按“桨叶”“机翼”这类机型的词：light 灯、back 背上、land 机腹和起落架；每个机型在 mount 里写自己的位置 [x, y, 大小]
-  const PATTERNS = {}, PARTS = {}, DECALS = {}, SLOTS = ['light', 'back', 'land'];
+  // 挂点按用途起名：lift 提供升力的那一部分（有旋翼的是桨叶，写 rotor 改桨叶的样子，不用 draw）、light 灯、back 背上、land 机腹和起落架（swap: true 会换掉原装起落架）；每个机型在 mount 里写自己的位置 [x, y, 大小]
+  const PATTERNS = {}, PARTS = {}, DECALS = {}, SLOTS = ['lift', 'light', 'back', 'land'];
   const reg = (box, kind) => (id, def) => { if (!/^[a-z][a-z0-9]*$/.test(id)) throw new Error(kind + ' id “' + id + '” 只能用小写字母和数字，并以字母开头'); if (kind === '零件' && !SLOTS.includes(def.slot)) throw new Error('零件 ' + id + ' 的 slot 要写 ' + SLOTS.join(' / ') + ' 之一'); box[id] = { id, ...def }; };
   const has = def => { const s = CP.save, f = def && def.from; return !!def && (!f || ((s.stickers[f.id] || 0) + (s.medals[f.id] || 0)) >= (f.n || 1)); };
   // 完成第 n 次 id（岛或任务）时新得到的东西
   const prizes = (id, n) => [...Object.values(PARTS), ...Object.values(PATTERNS)].filter(d => d.from && d.from.id === id && (d.from.n || 1) === n);
-  const mount = (h, slot) => { const m = h.mount || {}; return m[slot] === null ? null : m[slot] || { light: [h.heli[0] + 10, h.heli[1] + 118, 1], back: [-120, -56, 1], land: [30, h.gear / K, 1] }[slot]; };
+  const mount = (h, slot) => { const m = h.mount || {}; return m[slot] === null || (slot === 'lift' && !h.rotor.length) ? null : m[slot] || { lift: [0, 0, 1], light: [h.heli[0] + 10, h.heli[1] + 118, 1], back: [-120, -56, 1], land: [30, h.gear / K, 1] }[slot]; };
   // 装了零件，接星星的范围大一点点：每件 8，最多 24。只用在飞行路上接星星，任务的判定不变
   const bonus = id => { const p = ((CP.save.looks || {})[id] || {}).parts || {}; return Math.min(24, 8 * SLOTS.filter(k => PARTS[p[k]] && PARTS[p[k]].slot === k).length); };
   // 换了副色或花纹的样子：机身要重画，只留最近用过的几套。副色 = 角色写的 trim；没写就用桨叶的颜色，桨叶和代表色一样时用点缀色。代表色不换
   const DRESS = [];
   function dressed(h, o) {
+    if (o.plain) return h; // 小图里不重画机身
     const trim = h.trim || (h.blade !== h.color ? h.blade : h.tip), paint = o.paint && trim && o.paint !== trim ? o.paint : '', p = PATTERNS[o.pat];
     if (!paint && !p) return h;
     const key = paint + '|' + (p ? p.id : '');
@@ -241,9 +243,12 @@
     }
     ctx.restore();
   }
+  // 拆开看看用：单画机器人的一块，放进半径 r 的圆里
+  const PIECES = { head: 'head0', chest: 'chest0', arms: 'fore0', legs: 'leg0', back: 'back' };
+  function piece(ctx, id, name, x, y, r) { const l = layer(now(id), PIECES[name]); if (!l.img) return; const k = 2 * r / Math.max(l.w, l.h); ctx.drawImage(l.img, x - l.w * k / 2, y - l.h * k / 2, l.w * k, l.h * k); }
   function wear(c, h, o, under) {
     for (const slot of SLOTS) {
-      const d = PARTS[o.parts && o.parts[slot]], m = d && d.slot === slot && !d.under === !under && mount(h, slot);
+      const d = PARTS[o.parts && o.parts[slot]], m = d && d.slot === slot && slot !== 'lift' && !d.under === !under && mount(h, slot);
       if (m) { c.save(); c.translate(m[0], m[1]); c.scale(m[2] || 1, m[2] || 1); c.lineJoin = c.lineCap = 'round'; d.draw(c, { t: CP.time, h, o }); c.restore(); }
     }
     if (!under && h.decal && DECALS[o.decal]) { const [x, y, r, a] = h.decal; c.save(); c.translate(x, y); c.rotate(a || 0); DECALS[o.decal].draw(c, r); c.restore(); }
@@ -257,12 +262,12 @@
   function fillS(c, fill, ink, w) { if (fill) { c.fillStyle = fill; c.fill(); } if (ink) { c.strokeStyle = ink; c.lineWidth = w; c.stroke(); } }
 
   // 主旋翼：半透明转盘 + 一片片桨叶，k 是展开程度
-  function drawRotor(c, h, r, i, k, paint) {
-    const [x, y, n, L0, w0, dir] = r, L = L0 * k, sq = 0.2, base = paint || (i && h.blade2) || h.blade;
+  function drawRotor(c, h, r, i, k, paint, st = {}) { // st：换上的桨叶 { w 宽几倍, L 长几倍, tip 翼尖从哪儿开始, band: [[从, 到, 颜色]…] }
+    const [x, y, n, L0, w0, dir] = r, L = L0 * k * (st.L || 1), sq = 0.2, base = paint || (i && h.blade2) || h.blade;
     if (L < 20) return;
     c.save(); c.translate(x, y); c.lineJoin = 'round';
     c.globalAlpha *= 0.16; c.beginPath(); c.ellipse(0, 0, L, L * sq, 0, 0, TAU); fillS(c, base); c.globalAlpha /= 0.16;
-    const w = Math.max(w0, 15), list = [];
+    const w = Math.max(w0, 15) * (st.w || 1), tip = st.tip || 0.86, list = [];
     for (let j = 0; j < n; j++) list.push(CP.time * 11 * dir + j * TAU / n + i);
     list.sort((p, q) => Math.sin(p) - Math.sin(q));
     for (const a of list) {
@@ -271,7 +276,7 @@
         const q = (t, v) => [C * L * t - Z * v, (Z * L * t + C * v) * sq - 10 * t * (1 - t)];
         c.beginPath(); c.moveTo(...q(t0, a0)); c.lineTo(...q(t1, a1)); c.lineTo(...q(t1, -a1)); c.lineTo(...q(t0, -a0)); c.closePath(); fillS(c, col, h.ink, 3);
       };
-      part(0.06, 0.2, 7, 9, ST); part(0.18, 0.86, w, w, base); part(0.86, 1, w, w * 0.8, h.tip);
+      part(0.06, 0.2, 7, 9, ST); part(0.18, tip, w, w, base); for (const [a, b, col] of st.band || []) part(a, b, w, w, col); part(tip, 1, w, w * 0.8, h.tip);
       { const q = (t, v) => [C * L * t - Z * v, (Z * L * t + C * v) * sq - 10 * t * (1 - t)]; c.beginPath(); c.moveTo(...q(0.22, -w * 0.45)); c.lineTo(...q(0.96, -w * 0.4)); fillS(c, null, 'rgba(255,255,255,.5)', 2); }
     }
     c.beginPath(); c.roundRect ? c.roundRect(-20, -14, 40, 20, 8) : c.rect(-20, -14, 40, 20); fillS(c, ST, h.ink, 5);
@@ -351,6 +356,8 @@
       c.beginPath(); c.moveTo(x - 22, y); c.lineTo(x + 8, y - 16); c.lineTo(x + 8, y + 16); c.closePath(); fillS(c, ST, h.ink, 5);
     }
     wear(c, h, o, true);
+    const land = PARTS[o.parts && o.parts.land];
+    if (h.part.legs && !(land && land.swap)) put(c, h, 'legs');
     put(c, h, 'heli');
     wear(c, h, o, false);
     // 和机身共用倾角、缩放和变形进度的活动零件（如翼灯和涡扇）
@@ -360,7 +367,8 @@
     if (h.tail) drawFan(c, h, h.tail[0], h.tail[1], h.tail[2], h.tail[3], h.tail[4], 15);
     drawFace(c, h, h.heli, o);
     if (o.hat) drawHat(c, o.hat, ...h.hat);
-    h.rotor.forEach((r, i) => drawRotor(c, h, r, i, fold, o.paint));
+    const lift = PARTS[o.parts && o.parts.lift];
+    h.rotor.forEach((r, i) => drawRotor(c, h, r, i, fold, o.paint, lift && lift.slot === 'lift' ? lift.rotor : undefined));
   }
   // s 为 ±1；a、b 是上臂、前臂角度
   function drawArm(c, h, s, a, b, armor) {
@@ -382,14 +390,19 @@
   // p：0..1 组装进度，零件从四周飞来扣上；k：0..1 装甲进度
   function drawRobot(c, h, o, p, k) {
     const q = h.part, t = CP.time;
-    const from = (a, b, dx, dy, draw) => { const e = snap(seg(p, a, b)); if (e <= 0) return; c.save(); c.globalAlpha *= clamp(e * 1.5, 0, 1); c.translate(dx * (1 - e), dy * (1 - e)); draw(); c.restore(); };
+    const ap = o.apart || 0; // 拆开看看：零件往四周挪开一点；pulse 是哪一块在晃
+    const from = (a, b, dx, dy, draw, name) => {
+      const e = snap(seg(p, a, b)); if (e <= 0) return;
+      const j = name && name === o.pulse ? Math.abs(Math.sin(t * 9)) : 0, far = ap * 0.34 + j * 0.07;
+      c.save(); c.globalAlpha *= clamp(e * 1.5, 0, 1); c.translate(dx * (1 - e + far), dy * (1 - e + far)); if (j && !dx && !dy) c.scale(1 + j * 0.08, 1 + j * 0.08); draw(); c.restore();
+    };
     const pop = (v, draw) => { c.save(); const e = 1 + 0.18 * Math.sin(seg(v, 0, 1) * Math.PI); c.scale(e, e); draw(); c.restore(); };
     const w = snap(seg(k, 0.1, 0.42)), body = seg(k, 0.44, 0.6), leg = seg(k, 0.6, 0.76), top = seg(k, 0.78, 0.94);
     if (k > 0) {
       const g = c.createRadialGradient(0, -50, 20, 0, -50, 285); g.addColorStop(0, q.light + 'cc'); g.addColorStop(1, q.light + '00');
       c.save(); c.globalAlpha *= k; c.fillStyle = g; c.fillRect(-285, -335, 570, 570); c.restore();
     }
-    if (w < 1) from(0.55, 0.85, 0, -160, () => { c.globalAlpha *= 1 - w; put(c, h, 'back'); });
+    if (w < 1) from(0.55, 0.85, 0, -160, () => { c.globalAlpha *= 1 - w; put(c, h, 'back'); }, 'back');
     if (w > 0) {
       const late = top > 0 && h.late, flap = Math.sin(t * 4) * 0.02;
       c.save(); c.translate(0, -40); c.scale(w * (1 + flap), w * (1 - flap)); c.translate(0, 40);
@@ -398,17 +411,17 @@
       c.restore();
     }
     if (leg > 0) flames(c, q, q, (o.power || 0) * leg);
-    from(0.15, 0.5, 0, 190, () => { for (const s of [-1, 1]) { c.save(); c.scale(s, 1); pop(leg, () => put(c, h, leg > 0 ? 'leg1' : 'leg0')); c.restore(); } put(c, h, 'hips'); });
+    from(0.15, 0.5, 0, 190, () => { for (const s of [-1, 1]) { c.save(); c.scale(s, 1); pop(leg, () => put(c, h, leg > 0 ? 'leg1' : 'leg0')); c.restore(); } put(c, h, 'hips'); }, 'legs');
     const e = ease(seg(k, 0.2, 0.5)), mix = (a, b) => a + (b - a) * e, wave = o.happy ? Math.sin(t * 7) * 0.22 : Math.sin(t * 2) * 0.05, ar = body > 0 ? 1 : 0;
     const salute = h.salute && !o.sleepy;
-    from(0.3, 0.65, -220, 0, () => drawArm(c, h, -1, mix(salute ? -2.14 : -0.28 + Math.sin(t * 2) * 0.03, -0.6), mix(salute ? -2.05 : -0.24, -1.95), ar));
-    if (!o.noArm) from(0.38, 0.72, 220, 0, () => drawArm(c, h, 1, mix(o.happy && !salute ? -1.19 : -0.3, -0.6), mix(o.happy && !salute ? -1.26 + wave : -0.3 + wave, -1.95), ar));
-    from(0, 0.35, 0, 0, () => pop(body, () => put(c, h, body > 0 ? 'chest1' : 'chest0')));
+    from(0.3, 0.65, -220, 0, () => drawArm(c, h, -1, mix(salute ? -2.14 : -0.28 + Math.sin(t * 2) * 0.03, -0.6), mix(salute ? -2.05 : -0.24, -1.95), ar), 'arms');
+    if (!o.noArm) from(0.38, 0.72, 220, 0, () => drawArm(c, h, 1, mix(o.happy && !salute ? -1.19 : -0.3, -0.6), mix(o.happy && !salute ? -1.26 + wave : -0.3 + wave, -1.95), ar), 'arms');
+    from(0, 0.35, 0, 0, () => pop(body, () => put(c, h, body > 0 ? 'chest1' : 'chest0')), 'chest');
     from(0.5, 0.85, 0, -210, () => {
       c.save(); c.translate(0, -154 + Math.sin(t * 2.2) * 2); pop(top, () => put(c, h, top > 0 ? 'head1' : 'head0')); c.restore();
       drawFace(c, h, h.head, { ...o, bold: k > 0.3 && !h.soft });
       if (o.hat && k <= 0.02) drawHat(c, o.hat, 0, h.top, 0.08, 1.45);
-    });
+    }, 'head');
   }
 
   // 角色或形态自带的实时绘制：under 在机身后面，over 在机身前面，坐标和零件的设计稿一样
@@ -506,5 +519,5 @@
   CP.heroIds = IDS;
   CP.hero = { add, form, forms, look, now, info: HEROES, svg: { G, M, P, E, eD, S, cap, glow, core, seam, R, box, ST, GL, glass, mast, prop, wheel, ring, wingBlade, truss, bolts, fist, rivets, vent },
     draw, portrait, reach, booster, hoop, pad, ready, warm,
-    pattern: reg(PATTERNS, '花纹'), part: reg(PARTS, '零件'), decal: reg(DECALS, '贴花'), patterns: PATTERNS, parts: PARTS, decals: DECALS, slots: SLOTS, has, prizes, mount, bonus, icon };
+    pattern: reg(PATTERNS, '花纹'), part: reg(PARTS, '零件'), decal: reg(DECALS, '贴花'), patterns: PATTERNS, parts: PARTS, decals: DECALS, slots: SLOTS, has, prizes, mount, bonus, icon, piece, pieces: Object.keys(PIECES) };
 })();

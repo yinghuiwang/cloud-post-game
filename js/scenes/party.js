@@ -41,7 +41,7 @@
         if (d.slot) { if (CP.hero.mount(look(save.hero), d.slot) && !(mine0.parts || {})[d.slot]) mine0.parts = { ...mine0.parts, [d.slot]: d.id }; }
         else if (!mine0.pat) mine0.pat = d.id;
       }
-      CP.persist(); if (won.length) CP.hero.warm(save.hero);
+      CP.persist();
       state.sinceRest++;
       const fr = job ? [] : friends(id), team = !!(job && job.crew);
       p = { id, job, team, t: 0, next: 0, all: fresh && total() === IDS.length, from, got: state.haul, fed: 0, unlock, kinds: Array.from({ length: trailMax() - before }, (_, i) => before + 1 + i), rest: save.rest > 0 && state.sinceRest >= save.rest,

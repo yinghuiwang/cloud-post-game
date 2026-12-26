@@ -7,6 +7,7 @@
   const ST = '#b8c5d1';
   const fill = (c, f, ink, w = 5) => { if (f) { c.fillStyle = f; c.fill(); } if (ink) { c.strokeStyle = ink; c.lineWidth = w; c.stroke(); } };
   const pole = (c, ink, x, y) => { c.beginPath(); c.moveTo(0, 4); c.lineTo(x, y); fill(c, null, ink, 11); fill(c, null, ST, 5); };
+  const struts = (c, h) => { c.beginPath(); for (const x of [-78, 92]) { c.moveTo(x, -4); c.lineTo(x + 8, -78); } fill(c, null, h.ink, 15); fill(c, null, ST, 7); }; // 两根支柱，从零件撑到机腹
   const RAINBOW = ['#ff7f5c', '#ffd84d', '#8fdc6a', '#6bb8ff'];
 
   // ───────── 灯 light ─────────
@@ -58,14 +59,23 @@
     for (let i = 0; i < 3; i++) { const x = -26 - i * 30, y = -64 + i * 12 + Math.sin(t * 4 + i) * 3; c.beginPath(); c.moveTo(x + 11, y - 3); c.lineTo(x - 13, y + 6); c.lineTo(x + 2, y + 30 + Math.sin(t * 8 + i) * 3); c.closePath(); fill(c, [h.color, '#ffd84d', '#6bb8ff'][i], h.ink, 4); }
   } });
 
+  // ───────── 桨叶 lift：只有带旋翼的机型有。rotor 改桨叶的样子，draw 只用来画格子里的小图 ─────────
+  const blade = (w, tip, band = []) => (c, { h }) => { // 小图：一片横着的桨叶
+    c.rotate(-0.3); const seg = (a, b, col) => { c.beginPath(); c.rect(-60 + a * 120, -w, (b - a) * 120, w * 2); fill(c, col, h.ink, 4); };
+    seg(0, tip, h.blade); band.forEach(([a, b, col]) => seg(a, b, col)); seg(tip, 1, h.tip);
+  };
+  add('wide', { slot: 'lift', from: { id: 'hoist', n: 3 }, icon: [0, 0, 0.72], rotor: { w: 1.7, L: 0.92 }, draw: blade(17, 0.86) }); // 宽桨叶
+  add('bands', { slot: 'lift', from: { id: 'stars', n: 3 }, icon: [0, 0, 0.72], rotor: { band: [[0.34, 0.46, '#ffffff'], [0.58, 0.7, '#ffffff']] }, draw: blade(10, 0.86, [[0.34, 0.46, '#ffffff'], [0.58, 0.7, '#ffffff']]) }); // 彩条桨叶
+  add('tips', { slot: 'lift', from: { id: 'rain', n: 3 }, icon: [0, 0, 0.72], rotor: { w: 1.2, tip: 0.6 }, draw: blade(12, 0.6) }); // 长翼尖
+
   // ───────── 机腹和起落架 land ─────────
-  add('float', { slot: 'land', from: { id: 'sea' }, icon: [-2, 6, 0.27], draw(c, { h }) { // 浮筒：能停在水上的胖胖筒
-    c.translate(0, -20);
+  add('float', { slot: 'land', swap: true, from: { id: 'sea' }, icon: [-2, 14, 0.27], draw(c, { h }) { // 浮筒：能停在水上的胖胖筒。swap：机型把原装起落架单独画的话，装上它就收起轮子
+    c.translate(0, -20); struts(c, h);
     c.beginPath(); c.moveTo(-150, -16); c.lineTo(120, -16); c.quadraticCurveTo(176, -18, 186, -34); c.quadraticCurveTo(190, 18, 130, 20); c.lineTo(-140, 20); c.quadraticCurveTo(-172, 20, -172, 2); c.quadraticCurveTo(-172, -16, -150, -16); c.closePath(); fill(c, '#ffd35c', h.ink);
     c.save(); c.clip(); c.fillStyle = h.color; c.fillRect(-60, -40, 26, 70); c.fillRect(40, -40, 26, 70); c.fillStyle = 'rgba(255,255,255,.4)'; c.fillRect(-180, -14, 370, 8); c.restore();
   } });
-  add('skis', { slot: 'land', from: { id: 'snow' }, icon: [-4, 8, 0.27], draw(c, { h }) { // 雪橇板：前头翘起来
-    c.translate(0, -18);
+  add('skis', { slot: 'land', swap: true, from: { id: 'snow' }, icon: [-4, 14, 0.27], draw(c, { h }) { // 雪橇板：前头翘起来
+    c.translate(0, -18); struts(c, h);
     c.beginPath(); c.moveTo(-168, 10); c.lineTo(140, 10); c.quadraticCurveTo(184, 8, 196, -26); for (const [w, col] of [[17, h.ink], [9, '#8fd6ff']]) { c.strokeStyle = col; c.lineWidth = w; c.stroke(); }
     c.beginPath(); c.moveTo(-150, 8); c.lineTo(130, 8); fill(c, null, 'rgba(255,255,255,.7)', 3);
   } });
