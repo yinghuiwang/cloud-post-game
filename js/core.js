@@ -28,12 +28,15 @@
 
   // 存档
   const KEY = 'cloud-post-v1';
-  const VERSION = 2; // 存档结构变了就加一，并在 UPGRADE 里写怎么从上一版改过来；只增不改时不用动
+  const VERSION = 3; // 存档结构变了就加一，并在 UPGRADE 里写怎么从上一版改过来；只增不改时不用动
   const UPGRADE = {  // 键是旧版本号：把那一版的存档改成下一版。早先的存档没有 v，当作 1
-    1: d => d
+    1: d => d,
+    // 零件改成每位主角专属：早先得到过的共用零件记在 kept 里，对应的专属零件直接算得到了（零件的 was）
+    2: d => { const got = (id, n) => (((d.stickers || {})[id] || 0) + ((d.medals || {})[id] || 0)) >= n;
+      d.kept = Object.entries({ searchlight: ['shadow', 1], fairy: ['firework', 1], beacon: ['escort', 1], bell: ['clock', 1], flag: ['paint', 1], netpack: ['thief', 1], antenna: ['tower', 1], windsock: ['chase', 1], pennant: ['team', 1], wide: ['hoist', 3], gold: ['stars', 3], tips: ['rain', 3], float: ['sea', 1], skis: ['snow', 1], bucket: ['fire', 1] }).filter(([, a]) => got(...a)).map(([k]) => k); }
   };
   const save = CP.save = { v: VERSION, name: '', stickers: {}, volume: { music: 0.6, sfx: 0.8, voice: 1 }, hero: 'anan', mates: [], paint: '', medals: {},
-    stars: 0, skill: {}, streak: {}, trail: 1, hat: '', toys: [], ground: 'rain', rest: 3, form: {}, lands: {}, looks: {} }; // form：每位主角选了哪种形态 { 角色: 形态 }，没写就是本体。lands：云海里找到过的岛，见 scenes/explore.js
+    stars: 0, skill: {}, streak: {}, trail: 1, hat: '', toys: [], ground: 'rain', rest: 3, form: {}, lands: {}, looks: {}, kept: [] }; // form：每位主角选了哪种形态 { 角色: 形态 }，没写就是本体。lands：云海里找到过的岛，见 scenes/explore.js
   try {
     const d = JSON.parse(localStorage.getItem(KEY)) || {};
     for (let v = d.v || 1; v < VERSION; v++) UPGRADE[v](d);
@@ -49,6 +52,7 @@
     for (const k of ['stars', 'trail', 'rest']) if (Number.isFinite(d[k])) save[k] = d[k];
     for (const k of ['hat', 'ground']) if (typeof d[k] === 'string') save[k] = d[k];
     for (const k of ['skill', 'streak', 'medals', 'form', 'lands', 'looks']) if (d[k] && typeof d[k] === 'object') save[k] = d[k];
+    if (Array.isArray(d.kept)) save.kept = d.kept.filter(k => typeof k === 'string');
     if (Array.isArray(d.toys)) save.toys = d.toys.filter(o => o && Number.isFinite(o.x) && Number.isFinite(o.y)).slice(0, 24);
   } catch { /* 存档损坏就用默认值 */ }
   // hat、paint、trail 是当前主角身上的；每位主角各有一套，记在 looks 里，换主角时换上（scenes/common.js 的 setHero）

@@ -264,16 +264,22 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
     const reg = await page.evaluate(() => {
       const H = CP.hero, issues = [], src = id => CP.islands[id] || CP.missions[id];
       for (const [kind, box] of [['零件', H.parts], ['花纹', H.patterns], ['贴花', H.decals]]) for (const d of Object.values(box)) if (d.from && !src(d.from.id)) issues.push(`${kind} ${d.id} 的来源 ${d.from.id} 没有登记`);
-      for (const d of Object.values(H.parts)) if (!d.icon) issues.push(`零件 ${d.id} 缺 icon`);
-      for (const d of Object.values(H.parts)) if (!d.draw) issues.push(`零件 ${d.id} 缺 draw（桨叶也要写，用来画格子里的小图）`);
-      for (const id of Object.keys(CP.missions)) if (!H.prizes(id, 1).length) issues.push(`任务 ${id} 第一次完成没有零件或花纹奖励`);
+      for (const d of Object.values(H.parts)) { if (!d.icon && !d.rotor) issues.push(`零件 ${d.id} 缺 icon`); if (!d.rotor && !d.over && !d.under && !d.live && !d.liveUnder) issues.push(`零件 ${d.id} 什么都没画`); }
+      for (const [id, m] of Object.entries(CP.missions)) for (const who of (m.by ? [m.by] : m.crew || CP.heroIds).filter(k => H.partsOf(k).length)) if (!H.prizes(id, 1, who).length) issues.push(`${who} 第一次完成任务 ${id} 没有零件或花纹奖励`);
       for (const id of Object.keys(CP.islands)) if (!H.prizes(id, 1).length && !H.prizes(id, 2).length) issues.push(`小岛 ${id} 没有零件或花纹奖励`);
-      for (const slot of H.slots) if (!Object.values(H.parts).some(d => d.slot === slot && !d.from)) issues.push(`挂点 ${slot} 没有一开始就有的零件`);
+      for (const who of CP.heroIds.filter(k => H.partsOf(k).length)) { // 零件是专属的：每位主角每个位置都要有自己的一套，第一件一开始就有
+        for (const slot of H.slots) { const own = H.partsOf(who, slot); if (own.length < 3) issues.push(`${who} 的 ${slot} 只有 ${own.length} 件零件，要 3 件`); if (own.length && !own.some(d => !d.from)) issues.push(`${who} 的 ${slot} 没有一开始就有的零件`); }
+        for (const f of H.forms(who)) if (H.partsOf(who, 'land').some(d => d.swap) && !H.look(who, f).part.legs) issues.push(`${who} 的样子 ${f} 没有把原装起落架单独写成 legs，换起落架时会叠在一起`);
+      }
       if (!Object.values(H.patterns).some(d => !d.from)) issues.push('没有一开始就有的花纹');
       for (const id of CP.heroIds) { const h = H.info[id]; if (!h.decal) issues.push(`${id} 没写贴花位置 decal`); }
-      return { issues, n: [H.parts, H.patterns, H.decals].map(b => Object.keys(b).length) };
+      return { issues, none: CP.heroIds.filter(k => !H.partsOf(k).length), n: [H.parts, H.patterns, H.decals].map(b => Object.keys(b).length) };
     });
-    reg.issues.forEach(fail); if (!reg.issues.length) pass(`${reg.n[0]} 件零件、${reg.n[1]} 种花纹、${reg.n[2]} 张贴花，来源都对得上`);
+    reg.issues.forEach(fail); if (reg.none.length) warn(`${reg.none.join('、')} 还没有自己的零件，工厂里不会出现改装台`);
+    { // 零件贴图有没有画出取景框
+      const cut = await page.evaluate(async () => { const H = CP.hero, all = []; for (const id of CP.heroIds) for (const f of H.forms(id)) { const own = H.partsOf(id), go = () => { const c = document.createElement('canvas').getContext('2d'); for (const d of own) H.draw(c, id, 0, 0, 1, { form: f, paint: '', pat: '', parts: { [d.slot]: d.id } }); }; go(); await new Promise(r => setTimeout(r, 900)); all.push(...H.cut(id, f)); } return all; });
+      cut.forEach(fail);
+    } if (!reg.issues.length) pass(`${reg.n[0]} 件零件、${reg.n[1]} 种花纹、${reg.n[2]} 张贴花，来源都对得上`);
     await Promise.all([false, true].map(async tall => {
       const p = await open(tall), name = tall ? '竖屏' : '横屏', probs = new Set();
       try {

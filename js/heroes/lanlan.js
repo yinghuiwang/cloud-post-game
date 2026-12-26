@@ -22,8 +22,13 @@
   const reel = r => E(0, 0, r, r, H.dk) + [.8, .58].map(k => `<circle r="${r * k}" fill="none" stroke="#23303f" stroke-width="${r * .2 + 3}"/><circle r="${r * k}" fill="none" stroke="${H.aqua}" stroke-width="${r * .15}"/>`).join('') + E(0, 0, r * .3, r * .3, H.sec, 5) + E(0, 0, r * .1, r * .1, H.dk, 0);
   const leg = (d, w = 9) => P(d, 'none', w + 9) + P(d, 'none', w, ST);
 
+  // 原装起落架单独一层，换靴子、气垫、水柱时收起来。这一层从 y -40 开始取景，脊梁下面露出来的那一小截支柱根留在机身上（stub），接起来和原来一样
+  const LEG = 'M-44 -58L-134 158M-134 158L-176 -62M160 40L176 158';
+  const stub = () => [[18, -38], [9, -35, ST]].map(([w, y, c]) => `<clipPath id="lanStub${w}"><path d="M-200 -70H0V${y}H-200Z"/></clipPath><g clip-path="url(#lanStub${w})">${P(LEG, 'none', w, c)}</g>`).join(''); // 描边比管身早一点收，接缝上才没有黑线
+  H.legs = () => leg(LEG) + wheel(-134, 166, 27) + wheel(176, 170, 22);
+
   H.heli = () =>
-    leg('M-44 -58L-134 158M-134 158L-176 -62M160 40L176 158') + wheel(-134, 166, 27) + wheel(176, 170, 22) +
+    stub() +
     mast(-14, -112, 46) +
     // 向上翘的尾梁和尾翼
     S(R([[-284, -166], [-250, -166], [-196, -78], [-214, -48], [-242, -56]], 9), H.main, { t: 6, inner: P('M-300 -176H-230V-142H-300Z', H.sec, 0) }) +

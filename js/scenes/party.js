@@ -37,7 +37,7 @@
       // 这一次完成新得到的零件、花纹：这位主角那个位置还空着，就先装上；已经有的不动，只拿出来看
       const won = CP.hero.prizes(id, box[id]), mine0 = save.looks[save.hero] || (save.looks[save.hero] = {});
       for (const d of won) {
-        if (d.slot) { if (CP.hero.mount(look(save.hero), d.slot) && !(mine0.parts || {})[d.slot]) mine0.parts = { ...mine0.parts, [d.slot]: d.id }; }
+        if (d.slot) { if (!CP.hero.fitted(save.hero, d.slot, mine0.parts)) mine0.parts = { ...mine0.parts, [d.slot]: d.id }; }
         else if (!mine0.pat) mine0.pat = d.id;
       }
       CP.persist();

@@ -1,5 +1,5 @@
 // 叮当工厂：飞机停在转台上，孩子围着它动手。左边（竖版在中间）的大圆按钮换区，每个区上面一排小签换类别：
-//   涂装台 paint：副色、花纹、贴花（能自己画）、帽子     改装台 parts：桨叶、灯、背上、起落架
+//   涂装台 paint：副色、花纹、贴花（能自己画）、帽子     改装台 parts：桨叶（固定翼是机翼）、灯、背上、起落架，都是这位主角专属的
 //   形态台 form：样子和各种形态、拆开看看              飞行台 fly：试飞和拍照（相册）、拖尾、喇叭声
 // 加一个区：在 ZONES 里加一项 { id, icon(ctx), tabs: [{ id, icon(ctx), items() }] }；只有一类时写 items() 不写 tabs。最多 4 个区、每个区 4 张小签
 // 格子：{ on 选中了吗, locked 没得到, draw(ctx, x, y), tap() }。一页 12 格（没有小签的区 16 格），放不下时最后一格是“下一页”
@@ -21,7 +21,7 @@
   CP.onStage(() => {
     W = CP.W;
     STAND = at([430, 380, 1.3], [360, 350, 1.2]); TITLE = at([430, 52, 46], [400, 52, 42]);
-    TABS = i => at([92, 388 + (i - (ZONES.length - 1) / 2) * 135], [W / 2 + (i - (ZONES.length - 1) / 2) * 170, 625]);
+    TABS = i => at([92, 388 + (i - (shown().length - 1) / 2) * 135], [W / 2 + (i - (shown().length - 1) / 2) * 170, 625]);
   });
   const REST = 360; // 在工厂里累计这么多秒，算玩了一局，出门时该休息就去休息
   const cellAt = i => at([765 + (i % 4) * 130, 165 + Math.floor(i / 4) * 135], [112 + (i % 4) * 165, 775 + Math.floor(i / 4) * 132]);
@@ -35,7 +35,7 @@
   // 画面：来源的图 → 这件东西，下面几个圈是一共要做几次、已经做了几次，再下面的大按钮直接带孩子去。咕咚把同样的话说出来
   const TIMES = ['', '一次', '两次', '三次', '四次', '五次'], WHERE = {};
   for (const id of IDS) for (const n of [1, 2, 3]) WHERE[id + n] = L('boss', `给${ISLANDS[id].name}送${TIMES[n]}包裹，就能得到它啦！`);
-  for (const id of MIDS) { const by = MISSIONS[id].by; WHERE[id + 1] = L('boss', `${by ? `和${H.info[by].name}一起` : '去'}玩“${MISSIONS[id].name}”，玩好了就送给你！`); }
+  for (const id of MIDS) { const by = MISSIONS[id].by; WHERE[id + 1] = L('boss', `${by ? `和${H.info[by].name}一起` : '去'}玩“${MISSIONS[id].name}”，玩好了就送给你！`); if (by && Object.values(H.parts).some(d => d.from && d.from.id === id && d.from.n === 2)) WHERE[id + 2] = L('boss', `和${H.info[by].name}一起玩两次“${MISSIONS[id].name}”，就送给你！`); }
   const count = id => (ISLANDS[id] ? save.stickers : save.medals)[id] || 0;
   let CARD; CP.onStage(() => { CARD = at([640, 345], [360, 560]); });
   function ask(from, draw, line) { ws.card = { from, draw, line: line || WHERE[from.id + (from.n || 1)], t: 0 }; CP.audio.sfx('pop'); if (ws.card.line) talk(ws.card.line); }
@@ -118,14 +118,14 @@
     } };
   }
   function partCell(slot, id) {
-    const d = H.parts[id], locked = !!d && !H.has(d), now = (mine().parts || {})[slot] || '';
-    return { on: now === id && !locked, locked, fill: locked ? '#dfe5ea' : 0, tap: () => locked ? ask(d.from, c => H.icon(c, d, 0, 0, { h: look(save.hero) })) : plug(slot, id), draw(ctx, x, y) {
+    const d = H.parts[id], locked = !!d && !H.has(d), now = (H.fitted(save.hero, slot, mine().parts) || { id: '' }).id;
+    return { on: now === id && !locked, locked, fill: locked ? '#dfe5ea' : 0, tap: () => locked ? ask(d.from, c => H.icon(c, d, 0, 0)) : plug(slot, id), draw(ctx, x, y) {
       if (!d) return bare(ctx, x, y);
-      H.icon(ctx, d, x, y, { dim: locked, still: !this.on, h: look(save.hero) }); // 装着的那件才动
+      H.icon(ctx, d, x, y, { dim: locked });
       if (locked) source(ctx, d.from, x, y);
     } };
   }
-  const slotItems = slot => () => H.mount(look(save.hero), slot) ? ['', ...Object.keys(H.parts).filter(k => H.parts[k].slot === slot)].map(id => partCell(slot, id)) : [];
+  const slotItems = slot => () => { const own = H.partsOf(save.hero, slot); return own.length ? ['', ...own.map(d => d.id)].map(id => partCell(slot, id)) : []; }; // 只有这位主角自己的零件
   // ───────── 形态台 ─────────
   function viewCell(robot) { // 看飞行器的样子、机器人的样子
     return { on: ws.robot === robot, tap: () => morph(robot), draw(ctx, x, y) {
@@ -213,7 +213,7 @@
     hat(ctx) { ctx.save(); ctx.translate(0, 16); ctx.scale(0.8, 0.8); CP.art.hat(ctx, IDS[0]); ctx.restore(); },
     light(ctx) { ctx.save(); ctx.globalAlpha = 0.35; shape(ctx, '#ffd84d', 0, () => ctx.arc(0, -4, 30, 0, TAU)); ctx.restore(); shape(ctx, '#fff3a8', 4, () => { ctx.arc(0, -6, 17, Math.PI * 0.75, Math.PI * 0.25); ctx.lineTo(8, 16); ctx.lineTo(-8, 16); ctx.closePath(); }); shape(ctx, '#c8d2de', 4, () => ctx.rect(-8, 16, 16, 9)); },
     back(ctx) { line(ctx, '#c8d2de', 5, () => { ctx.moveTo(-14, 28); ctx.lineTo(-14, -26); }); shape(ctx, '#ff7f5c', 4, poly(ctx, [-12, -26], [24, -14], [-12, 0])); },
-    lift(ctx) { ctx.save(); ctx.rotate(-0.3); shape(ctx, '#6bb8ff', 4, () => ctx.rect(-32, -8, 50, 16)); shape(ctx, '#ff7f5c', 4, () => ctx.rect(18, -8, 14, 16)); ctx.restore(); shape(ctx, '#c8d2de', 4, () => ctx.arc(-26, 10, 8, 0, TAU)); },
+    lift(ctx) { if (!look(save.hero).rotor.length) { shape(ctx, '#6bb8ff', 4, poly(ctx, [-34, 12], [8, -22], [30, -22], [14, 12])); shape(ctx, '#ff7f5c', 4, poly(ctx, [8, -22], [30, -22], [26, -13], [-3, -13])); return; } /* 固定翼：一片机翼 */ ctx.save(); ctx.rotate(-0.3); shape(ctx, '#6bb8ff', 4, () => ctx.rect(-32, -8, 50, 16)); shape(ctx, '#ff7f5c', 4, () => ctx.rect(18, -8, 14, 16)); ctx.restore(); shape(ctx, '#c8d2de', 4, () => ctx.arc(-26, 10, 8, 0, TAU)); },
     look(ctx) { H.portrait(ctx, save.hero, 0, 2, 34, { happy: true }); },
     inside(ctx) { for (const [x, y, w, h, c] of [[-28, -26, 24, 22, '#ff9447'], [4, -30, 24, 26, '#6bb8ff'], [-30, 6, 26, 22, '#8fdc6a'], [6, 4, 22, 24, '#ffd84d']]) shape(ctx, c, 4, () => ctx.rect(x, y, w, h)); },
     plane(ctx) { shape(ctx, '#ffffff', 4, poly(ctx, [-32, -6], [34, -22], [6, 28], [-2, 6])); line(ctx, '#c8d2de', 3, () => { ctx.moveTo(-2, 6); ctx.lineTo(34, -22); }); },
@@ -240,7 +240,8 @@
       { id: 'sound', icon: ICON.sound, items: () => ['', ...Object.keys(CP.audio.sounds)].map(soundCell) }] },
   ];
   // 现在这个区的小签（这位主角用不上的不出现）、这张小签的格子、翻到的这一页
-  const zone = () => ZONES.find(z => z.id === ws.zone);
+  const shown = () => ZONES.filter(z => !z.tabs || tabs(z).length); // 还没有自己零件的新主角，不出现改装台
+  const zone = () => shown().find(z => z.id === ws.zone) || ZONES[0];
   const tabs = z => (z.tabs || []).filter(t => t.items().length);
   const tab = z => { const ts = tabs(z); return ts.find(t => t.id === ws.tab[z.id]) || ts[0]; };
   function cells() {
@@ -286,7 +287,7 @@
       if (save.trail) drawTrail(ctx, Math.min(save.trail, trailMax()), Array.from({ length: 60 }, (_, i) => ({ x: hx - at(330, 300) + i * 4, y: y + Math.sin(i / 9 + CP.time * 3) * 18, n: i * 0.3 + CP.time * 2 })));
       hero(ctx, hx, y, hs, { morph: ws.robot ? k : 1 - k, happy: true, apart: ws.apart, pulse: ws.pulseT > 0 ? ws.pulse : '' });
       text(ctx, '叮当工厂', TITLE[0], TITLE[1], TITLE[2], '#fff', '#c9703a');
-      ZONES.forEach((z, i) => { const [x, ty] = TABS(i), on = z.id === ws.zone; disc(ctx, x, ty, on ? 64 : 58, on ? '#fff0b3' : '#fffaf0', on); ctx.save(); ctx.translate(x, ty); z.icon(ctx); ctx.restore(); });
+      shown().forEach((z, i) => { const [x, ty] = TABS(i), on = z.id === ws.zone; disc(ctx, x, ty, on ? 64 : 58, on ? '#fff0b3' : '#fffaf0', on); ctx.save(); ctx.translate(x, ty); z.icon(ctx); ctx.restore(); });
       const z = zone(), now = tab(z);
       tabs(z).forEach((t, i) => { const [x, ty] = cellAt(i), on = t === now; disc(ctx, x, ty, on ? 58 : 52, on ? '#bfe6ff' : '#e9f5ff', on); ctx.save(); ctx.translate(x, ty); ctx.lineJoin = ctx.lineCap = 'round'; t.icon(ctx); ctx.restore(); });
       cells().forEach((c, i) => {
@@ -310,8 +311,8 @@
         rested();
         return save.rest > 0 && state.sinceRest >= save.rest ? (CP.audio.sfx('click'), CP.go('rest')) : click('map');
       }
-      const zi = ZONES.findIndex((_, i) => hit(x, y, ...TABS(i), 70));
-      if (zi >= 0) { if (ZONES[zi].id !== ws.zone) { ws.zone = ZONES[zi].id; ws.page = 0; CP.audio.sfx('click'); CP.fx.burst(...TABS(zi), tint(), 10); } return; }
+      const zs = shown(), zi = zs.findIndex((_, i) => hit(x, y, ...TABS(i), 70));
+      if (zi >= 0) { if (zs[zi].id !== ws.zone) { ws.zone = zs[zi].id; ws.page = 0; CP.audio.sfx('click'); CP.fx.burst(...TABS(zi), tint(), 10); } return; }
       const z = zone(), ti = tabs(z).findIndex((_, i) => hit(x, y, ...cellAt(i), 62));
       if (ti >= 0) { const t = tabs(z)[ti]; if (t !== tab(z)) { ws.tab[z.id] = t.id; ws.page = 0; CP.audio.sfx('click'); CP.fx.burst(...cellAt(ti), '#8fd6ee', 8); } return; }
       const c = cells().find((c, i) => c && hit(x, y, ...cellAt(i), 64));
@@ -320,9 +321,9 @@
       CP.audio.sfx('pop'); CP.fx.burst(x, y); // 点空的地方也有回应
     },
     // 检查工具用：有哪些区、每个区有哪些小签；现在屏幕上能点的东西各在哪儿
-    zones: () => ZONES.map(z => z.id), tabs: id => tabs(ZONES.find(z => z.id === id)).map(t => t.id),
+    zones: () => shown().map(z => z.id), tabs: id => tabs(ZONES.find(z => z.id === id)).map(t => t.id),
     show(z, t, page) { Object.assign(ws, { zone: z, page: page || 0, pad: null, card: null, t: 9, robot: false, apart: 0 }); if (t) ws.tab[z] = t; const now = tab(zone()); cells(); return ws.zone + '/' + (now ? now.id : ''); }, // 直接翻到某一页，不走过场
     asking: () => { const c = ws.card; ws.card = null; return c && (c.line ? 'ok' : '没有台词'); }, // 说明卡开着没有，顺手关掉
-    probe: () => ({ zones: ZONES.map((_, i) => TABS(i)), tabs: tabs(zone()).map((_, i) => cellAt(i)), cells: cells().map((c, i) => c && [...cellAt(i), !!c.locked, !!(c.more || c.jump)]).filter(Boolean) }),
+    probe: () => ({ zones: shown().map((_, i) => TABS(i)), tabs: tabs(zone()).map((_, i) => cellAt(i)), cells: cells().map((c, i) => c && [...cellAt(i), !!c.locked, !!(c.more || c.jump)]).filter(Boolean) }),
   };
 })();

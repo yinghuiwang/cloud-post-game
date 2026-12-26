@@ -81,7 +81,7 @@
   function add(id, def) {
     const base = HEROES[def.like] || {};
     if (def.like && !HEROES[def.like]) throw new Error('角色 ' + id + ' 借用的 ' + def.like + ' 还没登记');
-    const h = { gear: 100, bump: 1, speed: 2.6, ...base, main: false, flair: null, lines: {}, voice: null, ...def };
+    const h = { gear: 100, bump: 1, speed: 2.6, ...base, main: false, flair: null, lines: {}, voice: null, ...def, id };
     delete h.forms; // 形态只存在 LOOKS 里；借用机身时不继承对方的形态，各人的形态各自登记
     h.swap = { ...base.swap, ...def.swap };
     if (def.like) derive(h, base, def);
@@ -99,7 +99,7 @@
     if (!IDS.includes(id)) throw new Error('形态 ' + key + ' 要加给角色 ' + id + '，但这个角色还没登记');
     if (key === 'base') throw new Error('角色 ' + id + ' 的形态不能叫 base，它指本体');
     if (!/^[a-z][a-z0-9]*$/.test(key)) throw new Error('角色 ' + id + ' 的形态 id “' + key + '” 只能用小写字母和数字，并以字母开头');
-    const base = HEROES[id], h = { ...base, ...def, name: base.name, label: def.name || key, sup: def.sup || def.name || base.sup, main: base.main, voice: base.voice };
+    const base = HEROES[id], h = { ...base, ...def, id, key, name: base.name, label: def.name || key, sup: def.sup || def.name || base.sup, main: base.main, voice: base.voice };
     derive(h, base, def);
     for (const k of ['tail', 'blade2']) if (def[k] === null) h[k] = null;
     h.part.fine = { ...base.part.fine, ...(def.part && def.part.fine) };
@@ -158,17 +158,18 @@
   }
   // h 是角色本体或某个形态；贴图跟着外观走
   const TEX = new WeakMap(); // 外观 → { tex: 贴图, base: 本体, own: 形态要自己画的图层 }
-  function layer(h, name) {
+  // d：叮当工厂的零件，画自己那一层（name 是 '零件 id/under' 或 '零件 id/over'）；零件的样子按当时的外观画，不借本体的
+  function layer(h, name, d) {
     let t = TEX.get(h);
-    if (t.own && !t.own.has(name)) { h = t.base; t = TEX.get(h); }
+    if (!d && t.own && !t.own.has(name)) { h = t.base; t = TEX.get(h); }
     if (t.tex[name]) return t.tex[name];
-    const l = t.tex[name] = { look: h, name, img: null, hi: null, wait: false, used: 0 };
+    const l = t.tex[name] = { look: h, name, d, img: null, hi: null, wait: false, used: 0 };
     const [, x, y, w, high] = source(l);
     Object.assign(l, { x, y, w, h: high });
     raster(l, PX, c => { l.img = c; });
     return l;
   }
-  function source(l) { const h = l.look; INK = h.ink; swap = h.swap; pat = h.pat ? { ...h.pat, on: tone(h.part.main) } : null; const z = LAYERS[l.name](h.part); pat = null; return z; }
+  function source(l) { const h = l.look; INK = h.ink; swap = h.swap; pat = h.pat ? { ...h.pat, on: tone(h.part.main) } : null; const z = l.d ? [l.d(h), ...l.d.box] : LAYERS[l.name](h.part); pat = null; return z; }
   function raster(l, px, done) {
     const [svg, x, y, w, h] = source(l), im = new Image(), pw = Math.round(w * px), ph = Math.round(h * px);
     im.onload = () => {
@@ -189,29 +190,47 @@
       while (sum > 14e6 && sharp.length > 1) { const q = sharp.shift(); sum -= q.hi.width * q.hi.height; q.hi = null; q.rest = CP.time + 4; }
     });
   }
-  const put = (c, h, name) => {
-    let l = layer(h, name);
-    if (!l.img) { const t = TEX.get(h); if (!t.plain) return; l = layer(t.plain, name); if (!l.img) return; } // 新涂装还没画好：先用没涂的那张，不闪
+  const put = (c, h, name, d) => {
+    let l = layer(h, name, d);
+    if (!l.img) { const t = TEX.get(h); if (!t.plain) return; l = layer(t.plain, name, d); if (!l.img) return; } // 新涂装还没画好：先用没涂的那张，不闪
     const m = c.getTransform(), big = Math.hypot(m.a, m.b) > PX * 1.04;
     if (big) { l.used = CP.time; if (!l.hi && !l.wait && !(l.rest > CP.time)) sharpen(l); }
     c.drawImage(big && l.hi || l.img, l.x, l.y, l.w, l.h);
   };
   const ready = id => !!layer(now(id), 'heli').img; // 直升机贴图画好了没有
-  function warm(id, key) { const h = now(id, key); for (const n in LAYERS) if (n !== 'legs' || h.part.legs) layer(h, n); } // 只预热没涂装的那一套；换了涂装的用到哪层画哪层，没画好先用这一套顶着 // 预热：提前画好贴图
+  function warm(id, key) { const h = now(id, key); for (const n in LAYERS) if (n !== 'legs' || h.part.legs) layer(h, n); for (const d of worn(id)) for (const w of ['under', 'over']) { const a = art(h, d, w); if (a) layer(h, d.id + '/' + w, a); } } // 只预热没涂装的那一套；换了涂装的用到哪层画哪层，没画好先用这一套顶着 // 预热：提前画好贴图
 
   // ───────── 叮当工厂：涂装、花纹、零件、贴花 ─────────
   // 都是登记式的：CP.hero.pattern / part / decal(id, def)。def.from = { id: 岛或任务, n: 第几次完成 } 写明从哪儿得到，不写就是一开始就有
-  // 花纹 { w, h, rot, tile(色) 返回一块 SVG 图案 }；零件 { slot: 装在哪个挂点, draw(ctx, { t, h, o }), under: 画在机身后面, icon: [dx, dy, 大小] }
-  // 贴花 { draw(ctx, r) }。零件和贴花只在飞行器的样子上，变成机器人时收起来
-  // 挂点按用途起名：lift 提供升力的那一部分（有旋翼的是桨叶，写 rotor 改桨叶的样子，不用 draw）、light 灯、back 背上、land 机腹和起落架（swap: true 会换掉原装起落架）；每个机型在 mount 里写自己的位置 [x, y, 大小]
+  // 花纹 { w, h, rot, tile(色) 返回一块 SVG 图案 }；贴花 { draw(ctx, r) }。零件和贴花只在飞行器的样子上，变成机器人时收起来
+  // 零件是专属的：for 写明是哪位主角的，别人看不到也装不上。直接画在这架飞机自己的设计稿坐标里，没有公用的挂点位置
+  //   { for, slot: lift 桨叶或机翼 / light 灯 / back 背上 / land 起落架, box: [x, y, 宽, 高] 贴图取景框, icon: [中心 x, 中心 y, 大小], from, was,
+  //     under() 画在机身后面的 SVG, over() 画在机身前面的 SVG, liveUnder / live(ctx, { t, h }) 会动的部分, rotor: 换桨叶, swap: 收起原装起落架, fit: { 形态: 要改的几项 } }
   const PATTERNS = {}, PARTS = {}, DECALS = {}, SLOTS = ['lift', 'light', 'back', 'land'];
-  const reg = (box, kind) => (id, def) => { if (!/^[a-z][a-z0-9]*$/.test(id)) throw new Error(kind + ' id “' + id + '” 只能用小写字母和数字，并以字母开头'); if (kind === '零件' && !SLOTS.includes(def.slot)) throw new Error('零件 ' + id + ' 的 slot 要写 ' + SLOTS.join(' / ') + ' 之一'); box[id] = { id, ...def }; };
-  const has = def => { const s = CP.save, f = def && def.from; return !!def && (!f || ((s.stickers[f.id] || 0) + (s.medals[f.id] || 0)) >= (f.n || 1)); };
+  const reg = (box, kind) => (id, def) => { if (!/^[a-z][a-z0-9]*$/.test(id)) throw new Error(kind + ' id “' + id + '” 只能用小写字母和数字，并以字母开头'); if (kind === '零件') { if (!SLOTS.includes(def.slot)) throw new Error('零件 ' + id + ' 的 slot 要写 ' + SLOTS.join(' / ') + ' 之一'); if (!HEROES[def.for]) throw new Error('零件 ' + id + ' 要用 for 写明是哪位主角的'); for (const w of def.was || []) WAS[def.for + '/' + def.slot + '/' + w] = id; } box[id] = { id, ...def }; };
+  const WAS = {}; // 早先大家共用的零件 → 这位主角自己的那一件。旧存档、旧照片里装着的照样认得
+  const has = def => { const s = CP.save, f = def && def.from; return !!def && (!f || (def.was || []).some(k => (s.kept || []).includes(k)) || ((s.stickers[f.id] || 0) + (s.medals[f.id] || 0)) >= (f.n || 1)); };
   // 完成第 n 次 id（岛或任务）时新得到的东西
-  const prizes = (id, n) => [...Object.values(PARTS), ...Object.values(PATTERNS)].filter(d => d.from && d.from.id === id && (d.from.n || 1) === n);
-  const mount = (h, slot) => { const m = h.mount || {}; return m[slot] === null || (slot === 'lift' && !h.rotor.length) ? null : m[slot] || { lift: [0, 0, 1], light: [h.heli[0] + 10, h.heli[1] + 118, 1], back: [-120, -56, 1], land: [30, h.gear / K, 1] }[slot]; };
+  const prizes = (id, n, who = CP.save.hero) => [...Object.values(PARTS).filter(d => d.for === who), ...Object.values(PATTERNS)].filter(d => d.from && d.from.id === id && (d.from.n || 1) === n);
+  const partsOf = (who, slot) => Object.values(PARTS).filter(d => d.for === who && (!slot || d.slot === slot));
+  // 这个位置上装的是哪一件：不是这位主角的不算
+  const fitted = (who, slot, parts) => { const k = parts && parts[slot], d = k && (PARTS[k] || PARTS[WAS[who + '/' + slot + '/' + k]]); return d && d.for === who && d.slot === slot ? d : undefined; };
+  const worn = (who, parts = ((CP.save.looks || {})[who] || {}).parts) => SLOTS.map(k => fitted(who, k, parts)).filter(Boolean);
+  // 零件的一层画：形态的机身不一样时，用 fit 里给这个形态的那一份
+  const of = (h, d, k) => { const a = d.fit && d.fit[h.key]; return a && k in a ? a[k] : d[k]; };
+  const ART = new Map();
+  function art(h, d, w) { const fn = of(h, d, w); if (!fn) return null; let a = ART.get(fn); if (!a) { a = l => fn(l); a.box = of(h, d, 'box') || [-290, -225, 580, 440]; ART.set(fn, a); } return a; }
+  // 检查用：零件的贴图碰到取景框的边，就是被切掉了
+  function cut(id, form) {
+    const h = look(id, form), bad = [];
+    for (const d of partsOf(id)) for (const w of ['under', 'over']) { const a = art(h, d, w), l = a && layer(h, d.id + '/' + w, a); if (!l || !l.img) continue;
+      const { width: W, height: H } = l.img, g = l.img.getContext('2d'), any = (...r) => g.getImageData(...r).data.some((v, i) => i % 4 === 3 && v > 40);
+      if (any(0, 0, W, 1) || any(0, H - 1, W, 1) || any(0, 0, 1, H) || any(W - 1, 0, 1, H)) bad.push(`零件 ${d.id} 的 ${w} 画出了 box`); }
+    return bad;
+  }
+  function wearOne(c, h, d, w) { const a = art(h, d, w), live = of(h, d, w === 'under' ? 'liveUnder' : 'live'); if (a) put(c, h, d.id + '/' + w, a); if (live) { c.save(); live(c, { t: CP.time, h }); c.restore(); } }
   // 装了零件，接星星的范围大一点点：每件 8，最多 24。只用在飞行路上接星星，任务的判定不变
-  const bonus = id => { const p = ((CP.save.looks || {})[id] || {}).parts || {}; return Math.min(24, 8 * SLOTS.filter(k => PARTS[p[k]] && PARTS[p[k]].slot === k).length); };
+  const bonus = id => Math.min(24, 8 * worn(id).length);
   // 换了副色或花纹的样子：机身要重画，只留最近用过的几套。副色 = 角色写的 trim；没写就用桨叶的颜色，桨叶和代表色一样时用点缀色。代表色不换
   const DRESS = [];
   function dressed(h, o) {
@@ -239,21 +258,19 @@
       const im = SWATCH[k] || (SWATCH[k] = Object.assign(new Image(), { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="212" height="212" viewBox="0 0 106 106"><pattern id="p" patternUnits="userSpaceOnUse" width="${d.w}" height="${d.h || d.w}" patternTransform="rotate(${d.rot || 0}) scale(.8)">${d.tile(col)}</pattern><rect width="106" height="106" fill="url(#p)"/></svg>`) }));
       if (im.complete && im.naturalWidth) ctx.drawImage(im, x - 53, y - 53, 106, 106);
     } else {
-      const [dx, dy, k] = d.icon || [0, 0, 0.8];
-      ctx.translate(x + dx, y + dy); ctx.scale(k, k); ctx.lineJoin = ctx.lineCap = 'round'; if (o.dim) ctx.globalAlpha *= 0.3;
-      d.draw(ctx, { t: o.still ? 0 : CP.time, h: o.h || HEROES[IDS[0]], o: {} });
+      const h = now(d.for), [cx, cy, k] = of(h, d, 'icon') || [0, 0, 0.18], g = ctx.globalAlpha;
+      ctx.translate(x, y); ctx.lineJoin = ctx.lineCap = 'round'; if (o.dim) ctx.globalAlpha = g * 0.4;
+      if (d.rotor) bladeIcon(ctx, h, d.rotor);
+      else { ctx.scale(k, k); ctx.translate(-cx, -cy); wearOne(ctx, h, d, 'under'); ctx.globalAlpha *= 0.4; if (h.part.legs && !d.swap) put(ctx, h, 'legs'); put(ctx, h, 'heli'); ctx.globalAlpha = o.dim ? g * 0.4 : g; wearOne(ctx, h, d, 'over'); } // 机身淡淡地衬在后面，看得出装在哪儿
     }
     ctx.restore();
   }
   // 拆开看看用：单画机器人的一块，放进半径 r 的圆里
   const PIECES = { head: 'head0', chest: 'chest0', arms: 'fore0', legs: 'leg0', back: 'back' };
   function piece(ctx, id, name, x, y, r) { const l = layer(now(id), PIECES[name]); if (!l.img) return; const k = 2 * r / Math.max(l.w, l.h); ctx.drawImage(l.img, x - l.w * k / 2, y - l.h * k / 2, l.w * k, l.h * k); }
-  function wear(c, h, o, under) {
-    for (const slot of SLOTS) {
-      const d = PARTS[o.parts && o.parts[slot]], m = d && d.slot === slot && slot !== 'lift' && !d.under === !under && mount(h, slot);
-      if (m) { c.save(); c.translate(m[0], m[1]); c.scale(m[2] || 1, m[2] || 1); c.lineJoin = c.lineCap = 'round'; d.draw(c, { t: CP.time, h, o }); c.restore(); }
-    }
-    if (!under && h.decal && DECALS[o.decal]) { const [x, y, r, a] = h.decal; c.save(); c.translate(x, y); c.rotate(a || 0); DECALS[o.decal].draw(c, r); c.restore(); }
+  function wear(c, h, o, w) {
+    for (const d of worn(h.id, o.parts || null)) wearOne(c, h, d, w);
+    if (w === 'over' && h.decal && DECALS[o.decal]) { const [x, y, r, a] = h.decal; c.save(); c.translate(x, y); c.rotate(a || 0); DECALS[o.decal].draw(c, r); c.restore(); }
   }
 
   // ───────── 实时部分 ─────────
@@ -264,27 +281,37 @@
   function fillS(c, fill, ink, w) { if (fill) { c.fillStyle = fill; c.fill(); } if (ink) { c.strokeStyle = ink; c.lineWidth = w; c.stroke(); } }
 
   // 主旋翼：半透明转盘 + 一片片桨叶，k 是展开程度
-  function drawRotor(c, h, r, i, k, paint, st = {}) { // st：换上的桨叶 { w 宽几倍, L 长几倍, tip 翼尖从哪儿开始, band: [[从, 到, 颜色]…] }
-    const [x, y, n, L0, w0, dir] = r, L = L0 * k * (st.L || 1), sq = 0.2, base = paint || (i && h.blade2) || h.blade;
+  // st：换上的桨叶 { n 几片, w 宽几倍, L 长几倍, flare 往外变宽多少（0 是一样宽，1 是外头宽一倍）, sweep 往后弯多少（设计稿里的长度）, tip 翼尖从哪儿开始,
+  //   col 桨叶颜色, tipCol 翼尖颜色, band: [[从, 到, 颜色]…], hub(ctx, { t, h, i }) 画在桨毂上面，i 是第几副旋翼 }
+  const widthAt = (st, w, t) => w * (1 + (st.flare || 0) * (t - 0.5));
+  // 一片桨叶：q(t, v) 把“离桨毂多远、偏离中线多少”换成画布上的点
+  function drawBlade(c, h, st, w, base, tipCol, q0, lw) {
+    const q = (t, v) => q0(t, v + (st.sweep || 0) * t * t), many = st.flare || st.sweep ? 6 : 1, tip = st.tip || 0.86;
+    const part = (t0, t1, a, col, end = 1) => {
+      c.beginPath();
+      for (const s of [1, -1]) for (let i = 0; i <= many; i++) { const u = s > 0 ? i / many : 1 - i / many, t = t0 + (t1 - t0) * u; c.lineTo(...q(t, s * (a || widthAt(st, w, t)) * (1 + (end - 1) * u))); }
+      c.closePath(); fillS(c, col, h.ink, lw);
+    };
+    part(0.06, 0.2, 8, ST); part(0.18, tip, 0, base); for (const [a, b, col] of st.band || []) part(a, b, 0, col); part(tip, 1, 0, tipCol, 0.8);
+    c.beginPath(); for (let i = 0; i <= many; i++) { const t = 0.22 + 0.74 * i / many; c.lineTo(...q(t, -widthAt(st, w, t) * 0.45)); } fillS(c, null, 'rgba(255,255,255,.5)', 2);
+  }
+  function drawRotor(c, h, r, i, k, paint, st) {
+    st = st || {};
+    const [x, y, n0, L0, w0, dir] = r, n = st.n || n0, L = L0 * k * (st.L || 1), sq = 0.2, base = paint || st.col || (i && h.blade2) || h.blade;
     if (L < 20) return;
     c.save(); c.translate(x, y); c.lineJoin = 'round';
     c.globalAlpha *= 0.16; c.beginPath(); c.ellipse(0, 0, L, L * sq, 0, 0, TAU); fillS(c, base); c.globalAlpha /= 0.16;
-    const w = Math.max(w0, 15) * (st.w || 1), tip = st.tip || 0.86, list = [];
+    const w = Math.max(w0, 15) * (st.w || 1), list = [];
     for (let j = 0; j < n; j++) list.push(CP.time * 11 * dir + j * TAU / n + i);
     list.sort((p, q) => Math.sin(p) - Math.sin(q));
-    for (const a of list) {
-      const C = Math.cos(a), Z = Math.sin(a);
-      const part = (t0, t1, a0, a1, col) => {
-        const q = (t, v) => [C * L * t - Z * v, (Z * L * t + C * v) * sq - 10 * t * (1 - t)];
-        c.beginPath(); c.moveTo(...q(t0, a0)); c.lineTo(...q(t1, a1)); c.lineTo(...q(t1, -a1)); c.lineTo(...q(t0, -a0)); c.closePath(); fillS(c, col, h.ink, 3);
-      };
-      part(0.06, 0.2, 7, 9, ST); part(0.18, tip, w, w, base); for (const [a, b, col] of st.band || []) part(a, b, w, w, col); part(tip, 1, w, w * 0.8, h.tip);
-      { const q = (t, v) => [C * L * t - Z * v, (Z * L * t + C * v) * sq - 10 * t * (1 - t)]; c.beginPath(); c.moveTo(...q(0.22, -w * 0.45)); c.lineTo(...q(0.96, -w * 0.4)); fillS(c, null, 'rgba(255,255,255,.5)', 2); }
-    }
+    for (const a of list) { const C = Math.cos(a), Z = Math.sin(a); drawBlade(c, h, st, w, base, st.tipCol || h.tip, (t, v) => [C * L * t - Z * v * dir, (Z * L * t + C * v * dir) * sq - 10 * t * (1 - t)], 3); }
     c.beginPath(); c.roundRect ? c.roundRect(-20, -14, 40, 20, 8) : c.rect(-20, -14, 40, 20); fillS(c, ST, h.ink, 5);
     c.beginPath(); c.ellipse(0, -15, 10, 6, 0, 0, TAU); fillS(c, h.tip, h.ink, 4);
+    if (st.hub) { c.save(); st.hub(c, { t: CP.time, h, i }); c.restore(); }
     c.restore();
   }
+  // 格子里的小图：一片斜着放大的桨叶
+  function bladeIcon(c, h, st) { c.save(); c.translate(-34, 16); c.rotate(-0.42); c.scale(0.5, 0.5); drawBlade(c, h, st, 24 * (st.w || 1), st.col || h.blade, st.tipCol || h.tip, (t, v) => [165 * t * (st.L || 1), v], 6); c.beginPath(); c.arc(0, 0, 17, 0, TAU); fillS(c, ST, h.ink, 7); c.restore(); }
   // 超级形态的风扇，也用来画尾桨
   function drawFan(c, h, x, y, r, n, col, speed) {
     c.save(); c.translate(x, y); c.rotate(CP.time * (speed || 12));
@@ -357,11 +384,11 @@
       for (const s of [-1, 1]) { c.beginPath(); c.moveTo(x - 8, y); c.lineTo(x - 6, y + s * L * q); c.lineTo(x + 6, y + s * L * q); c.lineTo(x + 8, y); c.closePath(); fillS(c, h.tip, h.ink, 5); }
       c.beginPath(); c.moveTo(x - 22, y); c.lineTo(x + 8, y - 16); c.lineTo(x + 8, y + 16); c.closePath(); fillS(c, ST, h.ink, 5);
     }
-    wear(c, h, o, true);
-    const land = PARTS[o.parts && o.parts.land];
+    wear(c, h, o, 'under');
+    const land = fitted(h.id, 'land', o.parts), lift = fitted(h.id, 'lift', o.parts);
     if (h.part.legs && !(land && land.swap)) put(c, h, 'legs');
     put(c, h, 'heli');
-    wear(c, h, o, false);
+    wear(c, h, o, 'over');
     // 和机身共用倾角、缩放和变形进度的活动零件（如翼灯和涡扇）
     if (h.airframe) {
       c.save(); h.airframe(c, o, drawFan); c.restore();
@@ -369,8 +396,7 @@
     if (h.tail) drawFan(c, h, h.tail[0], h.tail[1], h.tail[2], h.tail[3], h.tail[4], 15);
     drawFace(c, h, h.heli, o);
     if (o.hat) drawHat(c, o.hat, ...h.hat);
-    const lift = PARTS[o.parts && o.parts.lift];
-    h.rotor.forEach((r, i) => drawRotor(c, h, r, i, fold, o.paint, lift && lift.slot === 'lift' ? lift.rotor : undefined));
+    h.rotor.forEach((r, i) => drawRotor(c, h, r, i, fold, o.paint, lift && lift.rotor));
   }
   // s 为 ±1；a、b 是上臂、前臂角度
   function drawArm(c, h, s, a, b, armor) {
@@ -521,5 +547,5 @@
   CP.heroIds = IDS;
   CP.hero = { add, form, forms, look, now, info: HEROES, svg: { G, M, P, E, eD, S, cap, glow, core, seam, R, box, ST, GL, glass, mast, prop, wheel, ring, wingBlade, truss, bolts, fist, rivets, vent },
     draw, portrait, reach, booster, hoop, pad, ready, warm,
-    pattern: reg(PATTERNS, '花纹'), part: reg(PARTS, '零件'), decal: reg(DECALS, '贴花'), patterns: PATTERNS, parts: PARTS, decals: DECALS, slots: SLOTS, has, prizes, mount, bonus, icon, piece, pieces: Object.keys(PIECES) };
+    pattern: reg(PATTERNS, '花纹'), part: reg(PARTS, '零件'), decal: reg(DECALS, '贴花'), patterns: PATTERNS, parts: PARTS, decals: DECALS, slots: SLOTS, has, prizes, partsOf, fitted, cut, bonus, icon, piece, pieces: Object.keys(PIECES) };
 })();
