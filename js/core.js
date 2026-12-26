@@ -33,7 +33,7 @@
     1: d => d
   };
   const save = CP.save = { v: VERSION, name: '', stickers: {}, volume: { music: 0.6, sfx: 0.8, voice: 1 }, hero: 'anan', mates: [], paint: '', medals: {},
-    stars: 0, skill: {}, streak: {}, trail: 0, hat: '', toys: [], ground: 'rain', rest: 3, form: {}, lands: {} }; // form：每位主角选了哪种形态 { 角色: 形态 }，没写就是本体。lands：云海里找到过的岛，见 scenes/explore.js
+    stars: 0, skill: {}, streak: {}, trail: 0, hat: '', toys: [], ground: 'rain', rest: 3, form: {}, lands: {}, looks: {} }; // form：每位主角选了哪种形态 { 角色: 形态 }，没写就是本体。lands：云海里找到过的岛，见 scenes/explore.js
   try {
     const d = JSON.parse(localStorage.getItem(KEY)) || {};
     for (let v = d.v || 1; v < VERSION; v++) UPGRADE[v](d);
@@ -48,10 +48,11 @@
     if (/^#[0-9a-f]{6}$/i.test(d.paint)) save.paint = d.paint;
     for (const k of ['stars', 'trail', 'rest']) if (Number.isFinite(d[k])) save[k] = d[k];
     for (const k of ['hat', 'ground']) if (typeof d[k] === 'string') save[k] = d[k];
-    for (const k of ['skill', 'streak', 'medals', 'form', 'lands']) if (d[k] && typeof d[k] === 'object') save[k] = d[k];
+    for (const k of ['skill', 'streak', 'medals', 'form', 'lands', 'looks']) if (d[k] && typeof d[k] === 'object') save[k] = d[k];
     if (Array.isArray(d.toys)) save.toys = d.toys.filter(o => o && Number.isFinite(o.x) && Number.isFinite(o.y)).slice(0, 24);
   } catch { /* 存档损坏就用默认值 */ }
-  CP.persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* 无痕模式 */ } };
+  // hat、paint、trail 是当前主角身上的；每位主角各有一套，记在 looks 里，换主角时换上（scenes/common.js 的 setHero）
+  CP.persist = () => { save.looks[save.hero] = { hat: save.hat, paint: save.paint, trail: save.trail }; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* 无痕模式 */ } };
 
   // 粒子
   const COLORS = ['#ffcf4a', '#ff8f6b', '#5fd3b5', '#6bb8ff', '#b7e36a', '#ffffff'];

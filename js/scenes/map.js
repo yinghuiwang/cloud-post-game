@@ -132,7 +132,7 @@
       if (hit(x, y, W - 65, 62, 55)) { map.gear = 0.01; return; }
       if (hit(x, y, MB[3], MB[4], 64)) return click('book');
       if (hit(x, y, MB[2], MB[4], 64)) return click('toys');
-      if (hit(x, y, MB[0], MB[4], 62)) return click('paint');
+      if (hit(x, y, MB[0], MB[4], 62)) return click('workshop');
       if (hit(x, y, MB[1], MB[4], 62)) { state.two = !state.two; CP.audio.sfx('good'); talk(state.two ? T.two : T.one); return; }
       if (hit(x, y, ...GO, 84)) return click('explore');
       const pin = backPin(); if (pin && hit(x, y, pin.x, pin.y, 72)) { map.back = true; CP.audio.sfx('pop'); return; }

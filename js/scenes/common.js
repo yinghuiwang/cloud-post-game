@@ -224,6 +224,8 @@
   function setHero(id) {
     if (id === save.hero) return;
     save.mates = save.mates.filter(k => k !== id);
+    save.looks[save.hero] = { hat: save.hat, paint: save.paint, trail: save.trail }; // 每位主角各有一套打扮：先收好这一位的，再换上那一位的
+    const mine = save.looks[id] || {}; save.hat = typeof mine.hat === 'string' ? mine.hat : ''; save.paint = /^#[0-9a-f]{6}$/i.test(mine.paint) ? mine.paint : ''; save.trail = Number.isFinite(mine.trail) ? mine.trail : Math.min(1, trailMax());
     save.hero = id; CP.persist(); CP.hero.warm(id); readyHero();
   }
   const friends = id => IDS.filter(k => k !== id && save.stickers[k]);
