@@ -71,7 +71,7 @@
       for (const { q, x, y } of lands()) {
         const got = save.lands[q.key];
         if (got) { world.drawLand(ctx, q.land, x, y, 0.72, got[1]); text(ctx, q.land.name, x, y + 88, 26); }
-        else [0, 1, 2, 3, 4, 6, 5].forEach(i => { const [a, b] = world.PUFF[i]; CP.art.cloud(ctx, x + a * 0.8, y + b * 0.8 + Math.sin(CP.time * 1.4 + i) * 3, 0.6, { face: i === 5 }); }); // 有小脸的那朵最后画，不被旁边的云盖住
+        else { world.glow(ctx, x, y, 0.72); [0, 1, 2, 3, 4, 6, 5].forEach(i => { const [a, b] = world.PUFF[i]; CP.art.cloud(ctx, x + a * 0.8, y + b * 0.8 + Math.sin(CP.time * 1.4 + i) * 3, 0.6, { face: i === 5 }); }); world.sparkle(ctx, x, y, 0.72); } // 有小脸的那朵最后画，不被旁边的云盖住
       }
       for (const c of map.puffs) {
         ctx.save(); ctx.globalAlpha = Math.min(1, (1.6 - c.t) * 2);

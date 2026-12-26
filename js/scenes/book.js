@@ -21,7 +21,7 @@
   const landCount = id => Object.values(save.lands).filter(v => v[0] === id).length;
   function landCell(ctx, q, x, y) {
     const st = landStage(q.id);
-    if (!st) { [0, 1, 2, 3, 4, 6, 5].forEach(i => { const [a, b] = CP.world.PUFF[i]; CP.art.cloud(ctx, x + a * 0.66, y + 22 + b * 0.66 + Math.sin(CP.time * 1.4 + i) * 2, 0.56, { face: i === 5 }); }); return; }
+    if (!st) { CP.world.glow(ctx, x, y + 22, 0.55); [0, 1, 2, 3, 4, 6, 5].forEach(i => { const [a, b] = CP.world.PUFF[i]; CP.art.cloud(ctx, x + a * 0.66, y + 22 + b * 0.66 + Math.sin(CP.time * 1.4 + i) * 2, 0.56, { face: i === 5 }); }); CP.world.sparkle(ctx, x, y + 22, 0.55); return; }
     CP.world.drawLand(ctx, q, x, y + 18, 0.78, st, { play: shake && shake.id === q.id ? 1 - shake.t : 0 });
     text(ctx, q.name, x, y + 116, 26); count(ctx, landCount(q.id), x + 84, y + 82);
   }

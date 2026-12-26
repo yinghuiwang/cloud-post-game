@@ -89,5 +89,17 @@
     const go = (f) => { c.beginPath(); f(); c.fillStyle = '#ffffffee'; c.fill(); };
     c.save(); c.translate(x, y); c.save(); c.rotate(a); go(() => { c.moveTo(44, -22); c.lineTo(74 + Math.sin(CP.time * 5) * 4, 0); c.lineTo(44, 22); c.closePath(); }); c.restore(); go(() => c.arc(0, 0, 54, 0, TAU)); draw(c); c.restore();
   }
-  CP.world = { known, at, within, hash, drawLand: land, PUFF, pin };
+  // 还没找到的岛：云缝里透出暖暖的光（glow，画在云被子下面），云上面有小星星一闪一闪（sparkle，画在云被子上面），
+  // 看得出“这团云里有东西”。a 是透明度
+  function glow(c, x, y, s, a = 1) {
+    const k = (0.8 + Math.sin(CP.time * 2.2 + x * 0.01) * 0.2) * a; c.save(); c.translate(x, y); c.scale(s, s);
+    const g = c.createRadialGradient(0, -20, 20, 0, -20, 215); g.addColorStop(0, `rgba(255,226,120,${k})`); g.addColorStop(0.6, `rgba(255,222,100,${0.5 * k})`); g.addColorStop(1, 'rgba(255,220,110,0)');
+    c.fillStyle = g; c.fillRect(-250, -270, 500, 500); c.restore();
+  }
+  function sparkle(c, x, y, s, a = 1) {
+    c.save(); c.translate(x, y); c.scale(s, s);
+    [[-140, -78], [128, -100], [6, -168], [-70, 40], [96, 30]].forEach(([px, py], i) => { const q = Math.max(0, Math.sin(CP.time * 2.6 + i * 1.9 + x * 0.01)); if (q < 0.05) return; c.globalAlpha = Math.min(1, q * 1.4) * a; CP.art.star(c, px, py, 12 + q * 12, { glow: false }); });
+    c.restore();
+  }
+  CP.world = { known, at, within, hash, drawLand: land, PUFF, pin, glow, sparkle };
 })();
