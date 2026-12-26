@@ -52,7 +52,7 @@
     if (Array.isArray(d.toys)) save.toys = d.toys.filter(o => o && Number.isFinite(o.x) && Number.isFinite(o.y)).slice(0, 24);
   } catch { /* 存档损坏就用默认值 */ }
   // hat、paint、trail 是当前主角身上的；每位主角各有一套，记在 looks 里，换主角时换上（scenes/common.js 的 setHero）
-  CP.persist = () => { save.looks[save.hero] = { hat: save.hat, paint: save.paint, trail: save.trail }; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* 无痕模式 */ } };
+  CP.persist = () => { save.looks[save.hero] = { ...save.looks[save.hero], hat: save.hat, paint: save.paint, trail: save.trail }; /* 合并，不整个换掉：looks 里以后还有配色、零件 */ try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* 无痕模式 */ } };
 
   // 粒子
   const COLORS = ['#ffcf4a', '#ff8f6b', '#5fd3b5', '#6bb8ff', '#b7e36a', '#ffffff'];

@@ -364,8 +364,15 @@
   }
 
   // o={mode:'heli'|'robot', morph:0..1, sup:0..1, boost:0..1（加速装备装上多少，只在直升机时有）, power, tilt, happy, sleepy, talk, hat, paint, noArm, form}
+  // 打扮由引擎自己找：调用的地方没写 hat、paint，就用这位角色自己那一套（当前主角的在存档顶层，其余的在 save.looks）。
+  // 以后的配色、零件、贴花也在这里解析，任务和场景不用一处处传
+  function outfit(id, o) {
+    if (o && 'hat' in o && 'paint' in o) return o;
+    const s = CP.save || {}, mine = id === s.hero ? s : (s.looks || {})[id] || {};
+    return { hat: mine.hat, paint: mine.paint, ...o };
+  }
   function draw(ctx, id, x, y, s, o) {
-    id = known(id);
+    id = known(id); o = outfit(id, o);
     const h = now(id, o.form), sup = clamp(o.sup || 0, 0, 1);
     const m = clamp(typeof o.morph === 'number' ? o.morph : o.mode === 'robot' ? 1 : 0, 0, 1);
     o = { ...o, talk: o.talk || CP.speaking === id };

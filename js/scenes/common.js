@@ -105,7 +105,7 @@
   const portrait = (ctx, id, x, y, r, o) => CP.hero.portrait(ctx, id, x, y, r, o); // 圆形头像
   // 画主角、伙伴一律用 hero / buddy / stand / portrait，场景里不直接调用 CP.hero.draw
   const hero = (ctx, x, y, s, o) => CP.hero.draw(ctx, save.hero, x, y, s, { paint: save.paint, hat: save.hat, ...o });
-  // 伙伴；帽子和桨叶颜色只属于主角
+  // 伙伴：各戴各的帽子、各用各的颜色，由引擎按角色去找（heroes.js 的 outfit）
   const buddy = (ctx, id, x, y, s, o) => id === save.hero ? hero(ctx, x, y, s, o) : CP.hero.draw(ctx, id, x, y, s, o);
   // 从中心到落脚点的距离：起落架各不相同，变成机器人后都一样高
   const legs = (id, m) => U.lerp(look(id).gear, 135, U.ease(m || 0));
@@ -226,7 +226,7 @@
   function setHero(id) {
     if (id === save.hero) return;
     save.mates = save.mates.filter(k => k !== id);
-    save.looks[save.hero] = { hat: save.hat, paint: save.paint, trail: save.trail }; // 每位主角各有一套打扮：先收好这一位的，再换上那一位的
+    save.looks[save.hero] = { ...save.looks[save.hero], hat: save.hat, paint: save.paint, trail: save.trail }; // 每位主角各有一套打扮：先收好这一位的，再换上那一位的
     const mine = save.looks[id] || {}; save.hat = typeof mine.hat === 'string' ? mine.hat : ''; save.paint = /^#[0-9a-f]{6}$/i.test(mine.paint) ? mine.paint : ''; save.trail = Number.isFinite(mine.trail) ? mine.trail : Math.min(1, trailMax());
     save.hero = id; CP.persist(); CP.hero.warm(id); readyHero();
   }

@@ -1,5 +1,5 @@
 // 叮当工厂：飞机停在转台上，孩子围着它动手。分几个区，点左边（竖版在中间）的圆按钮换区：
-//   涂装台 paint：桨叶颜色、帽子、拖尾          形态台 form：直升机 / 机器人的样子、这位主角的各种形态
+//   涂装台 paint：颜色（有旋翼的涂桨叶，没有的涂机身彩条）、帽子、拖尾          形态台 form：直升机 / 机器人的样子、这位主角的各种形态
 // 以后的区（改装台、零件箱……）在 ZONES 里加一项：{ id, icon(ctx), items() 返回格子列表 }。
 // 格子：{ on 选中了吗, locked 没得到, draw(ctx, x, y), tap() }，都排在同一张 4 列的格子里。
 // 每位主角各有一套打扮，存在 save.looks，见 scenes/common.js 的 setHero。依赖 scenes/common
@@ -15,7 +15,7 @@
   });
   const BLADES = ['', '#ff7f5c', '#ffe04f', '#6bb8ff', '#a9dd5b', '#ffffff']; // 桨叶颜色，'' 为原色
   const HATS = ['', ...IDS];
-  const ws = { t: 9, robot: false, zone: 'paint', idle: 0, cells: [] };
+  const ws = { t: 9, robot: false, zone: 'paint', idle: 0, said: false, cells: [] };
   let W, STAND, TABS, TITLE; // STAND：转台上的主角 [x, y, 大小]；TABS：第 i 个分区按钮的位置；TITLE：招牌
   CP.onStage(() => {
     W = CP.W;
@@ -30,9 +30,16 @@
   // ───────── 涂装台 ─────────
   function bladeCell(c) {
     return { on: c === save.paint, tap: () => wear('paint', c), draw(ctx, x, y) {
-      ctx.save(); ctx.translate(x, y); ctx.rotate(CP.time * (this.on ? 1.6 : 0.4) + x); ctx.lineJoin = 'round'; // 小桨叶慢慢转
-      for (let j = 0; j < 3; j++) { ctx.rotate(TAU / 3); shape(ctx, c || look(save.hero).blade, 4, poly(ctx, [6, -7], [43, -12], [43, 9], [6, 5])); if (!c) shape(ctx, look(save.hero).tip, 0, poly(ctx, [33, -9], [41, -10], [41, 7], [33, 6.5])); }
-      shape(ctx, '#ffffff', 4, () => ctx.arc(0, 0, 9, 0, TAU)); ctx.restore();
+      const h = look(save.hero); ctx.save(); ctx.translate(x, y); ctx.lineJoin = ctx.lineCap = 'round';
+      if (h.rotor.length) { // 有旋翼的：小桨叶慢慢转
+        ctx.rotate(CP.time * (this.on ? 1.6 : 0.4) + x);
+        for (let j = 0; j < 3; j++) { ctx.rotate(TAU / 3); shape(ctx, c || h.blade, 4, poly(ctx, [6, -7], [43, -12], [43, 9], [6, 5])); if (!c) shape(ctx, h.tip, 0, poly(ctx, [33, -9], [41, -10], [41, 7], [33, 6.5])); }
+        shape(ctx, '#ffffff', 4, () => ctx.arc(0, 0, 9, 0, TAU));
+      } else { // 没有旋翼的机型：颜色涂在机身的彩条上，画一道彩条；原色是一道空心的
+        ctx.rotate(-0.25); ctx.beginPath(); ctx.moveTo(-34, 0); ctx.lineTo(34, 0); ctx.strokeStyle = CP.flow.INK; ctx.lineWidth = 26; ctx.stroke(); ctx.strokeStyle = c || '#ffffff'; ctx.lineWidth = 17; ctx.stroke();
+        if (!c) { ctx.strokeStyle = h.tip; ctx.lineWidth = 5; ctx.setLineDash([2, 12]); ctx.stroke(); ctx.setLineDash([]); }
+      }
+      ctx.restore();
     } };
   }
   function hatCell(id) {
@@ -92,8 +99,8 @@
     g.beginPath(); g.ellipse(sx, ty, 200 * STAND[2] / 1.3, 34, 0, 0, TAU); g.strokeStyle = '#ffd35c'; g.lineWidth = 8; g.setLineDash([30, 22]); g.stroke(); g.setLineDash([]);
   }
   scenes.workshop = {
-    enter(p) { Object.assign(ws, { t: 9, robot: false, zone: p && ZONES.some(z => z.id === p.zone) ? p.zone : 'paint', idle: 0 }); cells(); talk(T.paint); },
-    update(dt) { ws.t += dt; ws.idle += dt; },
+    enter(p) { Object.assign(ws, { t: 9, robot: false, zone: p && ZONES.some(z => z.id === p.zone) ? p.zone : 'paint', idle: 0, said: false }); cells(); talk(T.paint); },
+    update(dt) { ws.t += dt; ws.idle += dt; if (ws.idle > 9 && !ws.said) { ws.said = true; talk(T.paint); } }, // 停 5 秒出小手，9 秒再说一句
     draw(ctx) {
       CP.backdrop(ctx, 'workshop' + CP.tall, room);
       const k = U.clamp(ws.t / 1.8, 0, 1), [hx, hy, hs] = STAND, y = hy + Math.sin(CP.time * 2) * 8;
@@ -107,7 +114,7 @@
         c.draw(ctx, x, cy); if (c.name) text(ctx, c.name, x, cy + 76, 22, '#fff', '#c9703a');
       });
       CP.art.icon(ctx, 'back', 75, 75, 48);
-      if (ws.idle > 8) tapHand(ctx, hx + 40, hy + 30);
+      if (ws.idle > 5) { const i = ws.cells.findIndex(c => c && !c.on && !c.locked); if (i >= 0) { const [x, cy] = cellAt(i); tapHand(ctx, x + 22, cy + 24); } else tapHand(ctx, hx + 40, hy + 30); } // 指一个还没换上、已经得到的格子
     },
     down(x, y) {
       ws.idle = 0;
@@ -116,7 +123,8 @@
       if (z >= 0) { if (ZONES[z].id !== ws.zone) { ws.zone = ZONES[z].id; CP.audio.sfx('click'); CP.fx.burst(...TABS(z), tint(), 10); } return; }
       const c = cells().find((c, i) => c && hit(x, y, ...cellAt(i), 64));
       if (c) return c.tap();
-      if (hit(x, y, STAND[0], STAND[1], 210)) morph(!ws.robot);
+      if (hit(x, y, STAND[0], STAND[1], 210)) return morph(!ws.robot);
+      CP.audio.sfx('pop'); CP.fx.burst(x, y); // 点空的地方也有回应
     },
     zones: () => ZONES.map(z => z.id), // 检查工具用
   };
