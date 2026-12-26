@@ -15,6 +15,7 @@
   }
   scenes.game = {
     enter({ id }) {
+      this.airborne = !!MISSIONS[id]?.airborne;
       CP.audio.stopSay();
       CP.audio.music(MISSIONS[id] ? MISSIONS[id].music : id === 'stars' ? 'night' : 'play');
       let done = false;
