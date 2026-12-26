@@ -9,7 +9,8 @@
     "build": "node tools/build.js",
     "new": "node tools/new.js",
     "check": "node tools/check.js",
-    "snap": "node tools/snap.js"
+    "snap": "node tools/snap.js",
+    "smoke": "node tools/smoke.js"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

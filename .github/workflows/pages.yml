@@ -25,6 +25,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - run: npm run smoke # 打包版打不开、离线脚本或配音有问题，就不上线
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
