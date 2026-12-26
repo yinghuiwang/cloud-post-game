@@ -15,6 +15,8 @@
     two: false, // 两人轮流玩。map 改；game 读
     haul: 0, // 这趟路上接到的星星。fly 飞完时写，party 加进罐子后清零
     sinceRest: 0, // 上次休息后玩了几局，重玩也算。party 加一，rest 清零
+    own: null, // 去做别人的专长任务时，孩子原来选的 { hero, mates }，见 borrow
+    job: '', // 刚做完的任务，回地图时它的小岛多一面旗。party 写；map 用完清掉
     grew: null, // 刚送完的小岛 { id, from 送之前几级 }，回地图时当面长大。party 写；map 用完清掉
     visit: null, // 最近一次降落的情况 { id 哪座岛, who 来玩的客人, … }。arrive 写；party 读
   };
@@ -118,8 +120,8 @@
   const readyGame = id => CP.audio.preload([...CP.linesOf(id), ...wordsOf(save.hero, ...Object.values(ISLANDS[id] || MISSIONS[id] || {}))]);
   const tapHand = (ctx, x, y) => CP.art.hand(ctx, x, y, { press: CP.time % 1 < 0.5 });
   const click = (scene, params) => { CP.audio.sfx('click'); CP.go(scene, params); };
-  // 去做任务；任务还没准备好时只响一声
-  const start = id => { if (CP.minigames[id]) click('ready', { id }); else CP.audio.sfx('pop'); };
+  // 去做任务：换成擅长它的主角，从地图上飞到那座小岛再开始（见 map.js 的 trip）；任务还没准备好时只响一声
+  const start = id => { if (!CP.minigames[id]) return CP.audio.sfx('pop'); borrow(id); click('map', { to: id }); };
   const homeHit = (x, y) => hit(x, y, W - 65, 62, 60);
 
   function text(ctx, s, x, y, size, color = '#fff', stroke = '#2f7d86') {
@@ -230,6 +232,9 @@
     const mine = save.looks[id] || {}; save.hat = typeof mine.hat === 'string' ? mine.hat : ''; save.paint = /^#[0-9a-f]{6}$/i.test(mine.paint) ? mine.paint : ''; save.trail = Number.isFinite(mine.trail) ? mine.trail : Math.min(1, trailMax());
     save.hero = id; CP.persist(); CP.hero.warm(id); readyHero();
   }
+  // 任务由擅长的主角去做：先记下孩子选的主角和伙伴，回到地图再换回来
+  function borrow(job) { const by = MISSIONS[job].by; if (!by || by === save.hero) return; state.own = state.own || { hero: save.hero, mates: [...save.mates] }; setHero(by); }
+  function giveBack() { const o = state.own; if (!o) return; state.own = null; setHero(o.hero); save.mates = o.mates; CP.persist(); }
   const friends = id => IDS.filter(k => k !== id && save.stickers[k]);
   // 小玩具静止时的样子，s 是大小
   const still = s => ({ s, t: CP.time, q: 99, n: 0 });
@@ -284,7 +289,7 @@
   CP.flow = {
     state, at, TAU, INK, // 共享数据、横竖取值、常数
     L, each, talk, voice, T, words, wordsOf, readyHero, readyGame, loadVoice, // 台词
-    HEROES, ISLANDS, IDS, MISSIONS, MIDS, TEAMS, jobsOf, jobs, fewest, mates, friends, setHero, // 名单
+    HEROES, ISLANDS, IDS, MISSIONS, MIDS, TEAMS, jobsOf, jobs, fewest, mates, friends, setHero, borrow, giveBack, // 名单
     TRAIL_STEP, trailMax, total, pageOf, pages, // 存档换算、分页
     look, nextForm, tint, hero, buddy, stand, portrait, // 角色
     text, disc, shape, poly, emblem, medal, missionFace, drawTrail, still, tapHand, // 画法

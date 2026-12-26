@@ -1,33 +1,67 @@
-// 飞行：接星星、三种偶遇、加速装备、伙伴编队。全程都是直升机，不变机器人。依赖 scenes/common
+// 飞行：接星星、路上的随机事件和风景（登记在 js/flights/，这里只管挑、开场、收尾）、加速装备、伙伴编队。全程都是飞行的样子，不变机器人。依赖 scenes/common
 (() => {
   const CP = window.CP, { util: U, scenes, save } = CP;
   const {
-    state, at, TAU, L, each, talk, voice, words, readyGame, mates, trailMax, look, tint, hero, buddy, text, drawTrail, hit, homeHit,
+    state, at, TAU, L, each, talk, voice, words, wordsOf, readyGame, mates, trailMax, look, tint, hero, buddy, text, drawTrail, hit, homeHit,
     click,
   } = CP.flow;
 
   const T = words({
     mate: each('mate'),
     go: each('go'),
-    storm: L('hero', '咦，乌云在生闷气，我们靠近点，吹吹它！'),
-    stormOk: L('hero', '呼——！哇，彩虹出来啦！'),
-    bird: L('hero', '有只小鸟！停在它旁边，陪陪它吧。'),
-    birdOk: L('hero', '小鸟跟我们一起飞啦！'),
-    balloon: L('hero', '气球上挂着礼物，快去接住它！'),
-    balloonOk: L('hero', '接到啦！里面全是亮晶晶的星星！'),
     seed: L('hero', '哇，是加速装备！快接住它！'),
     gear: L('hero', '咔嗒，咔嗒！加速装备，装好啦！'),
     superOn: L('hero', '呼——！飞得好快呀！冲过灯环！', '抓稳咯，我们加速啦！'),
     superOff: L('hero', '加速装备收好啦！刚才真痛快！'),
   });
-  const FLY = 23; // 秒
+  const FLY = 30; // 秒
+  const SLOTS = [4.5, 12, 19.5]; // 三件事最早什么时候来
+  const { events, sights } = CP.flights;
+  for (const e of Object.values(events)) for (const k in e.lines) e.lines[k] = L(...e.lines[k]); // 台词登记成配音；飞之前只下载这一趟会用到的
   const TOP = () => look(save.hero).speed; // 加速时的速度
-  let f, lastSkip = ''; // f：这一趟飞行的全部状态
+  let f; // f：这一趟飞行的全部状态
+  const seen = []; // 最近遇到过的，新的在后面。下一趟先挑别的
   let W, H;
   CP.onStage(() => { W = CP.W; H = CP.H; });
   // 飞行的上下范围：竖版更高，按比例拉开；mid 是正中
   const fy = y => CP.tall ? 230 + (y - 120) * 1.55 : y;
   const fmid = () => fy(360);
+  // 从名单里挑一个：最近没遇到过的随便挑，都遇到过就挑最久没见的
+  function choose(list, skip = 0) {
+    if (!list.length) return null;
+    const fresh = list.filter(k => !seen.slice(-14).includes(k)), id = fresh.length ? U.pick(fresh) : skip ? null : list.slice().sort((a, b) => seen.lastIndexOf(a) - seen.lastIndexOf(b))[0];
+    if (id) seen.push(id); if (seen.length > 40) seen.shift(); return id;
+  }
+  const fits = (o, land) => (!o.at || o.at.includes(land)) && (!o.who || o.who.includes(save.hero));
+  // 一趟三件：这条路上特有的一件、主角拿手的一件（隔几趟轮到）、谁都会遇到的
+  function deal(land) {
+    const all = Object.values(events).filter(o => fits(o, land)), ids = q => all.filter(q).map(o => o.id), out = [choose(ids(o => o.at)), choose(ids(o => o.who), 1)].filter(Boolean);
+    if (out.length > 1 && events[out[0]].like && events[out[0]].like === events[out[1]].like) out.pop(); // 两件都是堆雪人，只留一件
+    while (out.length < SLOTS.length) { const k = choose(ids(o => !o.at && !o.who && !out.includes(o.id))); if (!k) break; out.push(k); }
+    return U.shuffle(out);
+  }
+  // 孩子动手了，就多等一会儿；最多多等 14 秒，已经飘走的不再等
+  const more = (box, s) => { if (!box.off) box.limit = Math.max(box.limit, Math.min(box.t + s, box.def.limit + 14)); };
+  // 给事件和风景用的工具：位置、奖励、完成
+  function tools(box) {
+    return {
+      get t() { return box.t; }, get over() { return box.over; }, // 来了几秒；完成后过了几秒，没完成是 0
+      get x() { return f.x; }, get y() { return f.y; }, get tilt() { return f.lean; }, get speed() { return f.speed; }, // 主角的位置；世界往左走的倍数
+      get W() { return W; }, get H() { return H; }, get L() { return -CP.view.mx; }, get R() { return W + CP.view.mx; }, get top() { return at(120, 230); }, get low() { return fy(600); }, get mid() { return fmid(); },
+      at, fy, land: f.id, friend: f.id, hero: save.hero, mates: f.mates.map(w => w.id),
+      near: (x, y, r) => U.dist(x, y, f.x, f.y) < r,
+      star: (x, y, n = 1) => { more(box, 7); scenes.fly.gain(x, y, n); }, // 得 n 颗星，带声音和闪光
+      drop: (x, y) => f.items.push({ kind: 'star', x, y }), // 放一颗能接的星星，会往左飘
+      say: k => box.def.lines && box.def.lines[k] && talk(box.def.lines[k]),
+      done(wait = 1.6) { if (box.over) return; box.over = 0.001; box.wait = wait; f.joy = 1.5; CP.audio.sfx('good'); if (box.def.lines && box.def.lines.ok) talk(box.def.lines.ok); },
+      carry: (x, y) => { f.tx = U.clamp(x, 130, at(950, 590)); f.ty = U.clamp(y, at(120, 230), fy(600)); }, // 带着主角走一小段，只能用一两秒
+      more: (s = 6) => more(box, s), get away() { return box.t >= box.limit; }, // 孩子动手了，再等 s 秒；已经开始飘走
+      cheer: (s = 0.8) => { more(box, 7); f.joy = Math.max(f.joy, s); },
+      bow: () => { f.bow = 6; }, pal(x, y) { f.pal = 1; f.px = x; f.py = y; }, gift: () => { f.gift = 1; }, // 彩虹；小鸟一路同行；多带一件礼物
+      join(x, y, draw) { if (f.joined.length > 1) f.joined.shift(); f.joined.push({ x, y, draw }); }, // 请它跟着飞完这一程：draw(ctx, t) 画在原点，约 90 大
+    };
+  }
+  function open(def) { const box = { def, limit: def.limit, t: 0, over: 0, wait: 1.6, off: 0 }; box.g = tools(box); box.game = def.setup(box.g); return box; }
   const SHAPES = [
     i => [i * 120, 0], i => [i * 120, Math.sin(i * 1.3) * 90],
     i => [i * 120, -Math.sin(i / 4 * Math.PI) * 130], i => [180 + Math.cos(i / 5 * TAU) * 110, Math.sin(i / 5 * TAU) * 110],
@@ -36,19 +70,18 @@
     airborne: true,
     enter({ id }) {
       readyGame(id); // 飞行时把下一关的台词先下好
-      // 三种偶遇里每趟出两种，轮流缺席
-      const skip = U.pick(['storm', 'bird', 'balloon'].filter(k => k !== lastSkip));
-      lastSkip = skip;
       f = { id, t: 0, x: -150 - CP.view.mx, y: fmid(), tx: at(330, 260), ty: fmid(), vy: 0, items: [], spawn: 1.2, wave: Math.floor(Math.random() * 4), stars: 0, bump: 0, joy: 0,
-        touched: false, leaving: false, ev: null, plan: U.shuffle(['storm', 'bird', 'balloon'].filter(k => k !== skip)), pal: 0, gift: 0, bow: 0, trail: [], n: 0, said: false, mates: mates().map((id, i) => ({ id, x: -260 - CP.view.mx - i * 120, y: fmid(), joy: 0 })),
+        touched: false, leaving: false, ev: null, plan: [], met: 0, sight: null, look: U.rand(1, 3), joined: [], speed: 1, drive: 0, boostAt: U.pick([3, 9.5, 16.5]), pal: 0, gift: 0, bow: 0, trail: [], n: 0, said: false, mates: mates().map((id, i) => ({ id, x: -260 - CP.view.mx - i * 120, y: fmid(), joy: 0 })),
         seed: null, seeds: 0, sup: null, k: 0, lean: 0, scroll: 0, pops: [], calm: 0, combo: 0, roll: 0, press: null };
+      f.plan = deal(id); CP.audio.preload(wordsOf(save.hero, ...f.plan.flatMap(k => Object.values(events[k].lines))));
       CP.audio.music(id === 'stars' ? 'night' : 'fly');
       voice('start', T.go);
     },
     update(dt) {
-      const speed = this.boost(dt);
+      const speed = f.speed = this.boost(dt);
       f.scroll += dt * speed;
-      if (!f.sup) f.t += dt; // 加速是额外的时间，不占路程
+      if (!f.sup && !(f.ev && f.t > FLY - 1.5)) f.t += dt * (f.seed || (f.ev && f.ev.t > 5) ? 0.15 : 1); // 加速是额外的时间，不占路程；等着接装备、手上的事做得久，路程也走得慢，三件事都遇得到
+      f.drive = Math.max(0, f.drive - dt);
       f.roll = Math.max(0, f.roll - dt / 0.7);
       f.bump = Math.max(0, f.bump - dt); f.joy = Math.max(0, f.joy - dt); f.bow = Math.max(0, f.bow - dt);
       const ending = f.t > FLY;
@@ -62,17 +95,16 @@
       f.trail.push({ x: f.x - 90, y: f.y, n: f.n += 0.3 });
       if (f.trail.length > 60) f.trail.shift();
 
-      // 偶遇：第 6.5、13.5 秒
-      if (!f.ev && !f.seed && !f.sup && f.plan.length && f.t > (f.plan.length === 2 ? 6.5 : 13.5) && (f.plan.length === 2 || !f.mates.length || (f.said && f.calm > 3.5))) {
-        const kind = f.plan.shift();
-        f.ev = { kind, t: 0, x: W + 200 + CP.view.mx, y: fy(U.rand(230, 420)), p: 0, ok: 0 };
-        talk(T[kind]);
+      // 路上的事：到了时候，手上又没有别的事，就来一件
+      if (!f.ev && !f.seed && !f.sup && f.plan.length && f.t > SLOTS[f.met] && f.t < FLY - 4 && (!f.met || f.calm > 2) && (f.met !== 1 || !f.mates.length || (f.said && f.calm > 3.5))) {
+        f.met++; f.ev = open(events[f.plan.shift()]); f.ev.g.say('hello');
       }
+      this.scenery(dt);
       f.calm += dt;
       if (f.ev) this.meet(f.ev, dt);
 
       f.spawn -= dt;
-      if (f.spawn <= 0 && !f.ev && !f.sup && f.t < FLY - 4) {
+      if (f.spawn <= 0 && !f.ev && !f.sup && f.t < FLY - 3) {
         f.spawn = 2.7;
         const shape = SHAPES[f.wave++ % 4], y0 = fy(U.rand(260, 470));
         for (let i = 0; i < 5; i++) { const [dx, dy] = shape(i); f.items.push({ kind: 'star', x: W + 80 + CP.view.mx + dx, y: U.clamp(y0 + dy, 130, fy(600)) }); }
@@ -124,19 +156,19 @@
       });
       for (const o of f.pops) o.t += dt;
       f.pops = f.pops.filter(o => o.t < 0.8);
-      // 第一场偶遇过后，伙伴说一句
-      if (!f.said && f.mates.length && f.plan.length < 2 && !f.ev && !f.sup && (f.calm > 1.8 || (f.calm > 0.4 && !CP.speaking))) { f.said = true; f.calm = 0; talk(T.mate, U.pick(f.mates).id); }
+      // 第一件事过后，伙伴说一句
+      if (!f.said && f.mates.length && f.met && !f.ev && !f.sup && (f.calm > 1.8 || (f.calm > 0.4 && !CP.speaking))) { f.said = true; f.calm = 0; talk(T.mate, U.pick(f.mates).id); }
     },
     // 加速装备：接住 → 装上（fit）→ 加速（on）→ 收起（off）。返回世界的速度倍数；f.k 是装上了多少
     boost(dt) {
       if (!f.sup) {
-        if (!f.seed && !f.ev && f.seeds < 2 && f.t > (f.seeds ? 11 : 3.4) && f.t < 14) {
+        if (!f.seed && !f.ev && !f.seeds && f.t > f.boostAt && f.t < 24.5) {
           f.seeds++; f.seed = { x: W + 120 + CP.view.mx, y: fy(U.rand(260, 420)), t: 0 }; talk(T.seed);
         }
         const q = f.seed;
         if (!q) return 1;
         q.t += dt;
-        if (q.t < 7) q.x = U.lerp(q.x, at(760, 520), 1 - Math.exp(-dt * 2)); else q.x -= 330 * dt;
+        if (q.t < 6) q.x = U.lerp(q.x, at(760, 520), 1 - Math.exp(-dt * 2)); else q.x -= 330 * dt;
         if (q.t > 0.6 && U.dist(q.x, q.y, f.x, f.y) < 165) {
           f.seed = null; f.seeds = 2; f.combo = 0; f.roll = 0;
           f.sup = { step: 'fit', t: 0, mark: 0, wave: 0 };
@@ -177,34 +209,34 @@
     gain(x, y, n) {
       f.stars += n; f.joy = 0.6; CP.audio.sfx('star'); CP.fx.burst(x, y, '#ffd84d', 9 + n * 2);
     },
-    // 三种偶遇：来到面前等一会儿，没理它就自己飘走
+    // 正在发生的事：没人理会，到时间就自己过去，什么都不会少
     meet(e, dt) {
-      e.t += dt;
-      const near = U.dist(e.x, e.y, f.x, f.y);
-      if (e.ok) {
-        e.ok += dt;
-        if (e.kind === 'storm') { e.x += 420 * dt; e.y -= 60 * dt; }
-      } else if (e.t < 6.5) {
-        e.x = U.lerp(e.x, at(800, 560), 1 - Math.exp(-dt * 2.2));
-        const reach = e.kind === 'storm' ? 380 : e.kind === 'bird' ? 260 : 190;
-        if (near < reach && e.t > 1) {
-          if (!e.p && e.kind === 'storm') CP.audio.sfx('whoosh');
-          e.p += dt / (e.kind === 'storm' ? 1.3 : e.kind === 'bird' ? 0.9 : 0.1);
-        }
-        if (e.p >= 1) {
-          e.ok = 0.001; f.joy = 1.5;
-          CP.audio.sfx('good');
-          talk(T[e.kind + 'Ok']);
-          if (e.kind === 'storm') { f.bow = 6; this.gain(e.x, e.y, 3); }
-          else if (e.kind === 'bird') { f.pal = 1; f.px = e.x; f.py = e.y; this.gain(e.x, e.y, 3); }
-          else { f.gift = 1; this.gain(e.x, e.y, 5); }
-        }
-      } else e.x -= 320 * dt;
-      if (e.ok > 1.6 || e.x < -250 - CP.view.mx) { f.ev = null; f.calm = 0; f.spawn = 0.3; }
+      e.t += dt; if (e.over) e.over += dt;
+      if (!e.off) { // 飘走以后就不再算进度，免得在看不见的地方做完
+        e.game.tick(dt);
+        const p = !e.over && f.drive > 0 && e.game.hand && e.game.hand(); if (p && !p.tap && U.dist(p.x, p.y, f.x, f.y) < 330) more(e, 4); // 手指正带着主角往那儿飞
+      }
+      if (!e.over && e.t > e.limit) { e.off -= 340 * (1 + (e.t - e.limit)) * dt; if (e.off < -W - CP.view.mx * 2 - 400) e.over = 99; }
+      if (e.over > e.wait) { f.ev = null; f.calm = 0; f.spawn = 0.3; }
+    },
+    // 背景里的风景：一次一样，自己飘过去；tick 返回假就是飘走了
+    scenery(dt) {
+      if (f.sight) { f.sight.t += dt; if (f.sight.game.tick(dt) === false || f.sight.t > 40) { f.sight = null; f.look = U.rand(1.5, 4); } }
+      else if ((f.look -= dt) < 0 && f.t < FLY - 5) { const id = choose(Object.values(sights).filter(o => fits(o, f.id)).map(o => o.id)); if (id) f.sight = open(sights[id]); else f.look = 99; }
+    },
+    // 点一下：先看是不是点在正发生的事上，再看背景的风景
+    poke(x, y) {
+      const e = f.ev, s = f.sight;
+      if (e && !e.over && !e.off && e.game.tap && e.game.tap(x, y)) { more(e, 7); return true; }
+      if (hit(x, y, f.x, f.y, 115)) return false; // 按着主角，是要带它飞
+      if (!s) return false;
+      const p = s.game.spot(); if (!p || !hit(x, y, p.x, p.y, Math.max(70, p.r || s.def.r))) return false;
+      s.game.tap(); if (!s.got) { s.got = true; this.gain(p.x, p.y, 1); } else CP.audio.sfx('pop'); return false; // 风景只是应一声，手指照样能带着主角飞
     },
     draw(ctx) {
       const fitting = f.sup && f.sup.step === 'fit', fast = f.sup && f.sup.step === 'on';
       CP.art.sky(ctx, f.id, f.scroll * 190);
+      if (f.sight) { ctx.save(); f.sight.game.draw(ctx); ctx.restore(); }
       // 安装特写：镜头推近，光束从主角身后散开
       const zoom = fitting ? U.ease(f.sup.t / 0.4) * (1 - U.ease((f.sup.t - 1.85) / 0.4)) : 0;
       ctx.save();
@@ -235,26 +267,11 @@
       drawTrail(ctx, Math.min(save.trail, trailMax()), f.trail);
       if (f.k > 0.5) this.flair(ctx, (f.k - 0.5) * 2);
       const e = f.ev;
-      if (e) {
-        const bob = Math.sin(CP.time * 3) * 10;
-        if (e.kind === 'storm') {
-          CP.art.cloud(ctx, e.x + (e.p && !e.ok ? Math.sin(CP.time * 40) * 5 : 0), e.y + bob, 1.9, { face: true, mood: e.ok ? '' : 'grumpy' });
-          if (e.p && !e.ok) { // 桨叶吹出的风
-            ctx.save(); ctx.strokeStyle = '#ffffffcc'; ctx.lineWidth = 7; ctx.lineCap = 'round';
-            for (let i = 0; i < 5; i++) {
-              const q = (CP.time * 1.8 + i / 5) % 1, x = U.lerp(f.x + 100, e.x - 90, q), y = U.lerp(f.y, e.y, q) + (i - 2) * 28;
-              ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 28, y - 16, x + 60, y); ctx.stroke();
-            }
-            ctx.restore();
-          }
-        } else if (e.kind === 'bird') {
-          if (!e.ok) {
-            CP.art.bird(ctx, e.x, e.y + bob, 1.2, { flap: CP.time * 3, happy: e.p > 0 });
-            if (e.p) { ctx.save(); ctx.strokeStyle = '#ffcf4a'; ctx.lineWidth = 10; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(e.x, e.y + bob, 85, -TAU / 4, -TAU / 4 + TAU * e.p); ctx.stroke(); ctx.restore(); }
-          }
-        } else if (!e.ok) CP.art.balloon(ctx, e.x, e.y + bob, 1.3, { color: '#ff8f6b', parcel: f.id });
-        if (!e.ok && e.t > 3 && e.t < 6.5 && !e.p) CP.art.hand(ctx, U.lerp(f.x, e.x, (CP.time * 0.7) % 1), U.lerp(f.y, e.y, (CP.time * 0.7) % 1), { press: true });
-      }
+      if (e) { ctx.save(); ctx.translate(e.off, 0); e.game.draw(ctx); ctx.restore(); }
+      f.joined.forEach((o, i) => { // 请来同行的朋友，排在主角后下方
+        o.x = U.lerp(o.x, Math.max(-CP.view.mx + 60, f.x - 175 - i * 105), 0.06); o.y = U.lerp(o.y, U.clamp(f.y + (i ? -70 : 75), 90, H - 70), 0.06);
+        ctx.save(); ctx.translate(o.x, o.y + Math.sin(CP.time * 2.6 + i * 2) * 8); o.draw(ctx, CP.time); ctx.restore();
+      });
       if (f.pal) {
         const over = f.mates.length > 0; // 有伙伴时，小鸟飞到前面带路
         f.px = U.lerp(f.px, f.x + (over ? 165 : -175), 0.07); f.py = U.lerp(f.py, f.y - (over ? 120 : 45), 0.07);
@@ -265,12 +282,15 @@
       if (f.gift) CP.art.parcel(ctx, f.x + 38, f.y + 122, 0.42, 'boss');
       if (f.seed) {
         CP.hero.booster(ctx, f.seed.x, f.seed.y + Math.sin(CP.time * 3) * 12, 1.05);
-        if (f.seed.t > 3 && f.seed.t < 7) CP.art.hand(ctx, U.lerp(f.x, f.seed.x, (CP.time * 0.7) % 1), U.lerp(f.y, f.seed.y, (CP.time * 0.7) % 1), { press: true });
+        if (f.seed.t > 2.5 && f.seed.t < 6) CP.art.hand(ctx, U.lerp(f.x, f.seed.x, (CP.time * 0.7) % 1), U.lerp(f.y, f.seed.y, (CP.time * 0.7) % 1), { press: true });
       }
       const tilt = U.clamp(f.vy / 1400, -0.25, 0.25) + (f.bump ? Math.sin(f.bump * 26) * 0.2 * f.bump : 0), hy = f.y + Math.sin(CP.time * 3) * 6;
       hero(ctx, f.x, hy, 0.92, { boost: f.k, power: fast ? 1 : 0.3, happy: f.sup ? f.k > 0.6 : f.joy > 0 || f.roll > 0,
         tilt: tilt - U.ease(1 - f.roll) * TAU * (f.roll > 0) + f.lean });
       for (const o of f.items) if (o.kind === 'hoop') CP.hero.hoop(ctx, o.x, o.y, 1.15, true, o.lit);
+      if (e && e.game.front) { ctx.save(); ctx.translate(e.off, 0); e.game.front(ctx); ctx.restore(); } // 要画在主角前面的
+      { const p = e && !e.over && !e.off && e.t > 3 && e.game.hand && e.game.hand(); // 小手：带着飞过去，或点一下
+        if (p && p.tap) CP.art.hand(ctx, p.x, p.y, { press: CP.time % 1 < 0.5 }); else if (p && U.dist(p.x, p.y, f.x, f.y) > 90) CP.art.hand(ctx, U.lerp(f.x, p.x, (CP.time * 0.7) % 1), U.lerp(f.y, p.y, (CP.time * 0.7) % 1), { press: true }); }
       for (const o of f.pops) for (let i = 0; i < 3; i++) { ctx.save(); ctx.globalAlpha = 1 - o.t / 0.8; CP.art.star(ctx, o.x + (i - 1) * o.t * 200, o.y - Math.sin(o.t * 3.6) * 110, 30, { glow: true }); ctx.restore(); }
       ctx.restore();
       const [bx, by, bw] = at([390, 50, 500], [80, 150, 480]);
@@ -305,26 +325,32 @@
     // 转了屏幕：都挪进新的范围里
     flip() {
       const to = o => { o.x = o.x * W / at(720, 1280); o.y = CP.tall ? fy(o.y) : (o.y - 230) / 1.55 + 120; };
-      for (const o of [f, ...f.items, ...f.mates, ...f.trail, ...f.pops, f.seed, f.ev]) if (o) to(o);
+      for (const o of [f, ...f.items, ...f.mates, ...f.trail, ...f.pops, ...f.joined, f.seed, ...[f.ev, f.sight].flatMap(b => b && b.game.things ? b.game.things() : [])]) if (o) to(o);
       f.tx = U.clamp(f.x, 130, at(950, 590)); f.ty = f.y;
       if (f.t > FLY) f.x = f.tx;
     },
     down(x, y) {
       if (homeHit(x, y)) return click('map');
-      f.press = hit(x, y, f.x, f.y, 115) ? { x, y, t: CP.time } : null;
+      if (this.poke(x, y)) { f.press = null; f.hold = true; return; }
+      f.hold = false; f.press = hit(x, y, f.x, f.y, 115) ? { x, y, t: CP.time } : null;
       this.move(x, y);
     },
     // 轻点主角：翻跟头
     up(x, y) {
       const q = f.press; f.press = null;
+      if (f.hold) { f.hold = false; if (f.ev && f.ev.game.up) f.ev.game.up(x, y); return; }
       if (q && !f.sup && !f.roll && CP.time - q.t < 0.35 && U.dist(x, y, q.x, q.y) < 25) {
         f.roll = 1; CP.audio.sfx('whoosh'); CP.fx.burst(f.x, f.y, tint(), 16);
       }
     },
     move(x, y) {
-      if (f.t > FLY || (f.sup && f.sup.step === 'fit')) return;
-      f.touched = true;
+      if (f.hold && f.ev && f.ev.game.move) f.ev.game.move(x, y); // 按住事件里的东西拖着走
+      if (f.hold || f.t > FLY || (f.sup && f.sup.step === 'fit')) return;
+      f.touched = true; f.drive = 2;
       f.tx = U.clamp(x, 130, at(950, 590)); f.ty = U.clamp(y, at(120, 230), fy(600));
     },
+    // 检查工具用：马上来一件指定的事或风景；看现在的情况
+    force(id) { if (events[id]) { f.seed = f.sup = null; f.k = 0; f.seeds = 9; f.plan = []; f.items = []; f.spawn = 99; f.t = 5; f.ev = open(events[id]); f.ev.g.say('hello'); } else f.sight = open(sights[id]); },
+    probe: () => ({ t: f.t, x: f.x, y: f.y, stars: f.stars, plan: f.plan.slice(), ev: f.ev && { id: f.ev.def.id, t: f.ev.t, over: f.ev.over, off: f.ev.off, hand: !f.ev.over && f.ev.game.hand ? f.ev.game.hand() : null }, sight: f.sight && { id: f.sight.def.id, ...f.sight.game.spot() }, done: f.leaving }),
   };
 })();

@@ -56,6 +56,13 @@
     if (stage > 1) { mailbox(c, 98, 2, o.col || '#ff8a5c', t, p); CP.art.bird(c, -96, -30 - Math.abs(Math.sin(p * 9)) * p * 40, 0.42, { flap: p > 0, happy: true }); }
     pillows(c); c.restore();
   }
+  // 任务发生的小岛（js/places/）：底座、地标，做完过几次就多几面小旗。play 是点它之后的晃动
+  function site(c, id, x, y, s, o = {}) {
+    const L = CP.places[id], n = Math.min(3, CP.save.medals[id] || 0), t = CP.time + Math.abs(L.x) % 100; c.save(); c.translate(x, y + Math.sin(CP.time * 1.3 + L.x * 0.01) * 5); c.scale(s, s);
+    base(c, L.col); c.save(); c.translate(0, -8); L.draw(c, t, o.play || 0, n); c.restore();
+    for (let i = 0; i < n; i++) { c.save(); c.translate([-102, 102, 80][i], [2, 2, 12][i]); const w = Math.sin(t * 3 + i) * 3; line(c, '#fff3d2', 4, [0, 0], [0, -34]); c.beginPath(); c.moveTo(1, -36); c.quadraticCurveTo(14, -40 + w, 25, -29 + w); c.quadraticCurveTo(12, -24 + w, 1, -20); c.closePath(); blob(c, CP.missions[id].color, 4); c.restore(); }
+    pillows(c); c.restore();
+  }
   // 天心岛：左边机库，右边云朵邮局（门口挂铃铛），中间停机坪；inside(c) 画停机坪上的主角
   CP.homeland = (c, x, y, s, inside) => {
     const t = CP.time; c.save(); c.translate(x, y + Math.sin(t * 1.3) * 4); c.scale(s, s); base(c, G);
@@ -101,5 +108,5 @@
     [[-140, -78], [128, -100], [6, -168], [-70, 40], [96, 30]].forEach(([px, py], i) => { const q = Math.max(0, Math.sin(CP.time * 2.6 + i * 1.9 + x * 0.01)); if (q < 0.05) return; c.globalAlpha = Math.min(1, q * 1.4) * a; CP.art.star(c, px, py, 12 + q * 12, { glow: false }); });
     c.restore();
   }
-  CP.world = { known, at, within, hash, drawLand: land, PUFF, pin, glow, sparkle };
+  CP.world = { known, at, within, hash, drawLand: land, site, PUFF, pin, glow, sparkle };
 })();

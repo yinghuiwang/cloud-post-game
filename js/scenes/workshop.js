@@ -58,7 +58,7 @@
     const { from, line } = ws.card, [cx, cy] = CARD;
     if (hit(x, y, cx, cy + 162, 70)) { // 直接去：岛上送包裹，或者去玩那个任务（专属任务换成那位主角）
       ws.card = null; rested();
-      if (MISSIONS[from.id]) { if (MISSIONS[from.id].by) setHero(MISSIONS[from.id].by); return click('ready', { id: from.id }); }
+      if (MISSIONS[from.id]) return CP.flow.start(from.id);
       return ISLANDS[from.id] ? click('fly', { id: from.id }) : click('map');
     }
     if (Math.abs(x - cx) < 325 && Math.abs(y - cy) < 250) { CP.audio.sfx('pop'); return line && talk(line); } // 点卡片：再说一遍

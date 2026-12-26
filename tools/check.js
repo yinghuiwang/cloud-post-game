@@ -12,11 +12,11 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
   console.log('登记');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const refs = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
-  const DIRS = ['heroes', 'forms', 'residents', 'islands', 'missions', 'plays', 'packs', 'scenes'].filter(d => fs.existsSync(path.join(root, 'js', d)));
+  const DIRS = ['heroes', 'forms', 'residents', 'islands', 'missions', 'plays', 'packs', 'flights', 'places', 'scenes'].filter(d => fs.existsSync(path.join(root, 'js', d)));
   for (const d of DIRS) for (const f of fs.readdirSync(path.join(root, 'js', d))) if (!refs.includes(`js/${d}/${f}`)) fail(`index.html 没有引用 js/${d}/${f}`);
   for (const f of refs) if (!fs.existsSync(path.join(root, f))) fail(`index.html 引用的 ${f} 不存在`);
   // 加载顺序：每一类都要排在前一类后面
-  const ORDER = ['js/core.js', 'js/audio.js', 'js/art.js', 'js/heroes.js', 'js/heroes/', 'js/forms/', 'js/residents/', 'js/kit.js', 'js/islands/', 'js/missions/', 'js/plays/', 'js/packs/', 'js/scenes/'];
+  const ORDER = ['js/core.js', 'js/audio.js', 'js/art.js', 'js/heroes.js', 'js/heroes/', 'js/forms/', 'js/residents/', 'js/kit.js', 'js/islands/', 'js/missions/', 'js/plays/', 'js/packs/', 'js/flights/', 'js/places/', 'js/scenes/'];
   let top = -1;
   for (const f of refs) { const k = ORDER.findIndex(q => q.endsWith('/') ? f.startsWith(q) : f === q); if (k < 0) continue; if (k < top) fail(`${f} 的位置不对，要放在 ${ORDER[k + 1] || '最后'} 之前`); top = Math.max(top, k); }
 
@@ -33,7 +33,7 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
   const page = await open();
   if (page.errs.size) { fail('页面加载报错：' + [...page.errs].join('；')); await browser.close(); process.exit(1); }
   const all = await page.evaluate(() => ({ lands: CP.lands.length, heroes: CP.heroIds, missions: Object.keys(CP.missions), forms: Object.fromEntries(CP.heroIds.map(k => [k, CP.hero.forms(k)])), plays: Object.fromEntries(Object.keys(CP.minigames).map(k => [k, CP.minigames[k].plays])), games: Object.keys(CP.minigames).filter(k => !CP.missions[k]), stories: Object.fromEntries(Object.keys(CP.minigames).map(k => [k, CP.minigames[k].stories.length])), tall: Object.keys(CP.minigames).filter(k => CP.minigames[k].tall) }));
-  const unknown = want.filter(k => k !== 'explore' && k !== 'workshop' && !all.heroes.includes(k) && !all.missions.includes(k) && !all.games.includes(k));
+  const unknown = want.filter(k => k !== 'explore' && k !== 'workshop' && k !== 'flight' && k !== 'places' && !all.heroes.includes(k) && !all.missions.includes(k) && !all.games.includes(k));
   if (unknown.length) fail('没有登记：' + unknown.join('、'));
   const pick = list => want.length ? list.filter(k => want.includes(k)) : list;
   if (!bad) pass(`${all.heroes.length} 位角色、${all.missions.length} 个任务都已登记`);
@@ -227,6 +227,78 @@ const fail = m => { bad++; console.log('  ✗ ' + m); }, warn = m => console.log
       else { await m.mouse.click(seen[1].x, seen[1].y); await m.waitForTimeout(1500); if (await m.evaluate(() => CP.scenes.map.back())) fail(`${name}：点气泡没有回到天心岛`); else { await m.mouse.click(hx, hy); await m.waitForTimeout(1000); if (await scene() !== 'hangar') fail(`${name}：点天心岛没有进机库`); else pass(`${name}：地图能拖、能回家、不误点`); } }
       if (m.errs.size) fail(`${name}地图报错：` + [...m.errs].join('；')); await m.close();
       if (p.errs.size) fail(`${name}报错：` + [...p.errs].join('；')); await p.close();
+    }));
+  }
+
+  // ───────── 飞行事件：会玩的跟着小手做，不理会的自己过去；横竖各跑一遍，做到一半还转一次屏幕 ─────────
+  // npm run check -- flight 全部；EVENTS=storm,bird 只跑这几件；截图 flight-<id>.jpg、flight-<id>-竖.jpg 各两格：做到一半、完成
+  if (!want.length || want.includes('flight')) {
+    console.log('飞行事件');
+    const ps = await Promise.all([open(), open(true)]), p = ps[0], only = (process.env.EVENTS || '').split(',').filter(Boolean);
+    const defs = await p.evaluate(() => Object.values(CP.flights.events).map(o => [o.id, o.at ? o.at[0] : 'rain', o.who ? o.who[0] : 'anan', 0]).concat(Object.values(CP.flights.sights).map(o => [o.id, o.at ? o.at[0] : 'rain', o.who ? o.who[0] : 'anan', 1])));
+    let good = 0;
+    for (const [id, land, who, isSight] of defs.filter(d => !only.length || only.includes(d[0]))) {
+      const rs = await Promise.all(ps.map((page, k) => page.evaluate(async ([id, land, who, isSight, tall]) => {
+        const s = CP.scenes.fly, F = 1 / 60, notes = [], sheet = document.createElement('canvas'); sheet.width = tall ? 810 : 1280; sheet.height = tall ? 720 : 360; const sc = sheet.getContext('2d'); let ms = 0, times = 0, cell = 0;
+        CP.paused = true; CP.save.hero = who; CP.hero.warm(who); await new Promise(ok => setTimeout(ok, 250));
+        const size = tall => { CP.tall = tall; CP.W = tall ? 720 : 1280; CP.H = tall ? 1280 : 720; };
+        const turn = tall => { if (CP.tall !== tall) { size(tall); for (const f of CP.stages || []) f(); } };
+        const shot = () => { const c = document.createElement('canvas'); c.width = CP.W; c.height = CP.H; const x = c.getContext('2d'), t = performance.now(); s.draw(x); ms += performance.now() - t; times++; if (CP.tall) sc.drawImage(c, cell % 2 * 405, 0, 405, 720); else sc.drawImage(c, cell % 2 * 640, 0, 640, 360); cell++; };
+        const run = (tall, mode) => { // mode：play 照着小手做；lazy 不动
+          turn(tall); s.enter({ id: land }); for (let i = 0; i < 90; i++) { CP.time += F; s.update(F); } s.force(id); let t = 0, half = false, last = null, near = 1e9;
+          for (; t < 30; t += F) {
+            CP.time += F; const q = s.probe(); if (isSight ? !q.sight || q.sight.id !== id : !q.ev) break;
+            if (mode === 'play') {
+              if (isSight) { if (t > 3 && !half && q.sight.x > 60 && q.sight.x < CP.W - 60) { half = true; shot(); s.poke(q.sight.x, q.sight.y); for (let i = 0; i < 20; i++) { CP.time += F; s.update(F); } shot(); } }
+              else if (!q.ev.over) { const h = q.ev.hand; if (!h) { if (!half) last = '一直没有小手'; } else if (h.tap) { if (Math.floor(t * 2) !== Math.floor((t - F) * 2)) { s.down(h.x, h.y); s.up(h.x, h.y); } } else { s.down(q.x + 300, q.y); s.move(h.x, h.y); s.up(h.x, h.y); } if (!half && q.ev.t > 2.6) { half = true; shot(); } }
+              else if (q.ev.over > 0.7 && cell % 2 === (half ? 1 : 0)) { if (!half) { shot(); half = true; } shot(); last = 'ok'; }
+            }
+            if (mode === 'flip' && t > 2 && t < 2 + F) { size(!tall); for (const f of CP.stages || []) f(); s.flip(); }
+            s.update(F); if (mode !== 'play' && Math.floor(t * 6) !== Math.floor((t - F) * 6)) { const c = document.createElement('canvas'); c.width = CP.W; c.height = CP.H; s.draw(c.getContext('2d')); }
+          }
+          return [t, last, half];
+        };
+        // 等了好一会儿才动手，也要在眼前做完，不能做到一半飘走
+        const late = (tall, wait) => {
+          s.enter({ id: land }); for (let i = 0; i < 90; i++) { CP.time += F; s.update(F); } s.force(id); let n = 0;
+          for (let t = 0; t < 40; t += F) {
+            CP.time += F; const q = s.probe(); if (!q.ev) return '没做完就飘走了'; if (q.ev.over) return q.ev.off < -5 ? '在画面外才完成' : '';
+            const h = q.ev.t > wait && q.ev.hand; if (h) { if (h.tap) { if (n++ % 60 === 0) { s.down(h.x, h.y); s.up(h.x, h.y); } } else { s.down(q.x + 300, q.y); s.move(h.x, h.y); s.up(h.x, h.y); } }
+            s.update(F);
+          } return '40 秒还没完';
+        };
+        if (isSight) { const [t, , half] = run(tall, 'play'); if (!half) notes.push('没有飘到能点的地方'); if (t >= 30) notes.push('30 秒还没飘走'); }
+        else {
+          const [t, last] = run(tall, 'play'); if (last !== 'ok') notes.push(`${tall ? '竖' : '横'}版照着小手做没有完成（${last || t.toFixed(1) + ' 秒'}）`); else if (t > 13) notes.push(`${tall ? '竖' : '横'}版要 ${t.toFixed(0)} 秒，偏久`);
+          for (const wait of [6.5, 7.5, 8.5]) { const w = late(tall, wait); if (w) notes.push(`${tall ? '竖' : '横'}版第 ${wait} 秒才动手：${w}`); }
+          const [z] = run(tall, 'lazy'); if (z > 15) notes.push(`不理会时 ${z.toFixed(0)} 秒才过去`); run(tall, 'flip');
+        }
+        turn(tall); return { notes, ms: ms / Math.max(1, times), img: sheet.toDataURL('image/jpeg', 0.85) };
+      }, [id, land, who, isSight, !!k]).catch(e => ({ notes: ['报错：' + e.message.split('\n')[0]] }))));
+      rs.forEach((r, k) => { if (r.img) fs.writeFileSync(path.join(out, `flight-${id}${k ? '-竖' : ''}.jpg`), Buffer.from(r.img.split(',')[1], 'base64')); });
+      const notes = rs.flatMap(r => r.notes); if (notes.length) fail(`${id}：` + notes.join('；')); else good++;
+    }
+    for (const q of ps) { if (q.errs.size) fail('飞行事件报错：' + [...q.errs].join('；')); await q.close(); } pass(`${good} 件通过，截图 flight-*.jpg`);
+  }
+  // ───────── 任务小岛：每个任务都有地标，地图上点得到、飞得到；机库按钮带路 ─────────
+  if (!want.length || want.includes('places')) {
+    console.log('任务小岛');
+    await Promise.all([false, true].map(async tall => {
+      const p = await open(tall), name = tall ? '竖版' : '横版', bad = [];
+      const go = async args => { await p.evaluate(a => CP.go('map', a), args); await p.waitForFunction(() => CP.sceneName === 'map'); await p.waitForTimeout(1100); };
+      await go({}); bad.push(...await p.evaluate(() => Object.values(CP.places).filter(q => q.draw.name === 'plain').map(q => q.id + ' 还没有画地标')));
+      const sites = await p.evaluate(() => CP.scenes.map.sites()), inside = Object.keys(sites).filter(k => sites[k][2]);
+      for (const a of Object.keys(sites)) for (const b of Object.keys(sites)) if (a < b && Math.hypot(sites[a][0] - sites[b][0], sites[a][1] - sites[b][1]) < 110) bad.push(`${a} 和 ${b} 挨得太近`);
+      await p.screenshot({ path: path.join(out, `places-地图${tall ? '-竖' : ''}.png`) });
+      for (const id of inside) { await go({}); const q = await p.evaluate(id => CP.scenes.map.sites()[id], id); await p.mouse.click(q[0], q[1]); await p.waitForTimeout(120); const to = await p.evaluate(() => CP.scenes.map.trip()); if (to !== id) bad.push(`点 ${id} 却去了 ${to || '别处'}`); }
+      for (const id of Object.keys(sites).filter(k => !sites[k][2])) { // 在屏幕外的：换成擅长的主角，点边上的指路气泡
+        await p.evaluate(id => { const m = CP.missions[id]; CP.save.medals = {}; for (const k in CP.missions) if (k !== id) CP.save.medals[k] = 5; if (m.by) CP.save.hero = m.by; }, id); await go({}); const pin = await p.evaluate(id => CP.scenes.map.pins().find(q => q.id === id), id);
+        if (!pin) { bad.push(`${id} 在屏幕外，又没有指路气泡`); continue; } await p.screenshot({ path: path.join(out, `places-${id}${tall ? '-竖' : ''}.png`) }); await p.mouse.click(pin.x, pin.y); await p.waitForTimeout(120); const to = await p.evaluate(() => CP.scenes.map.trip()); if (to !== id) bad.push(`点气泡去 ${id} 却去了 ${to || '别处'}`);
+      }
+      await p.waitForFunction(() => CP.sceneName === 'ready' || CP.sceneName === 'game', null, { timeout: 8000 }).catch(() => bad.push('飞到了却没有开始任务'));
+      await p.evaluate(() => { CP.save.medals = {}; CP.flow.start('sea'); }); await p.waitForTimeout(1500); await p.screenshot({ path: path.join(out, `places-飞过去${tall ? '-竖' : ''}.png`) });
+      await p.waitForFunction(() => CP.sceneName === 'ready', null, { timeout: 8000 }).catch(() => bad.push('从机库出发没有到')); await p.waitForTimeout(1700); await p.screenshot({ path: path.join(out, `places-亮相${tall ? '-竖' : ''}.png`) });
+      if (p.errs.size) bad.push('报错：' + [...p.errs].join('；')); if (bad.length) fail(`${name}：` + bad.join('；')); else pass(`${name}：${inside.length} 座在眼前，其余有指路气泡，都飞得到`); await p.close();
     }));
   }
 

@@ -30,6 +30,7 @@
       const job = MISSIONS[id], before = trailMax(), from = save.stars, fresh = !job && !save.stickers[id];
       const box = job ? save.medals : save.stickers;
       box[id] = (box[id] || 0) + 1;
+      if (job) { state.job = id; state.grew = null; } else state.job = '';
       if (!job) state.grew = { id, from: state.grew && state.grew.id === id ? state.grew.from : box[id] - 1 };
       save.stars += state.haul;
       const unlock = trailMax() > before;

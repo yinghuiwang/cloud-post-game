@@ -128,16 +128,19 @@
     go() { if (!r.gone) { r.gone = true; CP.go('game', { id: r.id }); } },
     draw(ctx) {
       const c = MISSIONS[r.id].color, m = U.clamp(r.t / 0.95, 0, 1), k = U.clamp((r.t - 0.95) / 0.95, 0, 1);
-      const g = ctx.createRadialGradient(W / 2, H / 2 + 20, 60, W / 2, H / 2 + 20, 800); g.addColorStop(0, '#fff8d8'); g.addColorStop(1, c); ctx.fillStyle = g; CP.flood(ctx);
+      const g = ctx.createRadialGradient(W / 2, H / 2 + 20, 60, W / 2, H / 2 + 20, 800); g.addColorStop(0, '#fff8d8'); g.addColorStop(1, c); ctx.fillStyle = g; CP.flood(ctx); // 主角飞到了任务小岛跟前，在它前面亮相
       ctx.save(); ctx.translate(W / 2, H / 2 + 20); ctx.rotate(CP.time * 0.3); ctx.fillStyle = '#ffffff55';
       for (let i = 0; i < 14; i++) { ctx.rotate(TAU / 14); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-95, -1200); ctx.lineTo(95, -1200); ctx.fill(); }
       ctx.restore();
+      const z = at(r.all ? 2.3 : 2.5, 2.5) * U.lerp(0.8, 1, U.ease(U.clamp(r.t / 0.9, 0, 1)));
+      for (const [x, y, s] of at([[120, 690, 1.5], [1180, 700, 1.7], [700, 740, 1.4]], [[60, 1190, 1.5], [660, 1210, 1.6], [350, 1250, 1.3]])) CP.art.cloud(ctx, x, y, s, {});
+      CP.world.site(ctx, r.id, ...(r.all ? at([640, 580], [360, 1100]) : at([890, 500], [360, 1100])), z);
       const o = { morph: m, sup: m === 1 ? k : 0, power: k, happy: true };
-      if (r.all) r.all.slice(0, 4).forEach((id, i, all) => CP.tall ? buddy(ctx, id, all.length < 3 ? 360 : 190 + i % 2 * 340, 500 + (all.length < 3 ? i : i >> 1) * 370 + Math.sin(CP.time * 3 + i) * 10, 0.95, o)
-        : buddy(ctx, id, 640 + (i - (all.length - 1) / 2) * 300, 420 + Math.sin(CP.time * 3 + i) * 10 + (i % 3 ? -40 : 30), 0.88, o));
-      else hero(ctx, W / 2, at(400, 700), at(1.5, 1.7), o);
+      if (r.all) r.all.slice(0, 4).forEach((id, i, all) => CP.tall ? buddy(ctx, id, all.length < 3 ? 360 : 190 + i % 2 * 340, 420 + (all.length < 3 ? i : i >> 1) * 300 + Math.sin(CP.time * 3 + i) * 10, 0.78, o)
+        : buddy(ctx, id, all.length < 4 ? 640 + (i - (all.length - 1) / 2) * 420 : [165, 400, 880, 1115][i], (all.length < 4 || i % 3 ? 250 : 440) + Math.sin(CP.time * 3 + i) * 10, 0.72, o)); // 排成弧形，中间露出小岛
+      else hero(ctx, at(420, 360), at(400, 490), at(1.35, 1.35), o);
       const q = U.ease(r.t * 2.5);
-      ctx.save(); ctx.translate(r.all ? W / 2 : at(230, 360), r.all ? at(100, 180) : at(200, 230)); ctx.scale(q, q); shape(ctx, '#fffaf0', 0, () => ctx.arc(0, 0, 82, 0, TAU)); ctx.strokeStyle = c; ctx.lineWidth = 9; ctx.stroke(); emblem(ctx, r.id, 0, 0, 60); ctx.restore();
+      ctx.save(); ctx.translate(r.all ? W / 2 : at(150, 120), r.all ? at(100, 160) : at(150, 170)); ctx.scale(q, q); shape(ctx, '#fffaf0', 0, () => ctx.arc(0, 0, 82, 0, TAU)); ctx.strokeStyle = c; ctx.lineWidth = 9; ctx.stroke(); emblem(ctx, r.id, 0, 0, 60); ctx.restore();
     },
     down() { if (r.t > 0.4) this.go(); },
   };

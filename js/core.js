@@ -5,7 +5,7 @@
   let W = CP.W = 1280, H = CP.H = 720;
   CP.tall = false;
   const stageFns = [];
-  CP.onStage = fn => { stageFns.push(fn); fn(); };
+  CP.onStage = fn => { stageFns.push(fn); fn(); }; CP.stages = stageFns;
   CP.time = 0;
   CP.scenes = {};
 
